@@ -17,9 +17,9 @@ export const ITEM_NAME: Record<PalmItem, string> = {
 
 /** 资源图标的素材，放在 public/PalmIsland 下 */
 export const ITEM_IMG: Record<PalmItem, string> = {
-	Rock: "/PalmIsland/rock.png",
-	Fish: "/PalmIsland/fish.png",
-	Log: "/PalmIsland/log.png",
+	Rock: "/PalmIsland/rock.webp",
+	Fish: "/PalmIsland/fish.webp",
+	Log: "/PalmIsland/log.webp",
 };
 
 export const ITEM_TONE: Record<PalmItem, string> = {

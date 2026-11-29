@@ -36,12 +36,12 @@ const textOf = (prefix: "a" | "b") => {
 };
 
 const front = computed(() => ({
-	image: `/habits/a${props.card.variety}.png`,
+	image: `/habits/a${props.card.variety}.webp`,
 	label: textOf("a"),
 }));
 
 const back = computed(() => ({
-	image: `/habits/b${props.card.variety}.png`,
+	image: `/habits/b${props.card.variety}.webp`,
 	label: textOf("b"),
 }));
 

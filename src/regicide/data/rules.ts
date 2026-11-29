@@ -98,8 +98,8 @@ export const ENEMY_TIER: Record<
     K: { title: "国王", hp: 40, attack: 20 },
 };
 
-export const CARD_BACK = "/regicide/back.png";
-export const JESTER_ART = ["/regicide/joker_big.png", "/regicide/joker_small.png"];
+export const CARD_BACK = "/regicide/back.webp";
+export const JESTER_ART = ["/regicide/joker_big.webp", "/regicide/joker_small.webp"];
 
 /**
  * 组合的「总点数 ≤ 10」限制。
@@ -111,7 +111,7 @@ export const EXACT_KILL_RECYCLES_PLAYED = false;
 
 /** 一张牌的原画路径 */
 export function cardImage(suit: Suit, rank: Rank): string {
-    return `/regicide/${suit}_${rank}.png`;
+    return `/regicide/${suit}_${rank}.webp`;
 }
 
 /** 牌的展示名，如「黑桃 K」 */

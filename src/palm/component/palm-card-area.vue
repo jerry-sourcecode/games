@@ -81,16 +81,16 @@ const side = computed(() =>
 
 const src = computed(() => {
 	if (props.source === "villager")
-		return `/PalmIsland/bvi-${props.cardNo}${side.value}.png`;
+		return `/PalmIsland/bvi-${props.cardNo}${side.value}.webp`;
 	if (props.source === "achievement") {
 		// 四朝向卡的朝向 1/2 在 a 面，3/4 在 b 面；单朝向卡整张 b 面就是一个朝向
 		if (ACHIEVEMENT_LAYOUT[props.cardNo] !== "quad") {
-			return `/PalmIsland/ach-${props.cardNo}b.png`;
+			return `/PalmIsland/ach-${props.cardNo}b.webp`;
 		}
 		const face = props.area <= 2 ? "a" : "b";
-		return `/PalmIsland/ach-${props.cardNo}${face}.png`;
+		return `/PalmIsland/ach-${props.cardNo}${face}.webp`;
 	}
-	return `/PalmIsland/b${props.cardNo}-${side.value}.png`;
+	return `/PalmIsland/b${props.cardNo}-${side.value}.webp`;
 });
 
 const boxStyle = computed(() => ({
