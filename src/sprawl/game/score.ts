@@ -1,4 +1,5 @@
-import { getObjective, OBJECTIVES } from "../data/objectives";
+import { getBeachObjective, getObjective, OBJECTIVES } from "../data/objectives";
+import { getCzObjective } from "../data/czObjectives";
 import { analyze, type Analysis } from "./analyze";
 import type { PlacedCard, Zone } from "./types";
 
@@ -14,6 +15,29 @@ export interface ObjectiveScore {
 	roads?: number[];
 }
 
+export interface BeachObjectiveScore {
+	no: number;
+	name: string;
+	desc: string;
+	score: number;
+	detail: string;
+	blocks?: { gx: number; gy: number }[];
+	roads?: number[];
+}
+
+export interface CzObjectiveScore {
+	no: number;
+	name: string;
+	/** 本局的额外放置规则 */
+	job: string;
+	/** 未完工的罚分规则 */
+	penaltyRule: string;
+	/** ≤ 0 */
+	score: number;
+	detail: string;
+	blocks?: { gx: number; gy: number }[];
+}
+
 export interface CityScore {
 	analysis: Analysis;
 	base: {
@@ -26,6 +50,10 @@ export interface CityScore {
 	};
 	objectives: ObjectiveScore[];
 	objectiveTotal: number;
+	/** 海滩扩展的第 4 个目标（未启用时为空） */
+	beach: BeachObjectiveScore | null;
+	/** 施工区域扩展的罚分（未启用时为空） */
+	cz: CzObjectiveScore | null;
 	total: number;
 	target: number;
 	win: boolean;
@@ -42,6 +70,10 @@ export interface ScoreDetail {
 	baseTotal: number;
 	objectives: { no: number; name: string; score: number }[];
 	objectiveTotal: number;
+	/** 海滩扩展的额外目标 */
+	beach?: { name: string; score: number } | null;
+	/** 施工区域扩展的罚分 */
+	cz?: { name: string; score: number; detail: string } | null;
 	total: number;
 	target: number;
 	win: boolean;
@@ -63,17 +95,29 @@ export function scoreDetailOf(score: CityScore): ScoreDetail {
 			score: item.score,
 		})),
 		objectiveTotal: score.objectiveTotal,
+		beach: score.beach
+			? { name: score.beach.name, score: score.beach.score }
+			: null,
+		cz: score.cz
+			? {
+					name: score.cz.name,
+					score: score.cz.score,
+					detail: score.cz.detail,
+				}
+			: null,
 		total: score.total,
 		target: score.target,
 		win: score.win,
 	};
 }
 
-/** 计算一座城市的完整得分 */
+/** 计算一座城市的完整得分；beach/cz 为扩展目标卡编号（1~4），null 表示没启用 */
 export function scoreCity(
 	placed: PlacedCard[],
 	objectives: number[],
 	analysis: Analysis = analyze(placed),
+	beachObjective: number | null = null,
+	czObjective: number | null = null,
 ): CityScore {
 	const blockScores: Record<Zone, number> = {
 		R: analysis.largest.R,
@@ -110,7 +154,39 @@ export function scoreCity(
 		roadCount,
 		total: blockTotal - roadCount,
 	};
-	const total = base.total + objectiveTotal;
+
+	let beach: BeachObjectiveScore | null = null;
+	if (beachObjective !== null) {
+		const definition = getBeachObjective(beachObjective);
+		const result = definition.score(analysis);
+		beach = {
+			no: definition.no,
+			name: definition.name,
+			desc: definition.desc,
+			score: result.score,
+			detail: result.detail,
+			blocks: result.blocks,
+			roads: result.roads,
+		};
+	}
+
+	let cz: CzObjectiveScore | null = null;
+	if (czObjective !== null) {
+		const definition = getCzObjective(czObjective);
+		const result = definition.penalty(analysis);
+		cz = {
+			no: definition.no,
+			name: definition.name,
+			job: definition.job,
+			penaltyRule: definition.penaltyRule,
+			score: result.score,
+			detail: result.detail,
+			blocks: result.blocks,
+		};
+	}
+
+	const total =
+		base.total + objectiveTotal + (beach?.score ?? 0) + (cz?.score ?? 0);
 	const target = objectives.reduce((sum, no) => sum + no, 0);
 
 	return {
@@ -118,6 +194,8 @@ export function scoreCity(
 		base,
 		objectives: objectiveScores,
 		objectiveTotal,
+		beach,
+		cz,
 		total,
 		target,
 		win: total >= target,

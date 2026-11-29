@@ -23,6 +23,10 @@ export interface CityCard {
 	/** TL, TR, BL, BR */
 	blocks: [Zone, Zone, Zone, Zone];
 	roads: CardRoad[];
+	/** 海滩卡的海格（卡内局部区组），不参与城市、也不可再被任何卡覆盖 */
+	water?: BlockIndex[];
+	/** 施工区域卡的施工区组（卡内局部区组），覆盖它即视为完工 */
+	site?: BlockIndex;
 }
 
 /** 城市里已放置的一张卡 */

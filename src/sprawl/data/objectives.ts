@@ -1,5 +1,8 @@
 import {
 	allCells,
+	beachAdjacentCells,
+	cellRoadIndex,
+	isBeachAdjacent,
 	isCornerCell,
 	isEdgeCell,
 	neighbors4,
@@ -7,7 +10,7 @@ import {
 	type Analysis,
 } from "../game/analyze";
 import type { Zone } from "../game/types";
-import { objectiveImage } from "./cards";
+import { beachObjectiveImage, objectiveImage } from "./cards";
 
 export interface ScoreResult {
 	score: number;
@@ -462,5 +465,143 @@ export const OBJECTIVE_MAP = new Map(OBJECTIVES.map((item) => [item.no, item]));
 export function getObjective(no: number): ObjectiveDef {
 	const objective = OBJECTIVE_MAP.get(no);
 	if (!objective) throw new Error(`未知的目标卡：${no}`);
+	return objective;
+}
+
+/* ---------- 海滩扩展（Beach）的 4 张目标卡 ---------- */
+
+export interface BeachObjectiveDef {
+	/** 1~4，对应 b-t1 ~ b-t4 */
+	no: number;
+	name: string;
+	desc: string;
+	image: string;
+	score: (analysis: Analysis) => ScoreResult;
+}
+
+export const BEACH_OBJECTIVES: BeachObjectiveDef[] = [
+	{
+		no: 1,
+		name: "观光路线",
+		desc: "如果海滩旁的所有城区都由同一条道路相连，这条路将不会收到道路税",
+		image: beachObjectiveImage(1),
+		score(analysis) {
+			const adjacent = beachAdjacentCells(analysis);
+			if (!adjacent.length) {
+				return { score: 0, detail: "海岸线上还没有城区" };
+			}
+			const roadOf = cellRoadIndex(analysis);
+			const indexes = new Set<number>();
+			for (const cell of adjacent) {
+				const index = roadOf.get(`${cell.gx},${cell.gy}`);
+				if (index === undefined) {
+					return {
+						score: 0,
+						detail: `${adjacent.length} 个贴水城区没有全部落在道路上，不豁免道路税`,
+						blocks: cells(adjacent),
+					};
+				}
+				indexes.add(index);
+			}
+			if (indexes.size !== 1) {
+				return {
+					score: 0,
+					detail: `${adjacent.length} 个贴水城区分散在 ${indexes.size} 条路上，不豁免道路税`,
+					blocks: cells(adjacent),
+				};
+			}
+			const [index] = [...indexes];
+			return {
+				score: 1,
+				detail: `${adjacent.length} 个贴水城区由同一条道路相连，该路免收 1 点道路税`,
+				blocks: cells(adjacent),
+				roads: index === undefined ? [] : [index],
+			};
+		},
+	},
+	{
+		no: 2,
+		name: "观星台",
+		desc: "如果你最大的公园城区相邻海滩，+5 分",
+		image: beachObjectiveImage(2),
+		score(analysis) {
+			if (!analysis.largest.P) {
+				return { score: 0, detail: "城市里还没有公园" };
+			}
+			const matched: { gx: number; gy: number }[] = [];
+			for (const group of analysis.groups.P) {
+				if (group.cells.length !== analysis.largest.P) continue;
+				if (group.cells.some((cell) => isBeachAdjacent(analysis, cell.gx, cell.gy))) {
+					matched.push(...group.cells.map((cell) => ({ gx: cell.gx, gy: cell.gy })));
+				}
+			}
+			if (!matched.length) {
+				return {
+					score: 0,
+					detail: `最大公园组（${analysis.largest.P} 格）没有贴着海滩`,
+				};
+			}
+			return {
+				score: 5,
+				detail: `最大公园组（${analysis.largest.P} 格）贴着海滩，+5`,
+				blocks: matched,
+			};
+		},
+	},
+	{
+		no: 3,
+		name: "半岛",
+		desc: "+10 分，但南北两个海滩之间的所有城区每格 -1 分",
+		image: beachObjectiveImage(3),
+		score(analysis) {
+			const north = analysis.beaches.filter((beach) => beach.side === "N");
+			const south = analysis.beaches.filter((beach) => beach.side === "S");
+			if (!north.length || !south.length) {
+				return {
+					score: 0,
+					detail: "需要南北各有一块海滩才能结算",
+				};
+			}
+			const northRow = Math.max(
+				...north.map((beach) => Math.max(...beach.cityCells.map((c) => c.gy))),
+			);
+			const southRow = Math.min(
+				...south.map((beach) => Math.min(...beach.cityCells.map((c) => c.gy))),
+			);
+			const between = analysis.cells.filter(
+				(cell) => cell.gy > northRow && cell.gy < southRow,
+			);
+			return {
+				score: 10 - between.length,
+				detail: `半岛 +10，南北海滩之间有 ${between.length} 个城区（-${between.length}）`,
+				blocks: cells(between),
+			};
+		},
+	},
+	{
+		no: 4,
+		name: "海滨区",
+		desc: "每个相邻海滩的住宅城区 +1 分",
+		image: beachObjectiveImage(4),
+		score(analysis) {
+			const matched = beachAdjacentCells(analysis).filter(
+				(cell) => cell.zone === "R",
+			);
+			return {
+				score: matched.length,
+				detail: `${matched.length} 个住宅区贴着海滩`,
+				blocks: cells(matched),
+			};
+		},
+	},
+];
+
+export const BEACH_OBJECTIVE_MAP = new Map(
+	BEACH_OBJECTIVES.map((item) => [item.no, item]),
+);
+
+export function getBeachObjective(no: number): BeachObjectiveDef {
+	const objective = BEACH_OBJECTIVE_MAP.get(no);
+	if (!objective) throw new Error(`未知的海滩目标卡：${no}`);
 	return objective;
 }

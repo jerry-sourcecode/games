@@ -129,6 +129,24 @@ const markedCells = computed(() => {
 	return out;
 });
 
+/** 还没完工的施工区组（画一圈警示框） */
+const siteCells = computed(() => {
+	const out: { key: string; style: Record<string, string> }[] = [];
+	for (const site of props.analysis.sites) {
+		if (site.covered) continue;
+		out.push({
+			key: `${site.gx},${site.gy}`,
+			style: {
+				left: `${originX(site.gx)}px`,
+				top: `${originY(site.gy)}px`,
+				width: `${blockWidth.value}px`,
+				height: `${blockHeight.value}px`,
+			},
+		});
+	}
+	return out;
+});
+
 /* ---------- 尺寸 ---------- */
 
 function resize() {
@@ -347,6 +365,13 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 					v-for="cell in markedCells"
 					:key="cell.key"
 					class="pointer-events-none absolute bg-amber-300/20 ring-2 ring-amber-300/80 ring-inset"
+					:style="cell.style" />
+
+				<!-- 未完工的工地 -->
+				<div
+					v-for="cell in siteCells"
+					:key="`site-${cell.key}`"
+					class="pointer-events-none absolute rounded-[3px] border-2 border-dashed border-rose-400/80 bg-rose-500/10"
 					:style="cell.style" />
 
 				<!-- 幽灵预览 -->

@@ -1,4 +1,4 @@
-import habitCover from '@/assets/covers/habits.webp'
+import habitCover from '/habits/index.webp'
 import habitGameplay from '@/habits/content/habitGameplay.md?raw'
 import type { GameDetail } from '@/types/game'
 import { HabitStates, type EffectRanges, type HabitCard, type SkillLoadout } from '../modal/habitModal'

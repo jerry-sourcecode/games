@@ -14,6 +14,11 @@ import SprawlIndex from "@/sprawl/sprawl-index.vue";
 
 const started = ref(false);
 const resumable = ref(false);
+/** 开局模式选择弹窗 */
+const modeOpen = ref(false);
+/** 弹窗里待选的扩展 */
+const pickBeach = ref(false);
+const pickCz = ref(false);
 /** 正在复盘的记录 */
 const review = ref<SprawlRecord | null>(null);
 
@@ -49,7 +54,24 @@ function formatTime(ts: number) {
 }
 
 function start() {
-	if (!(resumable.value && game.load())) game.newGame();
+	pickBeach.value = game.beachEnabled;
+	pickCz.value = game.czEnabled;
+	modeOpen.value = true;
+}
+
+/** 继续上次没打完的那一局 */
+function resume() {
+	if (!game.load()) return;
+	modeOpen.value = false;
+	started.value = true;
+}
+
+/** 按弹窗里选好的扩展开新局 */
+function startNew() {
+	game.setBeachEnabled(pickBeach.value);
+	game.setCzEnabled(pickCz.value);
+	game.newGame();
+	modeOpen.value = false;
 	started.value = true;
 }
 
@@ -133,6 +155,16 @@ function exit() {
 									</span>
 									<span class="ml-auto flex shrink-0 items-center gap-1">
 										<span
+											v-if="item.beachName"
+											class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[10px] text-sky-100">
+											海滩
+										</span>
+										<span
+											v-if="item.czName"
+											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-100">
+											工地
+										</span>
+										<span
 											v-for="no in item.objectives"
 											:key="no"
 											class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-white/45 tabular-nums">
@@ -161,6 +193,124 @@ function exit() {
 				</section>
 			</main>
 		</div>
+
+		<!-- 开局模式选择 -->
+		<Teleport to="body">
+			<div
+				v-if="modeOpen"
+				class="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/80 px-3 py-6 backdrop-blur-sm"
+				role="dialog"
+				aria-modal="true"
+				@click.self="modeOpen = false">
+				<div
+					class="w-[min(94vw,460px)] rounded-3xl border border-white/10 bg-[#0b0710] p-5 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)]">
+					<h2 class="text-[15px] font-semibold text-white">开新的一局</h2>
+					<p class="mt-1 text-[11.5px] leading-5 text-white/40">
+						两个扩展都是可选的，可以同时开启。<template v-if="resumable">
+							在这里开始新局会覆盖上次的进度。</template>
+					</p>
+
+					<div v-if="resumable" class="mt-4">
+						<button
+							type="button"
+							class="group flex w-full items-center gap-3 rounded-2xl border border-amber-300/40 bg-amber-300/[0.08] px-4 py-3 text-left transition-colors hover:border-amber-300/80 hover:bg-amber-300/[0.14] focus-visible:ring-2 focus-visible:ring-amber-300/60 focus-visible:outline-none"
+							@click="resume">
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									继续上次进度
+								</span>
+								<span class="mt-0.5 block text-[11px] text-white/35">
+									接着打没拼完的那座城市
+								</span>
+							</span>
+							<span class="text-[16px] text-amber-200/60 group-hover:text-amber-200">
+								→
+							</span>
+						</button>
+					</div>
+
+					<div class="mt-4 flex flex-col gap-2">
+						<button
+							type="button"
+							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							:class="
+								pickBeach
+									? 'border-sky-300/70 bg-sky-400/[0.1] focus-visible:ring-sky-300/60'
+									: 'border-white/12 bg-white/[0.02] hover:border-white/25 focus-visible:ring-white/40'
+							"
+							:aria-pressed="pickBeach"
+							@click="pickBeach = !pickBeach">
+							<span
+								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold"
+								:class="
+									pickBeach
+										? 'border-sky-300 bg-sky-400 text-[#04120c]'
+										: 'border-white/25 text-transparent'
+								">
+								✓
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									海滩扩展
+								</span>
+								<span class="mt-0.5 block text-[11px] leading-4 text-white/35">
+									+3 张海滩卡、+1 条海滩计分条件；水岸线会封死城市向外的去路
+								</span>
+							</span>
+						</button>
+
+						<button
+							type="button"
+							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							:class="
+								pickCz
+									? 'border-amber-300/70 bg-amber-400/[0.1] focus-visible:ring-amber-300/60'
+									: 'border-white/12 bg-white/[0.02] hover:border-white/25 focus-visible:ring-white/40'
+							"
+							:aria-pressed="pickCz"
+							@click="pickCz = !pickCz">
+							<span
+								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold"
+								:class="
+									pickCz
+										? 'border-amber-300 bg-amber-400 text-[#1a1204]'
+										: 'border-white/25 text-transparent'
+								">
+								✓
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									施工区域
+								</span>
+								<span class="mt-0.5 block text-[11px] leading-4 text-white/35">
+									+3 张工地卡与 1 张任务卡；每个没盖掉的工地都会扣分
+								</span>
+							</span>
+						</button>
+					</div>
+
+					<div class="mt-4 flex items-center justify-between gap-2">
+						<span class="text-[11px] text-white/30 tabular-nums">
+							{{ 15 + (pickBeach ? 3 : 0) + (pickCz ? 3 : 0) }} 张卡
+						</span>
+						<div class="flex items-center gap-2">
+							<button
+								type="button"
+								class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11.5px] text-white/60 hover:text-white"
+								@click="modeOpen = false">
+								取消
+							</button>
+							<button
+								type="button"
+								class="rounded-full bg-emerald-400 px-4 py-1.5 text-[11.5px] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
+								@click="startNew">
+								开始游戏
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</Teleport>
 
 		<!-- 复盘 -->
 		<Teleport to="body">

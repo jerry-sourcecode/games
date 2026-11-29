@@ -1,4 +1,11 @@
-import { cardBlocks, cardRoads, getCard, PORT_BLOCK } from "../data/cards";
+import {
+	cardBlocks,
+	cardRoads,
+	getCard,
+	PORT_BLOCK,
+	siteBlocks,
+	waterBlocks,
+} from "../data/cards";
 import type { BlockIndex, PlacedCard, Port, Zone } from "./types";
 
 export interface BlockCell {
@@ -46,6 +53,27 @@ export interface LineStat {
 	zones: Record<Zone, number>;
 }
 
+/** 棋盘上的一块海滩 */
+export interface BeachOnBoard {
+	cardIndex: number;
+	cardNo: number;
+	/** 海朝向哪一边 */
+	side: "N" | "S" | "E" | "W";
+	cityCells: { gx: number; gy: number }[];
+	waterCells: { gx: number; gy: number }[];
+}
+
+/** 棋盘上的一个施工区组 */
+export interface SiteOnBoard {
+	cardIndex: number;
+	cardNo: number;
+	gx: number;
+	gy: number;
+	zone: Zone;
+	/** 是否已经被别的卡盖住（＝完工） */
+	covered: boolean;
+}
+
 export interface Analysis {
 	/** 当前可见（未被覆盖）的区组 */
 	cells: BlockCell[];
@@ -56,6 +84,16 @@ export interface Analysis {
 	width: number;
 	height: number;
 	cellAt: (gx: number, gy: number) => BlockCell | null;
+	/** 该格位是不是海水 */
+	waterAt: (gx: number, gy: number) => boolean;
+	/** 全部海格 */
+	waterCells: { gx: number; gy: number }[];
+	/** 棋盘上的海滩卡 */
+	beaches: BeachOnBoard[];
+	/** 棋盘上的施工区组 */
+	sites: SiteOnBoard[];
+	/** 格点 → 接在那里的路口朝向（用于判断道路会不会接通） */
+	portDirs: Map<string, Side[]>;
 	groups: Record<Zone, BlockGroup[]>;
 	largest: Record<Zone, number>;
 	totals: Record<Zone, number>;
@@ -96,6 +134,23 @@ export function blockCellOf(card: PlacedCard, block: BlockIndex) {
 	};
 }
 
+/**
+ * 海滩卡的海朝向哪一边。
+ *
+ * 海总是占满卡的一整行/列，所以只看卡自身的几何就够了，
+ * 不受「城市区组是否被压住」影响。
+ */
+export function beachSide(
+	cardNo: number,
+	flipped = false,
+): "N" | "S" | "E" | "W" {
+	const water = waterBlocks(getCard(cardNo), flipped);
+	const first = water[0] ?? 0;
+	const flat = water.every((block) => Math.floor(block / 2) === Math.floor(first / 2));
+	if (flat) return first < 2 ? "N" : "S";
+	return first % 2 === 0 ? "W" : "E";
+}
+
 const EMPTY_ZONES = (): Record<Zone, number> => ({ R: 0, C: 0, I: 0, P: 0 });
 
 /**
@@ -115,18 +170,41 @@ export function analyze(placed: PlacedCard[]): Analysis {
 	const coveredByCard = placed.map(() => 0);
 	let covered = 0;
 
+	const waterCells: { gx: number; gy: number }[] = [];
+	const waterSet = new Set<string>();
+	const beaches: BeachOnBoard[] = [];
+	const sites: SiteOnBoard[] = [];
+
 	const cardsCells = placed.map((card, cardIndex) => {
 		const blocks = cardBlocks(card);
+		const water = new Set(waterBlocks(getCard(card.cardNo), card.flipped));
 		const cells: (BlockCell | null)[] = [];
+		const cityCells: { gx: number; gy: number }[] = [];
+		const ownWater: { gx: number; gy: number }[] = [];
+
 		for (let block = 0; block < 4; block += 1) {
-			const { gx, gy } = blockCellOf(card, block as BlockIndex);
+			const index = block as BlockIndex;
+			const { gx, gy } = blockCellOf(card, index);
+
+			// 海格：不是城市区组，也不计入覆盖
+			if (water.has(index)) {
+				cells.push(null);
+				ownWater.push({ gx, gy });
+				waterCells.push({ gx, gy });
+				waterSet.add(`${gx},${gy}`);
+				continue;
+			}
+
+			// 与是否被覆盖无关，先记下这张卡自己的城市区组位置
+			cityCells.push({ gx, gy });
+
 			if (owner.get(`${gx},${gy}`) === cardIndex) {
 				cells.push({
 					gx,
 					gy,
 					zone: blocks[block]!,
 					cardIndex,
-					block: block as BlockIndex,
+					block: index,
 				});
 			} else {
 				cells.push(null);
@@ -134,6 +212,30 @@ export function analyze(placed: PlacedCard[]): Analysis {
 				covered += 1;
 			}
 		}
+
+		if (ownWater.length) {
+			beaches.push({
+				cardIndex,
+				cardNo: card.cardNo,
+				side: beachSide(card.cardNo, card.flipped),
+				cityCells,
+				waterCells: ownWater,
+			});
+		}
+
+		const site = siteBlocks(getCard(card.cardNo), card.flipped);
+		if (site !== null) {
+			const { gx, gy } = blockCellOf(card, site);
+			sites.push({
+				cardIndex,
+				cardNo: card.cardNo,
+				gx,
+				gy,
+				zone: blocks[site]!,
+				covered: owner.get(`${gx},${gy}`) !== cardIndex,
+			});
+		}
+
 		return cells;
 	});
 
@@ -147,6 +249,9 @@ export function analyze(placed: PlacedCard[]): Analysis {
 
 	const cellAt = (gx: number, gy: number): BlockCell | null =>
 		byPos.get(`${gx},${gy}`) ?? null;
+
+	const waterAt = (gx: number, gy: number): boolean =>
+		waterSet.has(`${gx},${gy}`);
 
 	const gxList = cells.map((cell) => cell.gx);
 	const gyList = cells.map((cell) => cell.gy);
@@ -312,6 +417,15 @@ export function analyze(placed: PlacedCard[]): Analysis {
 		}
 	}
 
+	/** 格点 → 接在那里的路口朝向 */
+	const portDirs = new Map<string, Side[]>();
+	for (const [key, list] of portsByPoint) {
+		portDirs.set(
+			key,
+			list.map((item) => item.dir),
+		);
+	}
+
 	const otherNode = (edge: GraphEdge, node: string) =>
 		edge.a === node ? edge.b : edge.a;
 
@@ -432,6 +546,11 @@ export function analyze(placed: PlacedCard[]): Analysis {
 		width: Math.max(0, maxGx - minGx + 1),
 		height: Math.max(0, maxGy - minGy + 1),
 		cellAt,
+		waterAt,
+		waterCells,
+		beaches,
+		sites,
+		portDirs,
 		groups,
 		largest,
 		totals,
@@ -452,6 +571,89 @@ export function isEdgeCell(analysis: Analysis, gx: number, gy: number): boolean 
 		!analysis.cellAt(gx - 1, gy) ||
 		!analysis.cellAt(gx + 1, gy)
 	);
+}
+
+/** 候选卡的路口是否已经和现有道路接通（施工区域「关门歇业」用） */
+export function roadWouldConnect(
+	analysis: Analysis,
+	card: PlacedCard,
+): boolean {
+	for (const road of cardRoads(card)) {
+		for (const port of [road.from, road.to]) {
+			const geom = PORT_GEOM[port];
+			const key = `${card.bx + geom.ox},${card.by + geom.oy}`;
+			const dirs = analysis.portDirs.get(key) ?? [];
+			if (dirs.includes(OPPOSITE_DIR[geom.dir])) return true;
+		}
+	}
+	return false;
+}
+
+/** 该区组是否与水格正交相邻（即贴着水岸） */
+export function isBeachAdjacent(
+	analysis: Analysis,
+	gx: number,
+	gy: number,
+): boolean {
+	return (
+		analysis.waterAt(gx, gy - 1) ||
+		analysis.waterAt(gx, gy + 1) ||
+		analysis.waterAt(gx - 1, gy) ||
+		analysis.waterAt(gx + 1, gy)
+	);
+}
+
+/** 所有贴着水岸的区组 */
+export function beachAdjacentCells(analysis: Analysis): BlockCell[] {
+	return analysis.cells.filter((cell) =>
+		isBeachAdjacent(analysis, cell.gx, cell.gy),
+	);
+}
+
+/** 水岸线围出的可建造范围（含端点）；没设限的方向为 ±Infinity */
+export interface ShoreBounds {
+	minGx: number;
+	maxGx: number;
+	minGy: number;
+	maxGy: number;
+}
+
+/**
+ * 由场上已有的海滩卡推出水岸线。
+ *
+ * 海格所在的那一整行/列就是水岸线的外侧，之后的卡牌不能越过它继续向外铺，
+ * 所以限制是「整条线」而不是那两个海格。
+ */
+export function shoreBounds(analysis: Analysis): ShoreBounds {
+	const bounds: ShoreBounds = {
+		minGx: -Infinity,
+		maxGx: Infinity,
+		minGy: -Infinity,
+		maxGy: Infinity,
+	};
+	for (const beach of analysis.beaches) {
+		const gxs = beach.waterCells.map((cell) => cell.gx);
+		const gys = beach.waterCells.map((cell) => cell.gy);
+		if (beach.side === "E") {
+			bounds.maxGx = Math.min(bounds.maxGx, Math.min(...gxs) - 1);
+		} else if (beach.side === "W") {
+			bounds.minGx = Math.max(bounds.minGx, Math.max(...gxs) + 1);
+		} else if (beach.side === "N") {
+			bounds.minGy = Math.max(bounds.minGy, Math.max(...gys) + 1);
+		} else {
+			bounds.maxGy = Math.min(bounds.maxGy, Math.min(...gys) - 1);
+		}
+	}
+	return bounds;
+}
+
+/** 区组格 → 所在道路的索引 */
+export function cellRoadIndex(analysis: Analysis): Map<string, number> {
+	const map = new Map<string, number>();
+	analysis.roads.forEach((road, index) => {
+		for (const cell of road.cells) map.set(`${cell.gx},${cell.gy}`, index);
+	});
+	return map;
 }
 
 /** 区组格是否位于城市角落（两个正交方向同时为空） */

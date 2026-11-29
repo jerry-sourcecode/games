@@ -6,7 +6,11 @@ export interface SelfCheck {
 	name: string;
 	placed: PlacedCard[];
 	objectives: number[];
-	/** 期望值，key 形如 base.blockTotal / base.roadCount / obj.1 */
+	/** 海滩目标卡编号（1~4），不填表示没启用扩展 */
+	beach?: number;
+	/** 施工区域任务卡编号（1~4），不填表示没启用扩展 */
+	cz?: number;
+	/** 期望值，key 形如 base.blockTotal / obj.1 / beach / cz / info.water */
 	expect: Record<string, number>;
 	/** 期望的区组网格，每行一串区组字母 */
 	expectGrid?: string[];
@@ -86,18 +90,102 @@ export const SELF_CHECKS: SelfCheck[] = [
 		},
 		expectGrid: ["CP.", "IIC", ".PR"],
 	},
+	{
+		name: "海滩卡贴在城西（海朝西侧外）",
+		placed: [
+			{ cardNo: 1, bx: 0, by: 0, flipped: false },
+			{ cardNo: 101, bx: -2, by: 0, flipped: false },
+		],
+		objectives: [3],
+		beach: 3,
+		expect: {
+			"info.water": 2,
+			"info.covered": 0,
+			// 半岛：只有一条水岸线时不得分
+			"beach": 0,
+		},
+		expectGrid: ["CCP", "RIR"],
+	},
+	{
+		name: "海滩卡贴在城东（旋转后海朝东侧外）",
+		placed: [
+			{ cardNo: 1, bx: 0, by: 0, flipped: false },
+			{ cardNo: 101, bx: 2, by: 0, flipped: true },
+		],
+		objectives: [3],
+		beach: 4,
+		expect: {
+			"info.water": 2,
+			// 海滨区：只有 (2,0) 的住宅贴水
+			"beach": 1,
+		},
+		expectGrid: ["CPR", "IRC"],
+	},
+	{
+		name: "施工区域：1 个工地未完工",
+		placed: [
+			{ cardNo: 1, bx: 0, by: 0, flipped: false },
+			{ cardNo: 201, bx: 1, by: 1, flipped: false },
+		],
+		objectives: [3],
+		cz: 1,
+		expect: {
+			"info.openSites": 1,
+			// 夷为平地：1 行 + 1 列
+			"cz": -2,
+		},
+	},
+	{
+		name: "施工区域：工地被盖住即完工",
+		placed: [
+			{ cardNo: 1, bx: 0, by: 0, flipped: false },
+			{ cardNo: 201, bx: 1, by: 1, flipped: false },
+			{ cardNo: 2, bx: 1, by: 1, flipped: false },
+		],
+		objectives: [3],
+		cz: 2,
+		expect: {
+			"info.openSites": 0,
+			"cz": 0,
+		},
+	},
+	{
+		name: "施工区域：两个工地未完工",
+		placed: [
+			{ cardNo: 1, bx: 0, by: 0, flipped: false },
+			{ cardNo: 201, bx: 1, by: 1, flipped: false },
+			{ cardNo: 202, bx: 3, by: 1, flipped: false },
+		],
+		objectives: [3],
+		cz: 2,
+		expect: {
+			"info.openSites": 2,
+			// 突然拆除：每个 -2
+			"cz": -4,
+		},
+	},
 ];
 
 /** 运行自检，返回失败项 */
 export function runSelfChecks(): { name: string; failures: string[] }[] {
 	return SELF_CHECKS.map((check) => {
 		const analysis = analyze(check.placed);
-		const score = scoreCity(check.placed, check.objectives, analysis);
+		const score = scoreCity(
+			check.placed,
+			check.objectives,
+			analysis,
+			check.beach,
+			check.cz,
+		);
 		const actual: Record<string, number> = {
 			"base.blockTotal": score.base.blockTotal,
 			"base.roadCount": score.base.roadCount,
 			"base.total": score.base.total,
 			"info.covered": analysis.covered,
+			"info.water": analysis.waterCells.length,
+			"info.openSites": analysis.sites.filter((site) => !site.covered).length,
+			"beach": score.beach?.score ?? 0,
+			"cz": score.cz?.score ?? 0,
 			...Object.fromEntries(
 				score.objectives.map((item) => [`obj.${item.no}`, item.score]),
 			),

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { objectiveImage } from "@/sprawl/data/cards";
+import {
+	beachObjectiveImage,
+	czObjectiveImage,
+	objectiveImage,
+} from "@/sprawl/data/cards";
 import { scoreDetailOf, type CityScore } from "@/sprawl/game/score";
 import SprawlScoreDetail from "./SprawlScoreDetail.vue";
 
 const props = defineProps<{
 	score: CityScore;
-	/** off=只显示目标分 total=显示当前总分 detail=显示明细 */
-	assist: "off" | "total" | "detail";
-	/** 当前展开明细的目标卡 */
+	/** off=只显示目标分 detail=显示明细（可折叠） */
+	assist: "off" | "detail";
+	/** 当前展开明细的目标卡；海滩目标用 100 + 编号、施工任务用 200 + 编号 作 key */
 	focused: number | null;
 	/** row=横向罗列（手机），column=纵向铺满（右侧栏） */
 	layout?: "row" | "column";
@@ -22,10 +26,68 @@ const detail = computed(() => scoreDetailOf(props.score));
 
 /** 手机上明细默认收起，避免挤掉棋盘 */
 const expanded = ref(false);
+/** 右侧栏的分数明细默认收起，只留「总分 / 目标分」一行，把高度让给任务卡 */
+const scoreOpen = ref(false);
 
-function toggle(no: number) {
+interface PanelCard {
+	key: number;
+	name: string;
+	desc: string;
+	image: string;
+	score: number;
+	detailText: string;
+	beach: boolean;
+	cz: boolean;
+}
+
+/** 3 张普通目标 + 可选的海滩目标 + 可选的施工区域任务卡 */
+const cards = computed<PanelCard[]>(() => {
+	const list: PanelCard[] = props.score.objectives.map((item) => ({
+		key: item.no,
+		name: item.name,
+		desc: item.desc,
+		image: objectiveImage(item.no),
+		score: item.score,
+		detailText: item.detail,
+		beach: false,
+		cz: false,
+	}));
+	const beach = props.score.beach;
+	if (beach) {
+		list.push({
+			key: 100 + beach.no,
+			name: beach.name,
+			desc: beach.desc,
+			image: beachObjectiveImage(beach.no),
+			score: beach.score,
+			detailText: beach.detail,
+			beach: true,
+			cz: false,
+		});
+	}
+	const cz = props.score.cz;
+	if (cz) {
+		list.push({
+			key: 200 + cz.no,
+			name: cz.name,
+			desc: `${cz.job}；未完成时${cz.penaltyRule}`,
+			image: czObjectiveImage(cz.no),
+			score: cz.score,
+			detailText: `${cz.job} → ${cz.detail}（${cz.penaltyRule}）`,
+			beach: false,
+			cz: true,
+		});
+	}
+	return list;
+});
+
+const focusedDetail = computed(
+	() => cards.value.find((item) => item.key === props.focused)?.detailText,
+);
+
+function toggle(key: number) {
 	if (props.assist !== "detail") return;
-	emit("focus", props.focused === no ? null : no);
+	emit("focus", props.focused === key ? null : key);
 }
 
 function signed(value: number) {
@@ -44,22 +106,26 @@ function signed(value: number) {
 					: 'flex-wrap items-start justify-center gap-1.5 sm:gap-2'
 			">
 			<div
-				v-for="item in score.objectives"
-				:key="item.no"
+				v-for="item in cards"
+				:key="item.key"
 				:class="vertical ? 'w-full shrink-0' : 'min-w-0'">
 				<button
 					type="button"
 					class="relative block overflow-hidden rounded-lg border text-left transition-all focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
 					:class="[
 						vertical ? 'w-full rounded-xl' : '',
-						focused === item.no
+						focused === item.key
 							? 'border-amber-300/80 ring-2 ring-amber-300/50'
-							: 'border-white/12 hover:border-white/30',
+							: item.beach
+								? 'border-sky-300/40 hover:border-sky-300/70'
+								: item.cz
+									? 'border-amber-400/40 hover:border-amber-300/70'
+									: 'border-white/12 hover:border-white/30',
 					]"
 					:title="item.desc"
-					@click="toggle(item.no)">
+					@click="toggle(item.key)">
 					<img
-						:src="objectiveImage(item.no)"
+						:src="item.image"
 						:alt="item.name"
 						class="block w-full"
 						:class="vertical ? 'h-auto' : 'h-[74px] w-auto sm:h-[104px]'"
@@ -68,6 +134,18 @@ function signed(value: number) {
 					<span
 						class="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white/85 tabular-nums backdrop-blur">
 						{{ item.name }}
+					</span>
+
+					<span
+						v-if="item.beach"
+						class="absolute top-1 left-1 rounded bg-sky-500/80 px-1.5 py-0.5 text-[9.5px] font-semibold text-white backdrop-blur">
+						海滩
+					</span>
+
+					<span
+						v-else-if="item.cz"
+						class="absolute top-1 left-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[9.5px] font-semibold text-white backdrop-blur">
+						工地
 					</span>
 
 					<span
@@ -80,39 +158,56 @@ function signed(value: number) {
 									? 'bg-rose-500 text-white'
 									: 'bg-white/15 text-white/70'
 						">
-						{{ item.score > 0 ? `+${item.score}` : item.score }}
+						{{ signed(item.score) }}
 					</span>
 				</button>
 			</div>
 		</div>
 
 		<p
-			v-if="assist === 'detail' && focused !== null"
+			v-if="assist === 'detail' && focusedDetail"
 			class="shrink-0 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[10.5px] leading-4 text-white/55">
-			{{ score.objectives.find((item) => item.no === focused)?.detail }}
+			{{ focusedDetail }}
 		</p>
 
 		<!-- 右侧栏：完整分数明细（固定在底部，目标卡独自滚动） -->
 		<div
 			v-if="vertical"
 			class="shrink-0 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2.5">
-			<SprawlScoreDetail v-if="assist === 'detail'" :detail="detail" />
+			<template v-if="assist === 'detail'">
+				<button
+					type="button"
+					class="flex w-full items-center justify-between gap-2 text-left focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					:aria-expanded="scoreOpen"
+					@click="scoreOpen = !scoreOpen">
+					<span class="flex items-baseline gap-1.5">
+						<span class="text-[11px] text-white/35">总分</span>
+						<span
+							class="text-[16px] font-semibold tabular-nums"
+							:class="score.win ? 'text-emerald-300' : 'text-amber-200'">
+							{{ score.total }}
+						</span>
+						<span class="text-[11px] text-white/25 tabular-nums">
+							/ 目标 {{ score.target }}
+						</span>
+					</span>
+					<span class="shrink-0 text-[10.5px] text-white/35">
+						{{ scoreOpen ? "收起" : "明细" }}
+					</span>
+				</button>
+
+				<div
+					v-if="scoreOpen"
+					class="mt-1.5 border-t border-white/[0.07] pt-1.5">
+					<SprawlScoreDetail :detail="detail" />
+				</div>
+			</template>
 
 			<template v-else>
 				<div class="flex items-center justify-between">
 					<span class="text-[11px] text-white/35">目标分</span>
 					<span
-						class="text-[16px] font-semibold text-white/85 tabular-nums">{{
-							score.target
-						}}</span>
-				</div>
-				<div v-if="assist === 'total'" class="mt-1 flex items-center justify-between">
-					<span class="text-[11px] text-white/35">当前</span>
-					<span
-						class="text-[16px] font-semibold tabular-nums"
-						:class="score.win ? 'text-emerald-300' : 'text-amber-200'">
-						{{ score.total }}
-					</span>
+						class="text-[16px] font-semibold text-white/85 tabular-nums">{{ score.target }}</span>
 				</div>
 			</template>
 		</div>
@@ -132,7 +227,9 @@ function signed(value: number) {
 						:class="score.win ? 'text-emerald-300' : 'text-amber-200'">
 						{{ score.total }}
 					</span>
-					<span class="text-white/22 tabular-nums">/ {{ score.target }}</span>
+					<span class="text-white/22 tabular-nums">
+						/ 目标 {{ score.target }}
+					</span>
 				</span>
 				<span class="text-[10.5px] text-white/35">
 					{{ expanded ? "收起明细" : "分数明细" }}
@@ -152,15 +249,6 @@ function signed(value: number) {
 				<span class="font-semibold text-white/85 tabular-nums">{{
 					score.target
 				}}</span>
-				<template v-if="assist === 'total'">
-					<span class="text-white/20">|</span>
-					<span class="text-white/35">当前</span>
-					<span
-						class="font-semibold tabular-nums"
-						:class="score.win ? 'text-emerald-300' : 'text-amber-200'">
-						{{ score.total }}
-					</span>
-				</template>
 			</div>
 		</div>
 	</div>

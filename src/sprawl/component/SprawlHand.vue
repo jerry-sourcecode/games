@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cardImage } from "@/sprawl/data/cards";
+import { cardImage, isBeachCard, isCzCard } from "@/sprawl/data/cards";
 
 defineProps<{
 	hand: number[];
@@ -7,6 +7,8 @@ defineProps<{
 	flips: Record<number, boolean>;
 	/** 正在拖动的卡，用于高亮 */
 	dragging: number | null;
+	/** 必须立刻打出的卡（海滩卡，或任务卡要求立刻打出的工地卡），其余卡会被禁用 */
+	forced?: number | null;
 	disabled?: boolean;
 }>();
 
@@ -22,18 +24,23 @@ const emit = defineEmits<{
 			v-for="cardNo in hand"
 			:key="cardNo"
 			class="relative transition-transform duration-200"
-			:class="
-				dragging === cardNo ? '-translate-y-1.5' : 'hover:-translate-y-1'
-			">
+			:class="[
+				dragging === cardNo ? '-translate-y-1.5' : 'hover:-translate-y-1',
+				forced != null && forced !== cardNo ? 'opacity-40' : '',
+			]">
 			<button
 				type="button"
 				class="relative block w-[26vw] max-w-[150px] min-w-[76px] cursor-grab overflow-hidden rounded-lg border shadow-[0_14px_30px_-18px_rgba(0,0,0,0.9)] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none active:cursor-grabbing xl:max-w-[176px]"
 				:class="
 					dragging === cardNo
 						? 'border-emerald-300/80 ring-2 ring-emerald-300/40'
-						: 'border-white/12 hover:border-white/25'
+						: forced === cardNo
+							? isBeachCard(cardNo)
+								? 'border-sky-300/80 ring-2 ring-sky-300/40'
+								: 'border-amber-300/80 ring-2 ring-amber-300/40'
+							: 'border-white/12 hover:border-white/25'
 				"
-				:disabled="disabled"
+				:disabled="disabled || (forced != null && forced !== cardNo)"
 				style="touch-action: none"
 				:aria-label="`城市卡 ${cardNo}`"
 				:data-hand-card="cardNo"
@@ -44,6 +51,19 @@ const emit = defineEmits<{
 					class="block h-auto w-full transition-transform duration-300"
 					:class="flips[cardNo] ? 'rotate-180' : ''"
 					draggable="false" />
+
+				<span
+					v-if="forced === cardNo"
+					class="pointer-events-none absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow"
+					:class="isBeachCard(cardNo) ? 'bg-sky-500/90' : 'bg-amber-500/90'">
+					必须立即打出
+				</span>
+
+				<span
+					v-else-if="isCzCard(cardNo)"
+					class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow">
+					工地
+				</span>
 			</button>
 
 			<button

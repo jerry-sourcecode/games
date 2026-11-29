@@ -12,10 +12,11 @@ import SprawlBoard from "./component/SprawlBoard.vue";
 import SprawlHand from "./component/SprawlHand.vue";
 import SprawlObjectivePanel from "./component/SprawlObjectivePanel.vue";
 import SprawlScoreDetail from "./component/SprawlScoreDetail.vue";
-import { runSelfChecks } from "./data/presets";
+import { cardImage, isBeachCard } from "./data/cards";
 import { useSprawlRecord } from "./data/sprawlRecord";
 import { useSprawlGame } from "./game/store";
 import { scoreDetailOf } from "./game/score";
+import { ZONE_NAME, type Zone } from "./game/types";
 
 const emit = defineEmits<{ exit: [] }>();
 
@@ -24,21 +25,26 @@ const record = useSprawlRecord();
 
 const boardRef = useTemplateRef<InstanceType<typeof SprawlBoard>>("boardRef");
 
-type AssistMode = "off" | "total" | "detail";
+type AssistMode = "off" | "detail";
 
 const ASSIST_MODES: { id: AssistMode; label: string }[] = [
 	{ id: "off", label: "隐藏" },
-	{ id: "total", label: "总分" },
 	{ id: "detail", label: "明细" },
 ];
 
-const isDev = import.meta.env.DEV;
+/** 区组颜色图例（取自卡面实际底色） */
+const ZONE_LEGEND: { zone: Zone; color: string }[] = [
+	{ zone: "R", color: "#d89863" },
+	{ zone: "C", color: "#6db7d9" },
+	{ zone: "I", color: "#bcbfc2" },
+	{ zone: "P", color: "#91c17f" },
+];
+
 const assist = ref<AssistMode>("detail");
 const focused = ref<number | null>(null);
 /** 每张手牌各自的朝向，key 为卡号 */
 const flips = ref<Record<number, boolean>>({});
 const resultOpen = ref(false);
-const selfCheckOpen = ref(false);
 
 function isFlipped(cardNo: number) {
 	return flips.value[cardNo] === true;
@@ -60,19 +66,28 @@ const hovered = ref<{ bx: number; by: number } | null>(null);
 
 const highlight = computed(() => {
 	if (focused.value === null || assist.value !== "detail") return undefined;
-	const item = game.score.objectives.find(
-		(objective) => objective.no === focused.value,
-	);
+	const beach = game.score.beach;
+	const cz = game.score.cz;
+	const item =
+		game.score.objectives.find(
+			(objective) => objective.no === focused.value,
+		) ??
+		(beach && 100 + beach.no === focused.value ? beach : undefined) ??
+		(cz && 200 + cz.no === focused.value ? cz : undefined);
 	if (!item) return undefined;
 	const set = new Set<string>();
 	for (const block of item.blocks ?? []) set.add(`${block.gx},${block.gy}`);
-	for (const index of item.roads ?? []) {
+	const roads = "roads" in item ? (item.roads ?? []) : [];
+	for (const index of roads) {
 		for (const cell of game.analysis.roads[index]?.cells ?? []) {
 			set.add(`${cell.gx},${cell.gy}`);
 		}
 	}
 	return set;
 });
+
+/** 施工区域任务卡要求的放置限制（用于提示文案） */
+const czJob = computed(() => game.score.cz?.job ?? "");
 
 const ghost = computed(() => {
 	const current = drag.value;
@@ -82,7 +97,12 @@ const ghost = computed(() => {
 		bx: hovered.value.bx,
 		by: hovered.value.by,
 		flipped: current.flipped,
-		legal: game.legalAt(hovered.value.bx, hovered.value.by),
+		legal: game.legalAt(
+			current.cardNo,
+			hovered.value.bx,
+			hovered.value.by,
+			current.flipped,
+		),
 	};
 });
 
@@ -219,6 +239,11 @@ function ensureRecord() {
 			score: item.score,
 		})),
 		objectiveTotal: score.objectiveTotal,
+		beachName: score.beach?.name,
+		beachScore: score.beach?.score,
+		czName: score.cz?.name,
+		czScore: score.cz?.score,
+		czDetail: score.cz?.detail,
 	});
 }
 
@@ -239,13 +264,8 @@ watch(
 	},
 );
 
-const selfChecks = computed(() => (selfCheckOpen.value ? runSelfChecks() : []));
-
 /** 结算弹窗用的分数明细快照 */
 const scoreOfResult = computed(() => scoreDetailOf(game.score));
-watch(selfCheckOpen, (open) => {
-	if (open) focused.value = null;
-});
 
 function restart() {
 	resultOpen.value = false;
@@ -279,11 +299,21 @@ onBeforeUnmount(() => {
 			</button>
 
 			<div class="flex items-center gap-2 text-[11.5px] text-white/45">
-				<span>已放 {{ game.turn }} / 15</span>
+				<span>已放 {{ game.turn }} / {{ game.totalCards }}</span>
 				<span class="text-white/15">|</span>
 				<span>牌库 {{ game.deck.length }}</span>
 				<span class="text-white/15">|</span>
 				<span>手牌 {{ game.hand.length }}</span>
+				<span
+					v-if="game.beachObjective"
+					class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-sky-100">
+					海滩扩展
+				</span>
+				<span
+					v-if="game.czObjective"
+					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-100">
+					施工区域
+				</span>
 			</div>
 
 			<div class="ml-auto flex items-center gap-1.5">
@@ -334,13 +364,27 @@ onBeforeUnmount(() => {
 						@focus="focused = $event" />
 				</div>
 
-				<div class="mt-2 min-h-0 flex-1">
+				<div class="relative mt-2 min-h-0 flex-1">
 					<SprawlBoard
 						ref="boardRef"
 						:placed="game.placed"
 						:analysis="game.analysis"
 						:highlight="highlight"
 						:ghost="ghost" />
+
+					<!-- 区组颜色图例 -->
+					<div
+						class="pointer-events-none absolute top-0 left-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg bg-black/45 px-2 py-1 text-[10px] text-white/60 backdrop-blur-sm">
+						<span
+							v-for="item in ZONE_LEGEND"
+							:key="item.zone"
+							class="flex items-center gap-1">
+							<span
+								class="h-2.5 w-2.5 rounded-[2px] ring-1 ring-black/40"
+								:style="{ background: item.color }" />
+							{{ ZONE_NAME[item.zone] }}
+						</span>
+					</div>
 				</div>
 
 				<div class="shrink-0 border-t border-white/10 pt-2">
@@ -348,11 +392,33 @@ onBeforeUnmount(() => {
 						:hand="game.hand"
 						:flips="flips"
 						:dragging="drag?.cardNo ?? null"
+						:forced="game.forcedCard"
 						:disabled="game.finished"
 						@pick="pick"
 						@rotate="rotate" />
 
-					<p class="mt-1.5 text-center text-[10.5px] text-white/25">
+					<p
+						v-if="game.forcedCard !== null"
+						class="mt-1.5 text-center text-[10.5px] font-medium"
+						:class="
+							isBeachCard(game.forcedCard)
+								? 'text-sky-200/80'
+								: 'text-amber-200/85'
+						">
+						{{
+							isBeachCard(game.forcedCard)
+								? "海滩卡必须立即打出：把海朝向城市外侧，铺到城市边缘"
+								: `工地卡必须立刻打出：${czJob}`
+						}}
+					</p>
+					<p
+						v-else-if="game.stuck"
+						class="mt-1.5 text-center text-[10.5px] font-medium text-amber-200/85">
+						手牌已经没有合法位置，本局到此结束
+					</p>
+					<p
+						v-else
+						class="mt-1.5 text-center text-[10.5px] text-white/25">
 						拖到棋盘上放置（可压住已有卡）· 每张卡右上角 ⟳ / 拖动中按 R
 						旋转 180° · 滚轮缩放
 					</p>
@@ -365,35 +431,6 @@ onBeforeUnmount(() => {
 							@click="openResult">
 							查看结算
 						</button>
-						<button
-							v-if="isDev"
-							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10.5px] text-white/35 hover:text-white/70"
-							@click="selfCheckOpen = !selfCheckOpen">
-							自检
-						</button>
-					</div>
-
-					<div
-						v-if="selfCheckOpen"
-						class="mx-auto mt-2 w-full max-w-md rounded-lg border border-white/10 bg-black/50 p-2 font-mono text-[10.5px] leading-5">
-						<p
-							v-for="item in selfChecks"
-							:key="item.name"
-							:class="
-								item.failures.length
-									? 'text-rose-300'
-									: 'text-emerald-300'
-							">
-							{{ item.failures.length ? "✗" : "✓" }}
-							{{ item.name }}
-							<span
-								v-for="failure in item.failures"
-								:key="failure"
-								class="block pl-4 text-rose-200/80">
-								{{ failure }}
-							</span>
-						</p>
 					</div>
 				</div>
 			</section>
@@ -414,7 +451,7 @@ onBeforeUnmount(() => {
 		<Teleport to="body">
 			<img
 				v-if="drag && drag.moved"
-				:src="`/SprawlOpolis/c${drag.cardNo}.webp`"
+				:src="cardImage(drag.cardNo)"
 				alt=""
 				class="pointer-events-none fixed z-[80] rounded-lg shadow-[0_30px_60px_-12px_rgba(0,0,0,0.95)] ring-1 ring-white/25"
 				:class="

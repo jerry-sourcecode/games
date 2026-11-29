@@ -80,6 +80,59 @@ function tone(value: number) {
 			</span>
 		</div>
 
+		<!-- 海滩扩展的额外目标 -->
+		<template v-if="detail.beach">
+			<div class="mt-1.5 flex items-baseline gap-1">
+				<span class="shrink-0 font-medium text-sky-200/80">海滩</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-sky-300/25" />
+				<span
+					class="shrink-0 font-semibold tabular-nums"
+					:class="tone(detail.beach.score)">
+					{{ signed(detail.beach.score) }}
+				</span>
+			</div>
+			<div class="flex items-baseline gap-1 pl-2.5">
+				<span class="min-w-0 shrink text-white/50">
+					<span class="line-clamp-1">{{ detail.beach.name }}</span>
+				</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px min-w-2 flex-1 self-end border-b border-dotted border-white/12" />
+				<span
+					class="shrink-0 tabular-nums"
+					:class="tone(detail.beach.score)">
+					{{ signed(detail.beach.score) }}
+				</span>
+			</div>
+		</template>
+
+		<!-- 施工区域扩展的罚分 -->
+		<template v-if="detail.cz">
+			<div class="mt-1.5 flex items-baseline gap-1">
+				<span class="shrink-0 font-medium text-amber-200/80">工地</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-amber-300/25" />
+				<span
+					class="shrink-0 font-semibold tabular-nums"
+					:class="tone(detail.cz.score)">
+					{{ signed(detail.cz.score) }}
+				</span>
+			</div>
+			<div class="flex items-baseline gap-1 pl-2.5">
+				<span class="min-w-0 shrink text-white/50">
+					<span class="line-clamp-1">{{ detail.cz.name }}</span>
+				</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px min-w-2 flex-1 self-end border-b border-dotted border-white/12" />
+				<span class="shrink-0 tabular-nums" :class="tone(detail.cz.score)">
+					{{ signed(detail.cz.score) }}
+				</span>
+			</div>
+			<div class="pl-2.5 text-[10px] leading-4 text-white/30">
+				{{ detail.cz.detail }}
+			</div>
+		</template>
+
 		<!-- 总分 -->
 		<div
 			class="mt-1.5 flex items-baseline gap-1 border-t border-white/12 pt-1.5">

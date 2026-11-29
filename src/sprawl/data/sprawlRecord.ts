@@ -26,6 +26,13 @@ export interface SprawlRecord {
 	baseTotal?: number;
 	objectiveScores?: SprawlRecordObjective[];
 	objectiveTotal?: number;
+	/** 海滩扩展的额外目标 */
+	beachName?: string;
+	beachScore?: number;
+	/** 施工区域扩展的罚分 */
+	czName?: string;
+	czScore?: number;
+	czDetail?: string;
 }
 
 /** 从存档记录里还原分数明细；老记录缺少明细时返回 null */
@@ -50,6 +57,18 @@ export function detailOfRecord(record: SprawlRecord): ScoreDetail | null {
 		baseTotal: record.baseTotal,
 		objectives: record.objectiveScores,
 		objectiveTotal: record.objectiveTotal,
+		beach:
+			record.beachName !== undefined
+				? { name: record.beachName, score: record.beachScore ?? 0 }
+				: null,
+		cz:
+			record.czName !== undefined
+				? {
+						name: record.czName,
+						score: record.czScore ?? 0,
+						detail: record.czDetail ?? "",
+					}
+				: null,
 		total: record.total,
 		target: record.target,
 		win: record.win,
