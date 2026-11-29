@@ -1,0 +1,23 @@
+import gameplay from "./gameplay.md?raw";
+import type { GameDetail } from "@/types/game";
+
+export const sprawlGame: GameDetail = {
+	name: "无限都市",
+	tagline: "15 张卡、3 条计分条件，拼出一座刚刚达标的 sprawling metropolis。",
+	cover: "/SprawlOpolis/index.webp",
+	category: "单人拼图",
+	duration: "15~20 分钟",
+	players: "1 人",
+	age: "10 岁以上",
+	version: "v0.1",
+	tags: ["卡牌", "拼图", "单人", "计分"],
+	status: "已上线",
+	accent: "#F5B942",
+	gradient: "linear-gradient(160deg, #3a2a10 0%, #1b150c 60%, #07060a 100%)",
+	gameplay,
+	author: {
+		name: "Steven Aramini · Danny Devine · Paul Kluka",
+		role: "《Sprawlopolis》原版设计师",
+		bio: "《无限都市》改编自 Button Shy 出版的 18 卡单人/合作拼图游戏 Sprawlopolis。本站使用其卡面美术实现了单人版：18 张城市卡 + 18 条计分条件，实时结算并标出每一分的来源。",
+	},
+};

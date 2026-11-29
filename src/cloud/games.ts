@@ -8,6 +8,8 @@ import {
 	type PalmSettings,
 } from "@/palm/data/palmSave";
 import { usePalmRecord } from "@/palm/data/palmRecord";
+import { useSprawlRecord } from "@/sprawl/data/sprawlRecord";
+import { SAVE_KEY as SPRAWL_SAVE_KEY, useSprawlGame } from "@/sprawl/game/store";
 
 /**
  * 一个游戏在云存档里的接入口。
@@ -120,7 +122,6 @@ const palmGame: CloudGame = {
 interface HabitsCloud {
 	records: ReturnType<typeof useHabitsRecord>["result"];
 }
-
 const habitsGame: CloudGame = {
 	key: "habits",
 	label: "Habits",
@@ -141,5 +142,61 @@ const habitsGame: CloudGame = {
 	},
 };
 
+interface SprawlCloud {
+	save: unknown;
+	records: ReturnType<typeof useSprawlRecord>["records"];
+}
+
+function readLocalSprawlSave(): unknown {
+	try {
+		const raw = localStorage.getItem(SPRAWL_SAVE_KEY);
+		if (!raw) return null;
+		const parsed: unknown = JSON.parse(raw);
+		return parsed && typeof parsed === "object" ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+const sprawlCloudGame: CloudGame = {
+	key: "sprawl",
+	label: "无限都市",
+	collect(): SprawlCloud {
+		return {
+			save: readLocalSprawlSave(),
+			records: useSprawlRecord().records,
+		};
+	},
+	apply(data) {
+		if (!data || typeof data !== "object") return;
+		const payload = data as Partial<SprawlCloud>;
+		try {
+			if (payload.save) {
+				localStorage.setItem(SPRAWL_SAVE_KEY, JSON.stringify(payload.save));
+			} else {
+				localStorage.removeItem(SPRAWL_SAVE_KEY);
+			}
+		} catch {
+			// 忽略写入失败
+		}
+		useSprawlRecord().$patch({
+			records: Array.isArray(payload.records) ? payload.records : [],
+		});
+		useSprawlGame().load();
+	},
+	stamp() {
+		const save = readLocalSprawlSave() as { savedAt?: number } | null;
+		const times = [
+			save?.savedAt ?? 0,
+			...useSprawlRecord().records.map((item) => item.time ?? 0),
+		];
+		return times.reduce((max, time) => (time > max ? time : max), 0);
+	},
+};
+
 /** 参与云存档的全部游戏；新游戏加在这里即可 */
-export const CLOUD_GAMES: CloudGame[] = [palmGame, habitsGame];
+export const CLOUD_GAMES: CloudGame[] = [
+	palmGame,
+	habitsGame,
+	sprawlCloudGame,
+];

@@ -60,31 +60,31 @@ export const SUIT_META: Record<Suit, SuitMeta> = {
         label: "黑桃",
         symbol: "♠",
         color: "#a78bfa",
-        power: "防御型",
-        powerText: "减少敌人等量攻击",
+        power: "防御",
+        powerText: "削减皇室成员的攻击力，数值等于本次攻击值，对同一名敌人持续累计",
     },
     heart: {
         suit: "heart",
         label: "红桃",
         symbol: "♥",
         color: "#fb7185",
-        power: "治疗型",
-        powerText: "把弃牌堆的牌洗回摸牌堆底部",
+        power: "治疗",
+        powerText: "洗混弃牌堆后随机抽出若干张牌压到摸牌堆底部，数量等于攻击值",
     },
     diamond: {
         suit: "diamond",
         label: "方块",
         symbol: "♦",
         color: "#fbbf24",
-        power: "抽牌型",
-        powerText: "从牌组上方抽牌，手牌满则跳过",
+        power: "招募",
+        powerText: "从摸牌堆抽牌，数量等于攻击值，手牌满则跳过",
     },
     club: {
         suit: "club",
-        label: "攻击",
+        label: "梅花",
         symbol: "♣",
         color: "#34d399",
-        power: "暴击型",
+        power: "暴击",
         powerText: "本次对皇室成员造成的伤害翻倍",
     },
 };
@@ -93,7 +93,7 @@ export const ENEMY_TIER: Record<
     RoyalRank,
     { title: string; hp: number; attack: number }
 > = {
-    J: { title: "侍从", hp: 20, attack: 10 },
+    J: { title: "骑士", hp: 20, attack: 10 },
     Q: { title: "王后", hp: 30, attack: 15 },
     K: { title: "国王", hp: 40, attack: 20 },
 };

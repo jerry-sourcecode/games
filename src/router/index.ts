@@ -25,6 +25,11 @@ const router = createRouter({
             component: () => import('@/views/RegicideView.vue'),
         },
         {
+            path: '/sprawl',
+            name: 'sprawl',
+            component: () => import('@/views/SprawlView.vue'),
+        },
+        {
             path: '/:pathMatch(.*)*',
             redirect: '/',
         },

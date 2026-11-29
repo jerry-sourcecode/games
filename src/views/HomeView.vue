@@ -7,6 +7,7 @@ import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
+import { sprawlGame } from "@/sprawl/data/sprawlGame";
 
 interface GameItem {
 	image: string;
@@ -56,6 +57,17 @@ const games: GameItem[] = [
 		borderColor: regicideGame.accent,
 		gradient: regicideGame.gradient,
 		url: "/regicide",
+	},
+	{
+		image: sprawlGame.cover,
+		title: sprawlGame.name,
+		subtitle: sprawlGame.tagline,
+		tags: sprawlGame.tags,
+		status: sprawlGame.status,
+		cta: "开始游戏",
+		borderColor: sprawlGame.accent,
+		gradient: sprawlGame.gradient,
+		url: "/sprawl",
 	},
 ];
 

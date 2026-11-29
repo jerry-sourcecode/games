@@ -1,17 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import BackHome from "@/components/BackHome.vue";
-import {
-	ENEMY_TOTAL,
-	HAND_LIMIT,
-	JESTER_ART,
-	SUIT_META,
-} from "./data/rules";
+import { ENEMY_TOTAL, HAND_LIMIT, JESTER_ART, SUIT_META } from "./data/rules";
+import { buildCardHint, type CardHint } from "./data/cardHint";
 import BattleLog from "./component/BattleLog.vue";
+import CardTooltip from "./component/CardTooltip.vue";
 import EnemyPanel from "./component/EnemyPanel.vue";
 import GameModal from "./component/GameModal.vue";
 import HandArea from "./component/HandArea.vue";
 import RegicideCard from "./component/RegicideCard.vue";
+import type { Card } from "./game/types";
 import { useRegicideGame } from "./game/regicideStore";
 
 const emit = defineEmits<{ exit: [] }>();
@@ -22,16 +20,54 @@ const discardShow = ref(false);
 const logShow = ref(false);
 const restartShow = ref(false);
 
-const resultShow = computed(() => game.phase === "won" || game.phase === "lost");
+interface TipAnchor {
+	left: number;
+	top: number;
+	bottom: number;
+	width: number;
+}
+const tip = ref<{ hint: CardHint; anchor: TipAnchor } | null>(null);
+
+function toAnchor(rect: DOMRect): TipAnchor {
+	return {
+		left: rect.left,
+		top: rect.top,
+		bottom: rect.bottom,
+		width: rect.width,
+	};
+}
+
+/** 手牌：带上当前敌人与手牌组合信息 */
+function onCardHint(card: Card, rect: DOMRect) {
+	tip.value = {
+		hint: buildCardHint(card, { enemy: game.enemy, hand: game.hand }),
+		anchor: toAnchor(rect),
+	};
+}
+
+/** 弃牌堆：只介绍牌本身 */
+function onDiscardHint(card: Card, rect: DOMRect) {
+	tip.value = { hint: buildCardHint(card), anchor: toAnchor(rect) };
+}
+
+// 出牌/换阶段后，卡牌可能已经不在指针下方，收起气泡
+watch(
+	() => [game.phase, game.hand.length, game.enemy?.card.id],
+	() => {
+		tip.value = null;
+	},
+);
+
+const resultShow = computed(
+	() => game.phase === "won" || game.phase === "lost",
+);
 const isDefend = computed(() => game.phase === "defend");
 
 const handSelected = computed(() =>
 	isDefend.value ? game.defenseSelected : game.selected,
 );
 const handTone = computed(() => (isDefend.value ? "defend" : "attack"));
-const handInteractive = computed(
-	() => game.phase === "play" || isDefend.value,
-);
+const handInteractive = computed(() => game.phase === "play" || isDefend.value);
 
 function onPick(id: string) {
 	if (game.phase === "play") game.toggleCard(id);
@@ -42,7 +78,7 @@ function onPick(id: string) {
 
 const blockedText = computed(() =>
 	game.preview.blocked
-		.map((suit) => `${SUIT_META[suit].symbol}${SUIT_META[suit].power}`)
+		.map((suit) => `${SUIT_META[suit].symbol} ${SUIT_META[suit].power}`)
 		.join("、"),
 );
 
@@ -53,11 +89,12 @@ const hint = computed(() => {
 	}
 	if (!preview.legal) return preview.reason ?? "";
 	const parts: string[] = [];
-	if (preview.doubled) parts.push(`♣ 伤害翻倍至 ${preview.damage}`);
-	if (preview.draw > 0) parts.push(`♦ 抽 ${preview.draw} 张`);
-	if (preview.recycle > 0) parts.push(`♥ 回收 ${preview.recycle} 张`);
-	if (preview.shield > 0) parts.push(`♠ 削弱 ${preview.shield} 点攻击`);
-	if (preview.blocked.length > 0) parts.push(`${blockedText.value} 效果被压制`);
+	if (preview.doubled) parts.push(`♣ 暴击 → ${preview.damage}`);
+	if (preview.draw > 0) parts.push(`♦ 招募 ${preview.draw} 张`);
+	if (preview.recycle > 0) parts.push(`♥ 治疗 ${preview.recycle} 张`);
+	if (preview.shield > 0) parts.push(`♠ 防御 ${preview.shield} 点攻击`);
+	if (preview.blocked.length > 0)
+		parts.push(`${blockedText.value} 效果被压制`);
 	return parts.length > 0 ? parts.join(" · ") : "这手牌不会触发任何花色效果";
 });
 
@@ -97,7 +134,7 @@ const GRADE_META = {
 </script>
 
 <template>
-	<div class="relative flex min-h-dvh flex-col overflow-hidden">
+	<div class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
 		<div class="pointer-events-none absolute inset-0">
 			<div
 				class="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-violet-600/12 blur-[130px]" />
@@ -105,14 +142,14 @@ const GRADE_META = {
 		</div>
 
 		<div
-			class="relative mx-auto flex w-full max-w-[1180px] flex-1 flex-col gap-2.5 px-3 py-3 sm:px-5 sm:py-4">
+			class="relative mx-auto flex w-full max-w-[1180px] min-h-0 flex-1 flex-col gap-2.5 px-3 py-3 sm:px-5 sm:py-4">
 			<header class="flex items-center justify-between gap-2">
 				<BackHome />
 
 				<div class="flex items-center gap-1.5">
 					<span
 						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/45 tabular-nums"
-						title="摸牌堆是唯一的手牌来源，只能靠方块抽牌">
+						title="摸牌堆是唯一的手牌来源，只能靠方块招募">
 						摸牌 {{ game.drawPile.length }}
 					</span>
 					<button
@@ -137,7 +174,7 @@ const GRADE_META = {
 			</header>
 
 			<div
-				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_300px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 				<section class="flex min-h-0 flex-col gap-2.5">
 					<EnemyPanel
 						v-if="game.enemy"
@@ -159,7 +196,9 @@ const GRADE_META = {
 										: 'rotate-180 border-white/10 opacity-25 grayscale'
 								"
 								:title="
-									index < game.flips ? '可用的小丑' : '已翻出的小丑'
+									index < game.flips
+										? '可用的小丑'
+										: '已翻出的小丑'
 								">
 								<img
 									:src="art"
@@ -169,9 +208,13 @@ const GRADE_META = {
 							</div>
 						</div>
 
-						<p class="min-w-0 flex-1 text-[10.5px] leading-4 text-white/35">
-							<b class="font-medium text-amber-200/80">弃掉手牌重抽 {{ HAND_LIMIT }} 张</b>
-							· 出牌前或受伤前可用 · 不解除花色压制 · 剩余 {{ game.flips }}/2
+						<p
+							class="min-w-0 flex-1 text-[10.5px] leading-4 text-white/35">
+							<b class="font-medium text-amber-200/80"
+								>弃掉手牌重抽 {{ HAND_LIMIT }} 张</b
+							>
+							· 出牌前或受伤前可用 · 不解除花色压制 · 剩余
+							{{ game.flips }}/2
 						</p>
 
 						<button
@@ -202,9 +245,12 @@ const GRADE_META = {
 									? 'border-rose-400/30 bg-rose-500/[0.07]'
 									: 'border-white/10 bg-white/[0.025]'
 							">
-							<div v-if="!isDefend" class="flex items-center justify-between gap-3">
+							<div
+								v-if="!isDefend"
+								class="flex items-center justify-between gap-3">
 								<div class="min-w-0">
-									<div class="flex flex-wrap items-center gap-1.5">
+									<div
+										class="flex flex-wrap items-center gap-1.5">
 										<span
 											class="rounded-md bg-white/10 px-2 py-0.5 text-[11.5px] font-semibold text-white/85 tabular-nums">
 											攻击 {{ game.preview.total }}
@@ -222,17 +268,17 @@ const GRADE_META = {
 										<span
 											v-if="game.preview.draw > 0"
 											class="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-200/85 tabular-nums">
-											♦ 抽 {{ game.preview.draw }}
+											♦ 招募 {{ game.preview.draw }}
 										</span>
 										<span
 											v-if="game.preview.recycle > 0"
 											class="rounded-md border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-200/85 tabular-nums">
-											♥ 回收 {{ game.preview.recycle }}
+											♥ 治疗 {{ game.preview.recycle }}
 										</span>
 										<span
 											v-if="game.preview.shield > 0"
 											class="rounded-md border border-indigo-400/30 bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-200/85 tabular-nums">
-											♠ 削弱 {{ game.preview.shield }}
+											♠ 防御 {{ game.preview.shield }}
 										</span>
 										<span
 											v-if="killKind === 'convert'"
@@ -245,7 +291,8 @@ const GRADE_META = {
 											可击破
 										</span>
 									</div>
-									<p class="mt-1.5 text-[11px] leading-5 text-white/35">
+									<p
+										class="mt-1.5 text-[11px] leading-5 text-white/35">
 										{{ hint }}
 									</p>
 								</div>
@@ -273,21 +320,34 @@ const GRADE_META = {
 								</div>
 							</div>
 
-							<div v-else class="flex items-center justify-between gap-3">
+							<div
+								v-else
+								class="flex items-center justify-between gap-3">
 								<div class="min-w-0">
-									<p class="text-[12px] font-medium text-rose-200/90">
-										{{ game.bossName }} 反击 {{ game.required }} 点
+									<p
+										class="text-[12px] font-medium text-rose-200/90">
+										{{ game.bossName }} 反击
+										{{ game.required }} 点
+										<span
+											v-if="game.shield > 0"
+											class="ml-1 text-[10.5px] font-normal text-rose-200/45 tabular-nums">
+											（原 {{ game.enemy?.attack }}，防御
+											{{ game.shield }}）
+										</span>
 									</p>
-									<p class="mt-1 text-[11px] text-white/40 tabular-nums">
+									<p
+										class="mt-1 text-[11px] text-white/40 tabular-nums">
 										已选 {{ game.defenseValue }} 点<template
 											v-if="game.defenseShort > 0">
-											· 还需 {{ game.defenseShort }} 点</template
+											· 还需
+											{{ game.defenseShort }} 点</template
 										><template v-else>· 可以抵挡</template>
 									</p>
 									<p
 										v-if="game.handTotal < game.required"
 										class="mt-0.5 text-[11px] text-rose-300/85">
-										手牌总值 {{ game.handTotal }}，不足抵挡 —— 只能翻小丑重抽
+										手牌总值 {{ game.handTotal }}，不足抵挡
+										—— 只能翻小丑重抽
 									</p>
 								</div>
 								<div class="flex shrink-0 items-center gap-1.5">
@@ -315,18 +375,22 @@ const GRADE_META = {
 						</div>
 
 						<HandArea
-							:cards="game.hand"
+							:cards="game.sortedHand"
 							:selected="handSelected"
 							:tone="handTone"
 							:interactive="handInteractive"
 							:empty-text="
-								game.mustFlip ? '手牌已空，翻一张小丑重抽' : '手牌已空'
+								game.mustFlip
+									? '手牌已空，翻一张小丑重抽'
+									: '手牌已空'
 							"
-							@pick="onPick" />
+							@pick="onPick"
+							@hint="onCardHint"
+							@hintend="tip = null" />
 					</div>
 				</section>
 
-				<BattleLog class="hidden lg:flex" :entries="game.log" />
+				<BattleLog class="hidden min-h-0 lg:flex" :entries="game.log" />
 			</div>
 		</div>
 
@@ -343,8 +407,15 @@ const GRADE_META = {
 					弃牌堆是空的
 				</div>
 				<div v-else class="flex flex-wrap gap-1.5">
-					<div v-for="card in sortedDiscard" :key="card.id" class="w-[52px]">
-						<RegicideCard :card="card" :interactive="false" />
+					<div
+						v-for="card in sortedDiscard"
+						:key="card.id"
+						class="w-[52px]">
+						<RegicideCard
+							:card="card"
+							:interactive="false"
+							@hint="onDiscardHint"
+							@hintend="tip = null" />
 					</div>
 				</div>
 			</div>
@@ -396,22 +467,33 @@ const GRADE_META = {
 			<div class="grid grid-cols-3 gap-2">
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[10px] tracking-[0.16em] text-white/30">回合</p>
-					<p class="mt-1 text-lg font-semibold text-white tabular-nums">
+					<p class="text-[10px] tracking-[0.16em] text-white/30">
+						回合
+					</p>
+					<p
+						class="mt-1 text-lg font-semibold text-white tabular-nums">
 						{{ game.turn }}
 					</p>
 				</div>
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[10px] tracking-[0.16em] text-white/30">击败</p>
-					<p class="mt-1 text-lg font-semibold text-white tabular-nums">
-						{{ game.defeated.length - game.converted }}/{{ ENEMY_TOTAL }}
+					<p class="text-[10px] tracking-[0.16em] text-white/30">
+						击败
+					</p>
+					<p
+						class="mt-1 text-lg font-semibold text-white tabular-nums">
+						{{ game.defeated.length - game.converted }}/{{
+							ENEMY_TOTAL
+						}}
 					</p>
 				</div>
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[10px] tracking-[0.16em] text-white/30">感化</p>
-					<p class="mt-1 text-lg font-semibold text-white tabular-nums">
+					<p class="text-[10px] tracking-[0.16em] text-white/30">
+						感化
+					</p>
+					<p
+						class="mt-1 text-lg font-semibold text-white tabular-nums">
 						{{ game.converted }}
 					</p>
 				</div>
@@ -454,5 +536,10 @@ const GRADE_META = {
 				</button>
 			</div>
 		</GameModal>
+
+		<CardTooltip
+			:hint="tip?.hint ?? null"
+			:anchor="tip?.anchor ?? null"
+			@close="tip = null" />
 	</div>
 </template>

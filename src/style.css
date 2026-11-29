@@ -23,6 +23,14 @@
         background: #34d399;
         color: #04120c;
     }
+
+    /* 图片一律不可选中、不可拖拽出幽灵图 */
+    img {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-user-drag: none;
+        -khtml-user-drag: none;
+    }
 }
 
 .bg-grid-fade {
@@ -32,6 +40,16 @@
     background-size: 56px 56px;
     -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 25%, transparent 100%);
     mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 25%, transparent 100%);
+}
+
+/* 可滚动但不显示滚动条（拼图区缩放/平移用） */
+.no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
 }
 
 .fade-enter-active,

@@ -19,6 +19,10 @@ const meta = computed(() => SUIT_META[props.enemy.suit]);
 const tier = computed(() => ENEMY_TIER[props.enemy.royal]);
 const name = computed(() => enemyName(props.enemy.suit, props.enemy.royal));
 const hpPercent = computed(() => (props.enemy.hp / props.enemy.maxHp) * 100);
+/** 黑桃防御后的实际反击伤害 */
+const effectiveAttack = computed(() =>
+	Math.max(0, props.enemy.attack - props.shield),
+);
 const art = computed(() =>
 	cardImage(props.enemy.card.suit, props.enemy.card.rank),
 );
@@ -121,13 +125,19 @@ watch(
 						class="inline-flex items-center gap-1 rounded-md border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-rose-200/90">
 						反击伤害
 						<b class="font-semibold tabular-nums">{{
-							enemy.attack
+							effectiveAttack
 						}}</b>
+						<span
+							v-if="shield > 0"
+							class="text-[10px] text-rose-200/40 line-through tabular-nums">
+							{{ enemy.attack }}
+						</span>
 					</span>
 					<span
 						v-if="shield > 0"
-						class="inline-flex items-center gap-1 rounded-md border border-indigo-400/35 bg-indigo-500/12 px-2 py-1 text-indigo-200/90">
-						护盾
+						class="inline-flex items-center gap-1 rounded-md border border-indigo-400/35 bg-indigo-500/12 px-2 py-1 text-indigo-200/90"
+						:title="`黑桃防御累计 ${shield} 点，本场战斗中持续生效`">
+						防御
 						<b class="font-semibold tabular-nums">{{ shield }}</b>
 					</span>
 				</div>

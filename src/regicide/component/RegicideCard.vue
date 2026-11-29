@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount } from "vue";
 import { CARD_BACK, cardImage, cardLabel, SUIT_META } from "../data/rules";
 import type { Card } from "../game/types";
 
@@ -18,7 +18,14 @@ const props = withDefaults(
 	{ tone: "attack", interactive: true, showValue: true },
 );
 
-const emit = defineEmits<{ pick: [id: string] }>();
+const emit = defineEmits<{
+	pick: [id: string];
+	hint: [card: Card, rect: DOMRect];
+	hintend: [];
+}>();
+
+const HOVER_DELAY = 120;
+const TOUCH_LINGER = 3200;
 
 const src = computed(() =>
 	props.faceDown ? CARD_BACK : cardImage(props.card.suit, props.card.rank),
@@ -38,10 +45,48 @@ const ring = computed(() =>
 		: "0 10px 22px -16px rgba(0, 0, 0, 0.9)",
 );
 
-function pick() {
-	if (!props.interactive || props.disabled) return;
-	emit("pick", props.card.id);
+const clickable = computed(() => props.interactive && !props.disabled);
+
+let showTimer: ReturnType<typeof setTimeout> | undefined;
+let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+function clearTimers() {
+	if (showTimer) clearTimeout(showTimer);
+	if (hideTimer) clearTimeout(hideTimer);
+	showTimer = undefined;
+	hideTimer = undefined;
 }
+
+function showHint(el: HTMLElement, immediate = false) {
+	clearTimers();
+	const rect = el.getBoundingClientRect();
+	showTimer = setTimeout(
+		() => emit("hint", props.card, rect),
+		immediate ? 0 : HOVER_DELAY,
+	);
+}
+
+function onPointerEnter(event: PointerEvent) {
+	if (event.pointerType === "touch") return;
+	showHint(event.currentTarget as HTMLElement);
+}
+
+function onPointerLeave() {
+	clearTimers();
+	emit("hintend");
+}
+
+function onClick(event: PointerEvent) {
+	if (clickable.value) emit("pick", props.card.id);
+	// 触摸设备没有 hover，点一下直接显示说明，过一会儿自动收起
+	if (event.pointerType === "touch") {
+		showHint(event.currentTarget as HTMLElement, true);
+		clearTimers();
+		hideTimer = setTimeout(() => emit("hintend"), TOUCH_LINGER);
+	}
+}
+
+onBeforeUnmount(() => clearTimers());
 </script>
 
 <template>
@@ -58,9 +103,11 @@ function pick() {
 		]"
 		:style="{ boxShadow: ring }"
 		:aria-pressed="selected"
+		:aria-disabled="disabled || !interactive"
 		:aria-label="alt"
-		:disabled="!interactive"
-		@click="pick">
+		@pointerenter="onPointerEnter"
+		@pointerleave="onPointerLeave"
+		@click="onClick">
 		<img
 			:src="src"
 			:alt="alt"

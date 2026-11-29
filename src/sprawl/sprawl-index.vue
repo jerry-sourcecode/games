@@ -1,0 +1,493 @@
+<script setup lang="ts">
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from "vue";
+import SprawlBoard from "./component/SprawlBoard.vue";
+import SprawlHand from "./component/SprawlHand.vue";
+import SprawlObjectivePanel from "./component/SprawlObjectivePanel.vue";
+import SprawlScoreDetail from "./component/SprawlScoreDetail.vue";
+import { runSelfChecks } from "./data/presets";
+import { useSprawlRecord } from "./data/sprawlRecord";
+import { useSprawlGame } from "./game/store";
+import { scoreDetailOf } from "./game/score";
+
+const emit = defineEmits<{ exit: [] }>();
+
+const game = useSprawlGame();
+const record = useSprawlRecord();
+
+const boardRef = useTemplateRef<InstanceType<typeof SprawlBoard>>("boardRef");
+
+type AssistMode = "off" | "total" | "detail";
+
+const ASSIST_MODES: { id: AssistMode; label: string }[] = [
+	{ id: "off", label: "隐藏" },
+	{ id: "total", label: "总分" },
+	{ id: "detail", label: "明细" },
+];
+
+const isDev = import.meta.env.DEV;
+const assist = ref<AssistMode>("detail");
+const focused = ref<number | null>(null);
+/** 每张手牌各自的朝向，key 为卡号 */
+const flips = ref<Record<number, boolean>>({});
+const resultOpen = ref(false);
+const selfCheckOpen = ref(false);
+
+function isFlipped(cardNo: number) {
+	return flips.value[cardNo] === true;
+}
+
+interface DragState {
+	cardNo: number;
+	x: number;
+	y: number;
+	startX: number;
+	startY: number;
+	flipped: boolean;
+	moved: boolean;
+	pointerType: string;
+}
+
+const drag = ref<DragState | null>(null);
+const hovered = ref<{ bx: number; by: number } | null>(null);
+
+const highlight = computed(() => {
+	if (focused.value === null || assist.value !== "detail") return undefined;
+	const item = game.score.objectives.find(
+		(objective) => objective.no === focused.value,
+	);
+	if (!item) return undefined;
+	const set = new Set<string>();
+	for (const block of item.blocks ?? []) set.add(`${block.gx},${block.gy}`);
+	for (const index of item.roads ?? []) {
+		for (const cell of game.analysis.roads[index]?.cells ?? []) {
+			set.add(`${cell.gx},${cell.gy}`);
+		}
+	}
+	return set;
+});
+
+const ghost = computed(() => {
+	const current = drag.value;
+	if (!current || !hovered.value) return null;
+	return {
+		cardNo: current.cardNo,
+		bx: hovered.value.bx,
+		by: hovered.value.by,
+		flipped: current.flipped,
+		legal: game.legalAt(hovered.value.bx, hovered.value.by),
+	};
+});
+
+const dragStyle = computed(() => {
+	const current = drag.value;
+	if (!current || !current.moved) return { display: "none" };
+	// 手指会挡住卡片，触摸时把浮动卡抬到手指上方
+	const lift = current.pointerType === "touch" ? 84 : 0;
+	// 旋转必须写进同一个 transform：独立的 rotate 属性会和 translate 组合成
+	// rotate · translate，180° 会把平移量整个取反，导致卡片偏离指针
+	return {
+		left: `${current.x}px`,
+		top: `${current.y - lift}px`,
+		transform: current.flipped
+			? "translate(-50%, -50%) rotate(180deg)"
+			: "translate(-50%, -50%)",
+	};
+});
+
+/* ---------- 拖动 ---------- */
+
+function pick(cardNo: number, event: PointerEvent) {
+	if (game.finished) return;
+	drag.value = {
+		cardNo,
+		x: event.clientX,
+		y: event.clientY,
+		startX: event.clientX,
+		startY: event.clientY,
+		flipped: isFlipped(cardNo),
+		moved: false,
+		pointerType: event.pointerType || "mouse",
+	};
+	hovered.value = null;
+	window.addEventListener("pointermove", onMove);
+	window.addEventListener("pointerup", onUp);
+	window.addEventListener("pointercancel", onUp);
+	event.preventDefault();
+}
+
+function slotAt(x: number, y: number): { bx: number; by: number } | null {
+	return boardRef.value?.snap(x, y) ?? null;
+}
+
+function onMove(event: PointerEvent) {
+	const current = drag.value;
+	if (!current) return;
+	current.x = event.clientX;
+	current.y = event.clientY;
+	if (
+		Math.abs(event.clientX - current.startX) > 6 ||
+		Math.abs(event.clientY - current.startY) > 6
+	) {
+		current.moved = true;
+	}
+	hovered.value = slotAt(event.clientX, event.clientY);
+}
+
+function stopDrag() {
+	window.removeEventListener("pointermove", onMove);
+	window.removeEventListener("pointerup", onUp);
+	window.removeEventListener("pointercancel", onUp);
+}
+
+function onUp() {
+	const current = drag.value;
+	const target = hovered.value;
+	stopDrag();
+	drag.value = null;
+	hovered.value = null;
+	if (!current) return;
+	// 只有真正拖动过才算落子，避免误触
+	if (target && current.moved) {
+		placeAt(current.cardNo, target.bx, target.by, current.flipped);
+	}
+}
+
+function placeAt(cardNo: number, bx: number, by: number, flipped: boolean) {
+	if (!game.place(cardNo, bx, by, flipped)) return;
+	if (flips.value[cardNo]) {
+		const next = { ...flips.value };
+		delete next[cardNo];
+		flips.value = next;
+	}
+	void nextTick(() => boardRef.value?.resize());
+}
+
+function rotate(cardNo: number) {
+	const next = { ...flips.value };
+	if (next[cardNo]) delete next[cardNo];
+	else next[cardNo] = true;
+	flips.value = next;
+	if (drag.value && drag.value.cardNo === cardNo) {
+		drag.value.flipped = next[cardNo] === true;
+	}
+}
+
+/* ---------- 快捷键 ---------- */
+
+function onKeydown(event: KeyboardEvent) {
+	if (event.key === "r" || event.key === "R") {
+		const current = drag.value;
+		if (current) rotate(current.cardNo);
+	}
+	if (event.key === "Escape") {
+		stopDrag();
+		drag.value = null;
+		hovered.value = null;
+	}
+	if (event.key === "u" || event.key === "U") game.undo();
+}
+
+/* ---------- 结算 ---------- */
+
+const recorded = ref(false);
+
+function ensureRecord() {
+	if (recorded.value || !game.finished) return;
+	recorded.value = true;
+	const score = game.score;
+	record.add({
+		time: Date.now(),
+		total: score.total,
+		target: score.target,
+		win: score.win,
+		cards: game.placed.length,
+		objectives: [...game.objectives],
+		zones: { ...score.base.blocks },
+		roadCount: score.base.roadCount,
+		baseTotal: score.base.total,
+		objectiveScores: score.objectives.map((item) => ({
+			no: item.no,
+			name: item.name,
+			score: item.score,
+		})),
+		objectiveTotal: score.objectiveTotal,
+	});
+}
+
+function openResult() {
+	ensureRecord();
+	resultOpen.value = true;
+}
+
+watch(
+	() => game.finished,
+	(finished) => {
+		if (!finished) {
+			recorded.value = false;
+			return;
+		}
+		ensureRecord();
+		resultOpen.value = true;
+	},
+);
+
+const selfChecks = computed(() => (selfCheckOpen.value ? runSelfChecks() : []));
+
+/** 结算弹窗用的分数明细快照 */
+const scoreOfResult = computed(() => scoreDetailOf(game.score));
+watch(selfCheckOpen, (open) => {
+	if (open) focused.value = null;
+});
+
+function restart() {
+	resultOpen.value = false;
+	recorded.value = false;
+	game.newGame();
+	flips.value = {};
+	focused.value = null;
+	void nextTick(() => boardRef.value?.resize());
+}
+
+onMounted(() => {
+	if (!game.running) game.newGame();
+	window.addEventListener("keydown", onKeydown);
+	void nextTick(() => boardRef.value?.resize());
+});
+
+onBeforeUnmount(() => {
+	stopDrag();
+	window.removeEventListener("keydown", onKeydown);
+});
+</script>
+
+<template>
+	<div class="flex h-dvh flex-col overflow-hidden">
+		<header class="flex shrink-0 flex-wrap items-center gap-2 px-2 py-2">
+			<button
+				type="button"
+				class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				@click="emit('exit')">
+				← 游戏介绍
+			</button>
+
+			<div class="flex items-center gap-2 text-[11.5px] text-white/45">
+				<span>已放 {{ game.turn }} / 15</span>
+				<span class="text-white/15">|</span>
+				<span>牌库 {{ game.deck.length }}</span>
+				<span class="text-white/15">|</span>
+				<span>手牌 {{ game.hand.length }}</span>
+			</div>
+
+			<div class="ml-auto flex items-center gap-1.5">
+				<div
+					class="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]">
+					<button
+						v-for="item in ASSIST_MODES"
+						:key="item.id"
+						type="button"
+						class="rounded-full px-2 py-1 transition-colors"
+						:class="
+							assist === item.id
+								? 'bg-white/12 text-white'
+								: 'text-white/40 hover:text-white/70'
+						"
+						@click="assist = item.id">
+						{{ item.label }}
+					</button>
+				</div>
+
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					:disabled="!game.canUndo"
+					title="撤回（U）"
+					@click="game.undo()">
+					撤回
+				</button>
+
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="restart">
+					重开
+				</button>
+			</div>
+		</header>
+
+		<main
+			class="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 gap-2 px-1 pb-1 sm:gap-3 sm:px-1.5">
+			<section class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<div class="shrink-0 lg:hidden">
+					<SprawlObjectivePanel
+						layout="row"
+						:score="game.score"
+						:assist="assist"
+						:focused="focused"
+						@focus="focused = $event" />
+				</div>
+
+				<div class="mt-2 min-h-0 flex-1">
+					<SprawlBoard
+						ref="boardRef"
+						:placed="game.placed"
+						:analysis="game.analysis"
+						:highlight="highlight"
+						:ghost="ghost" />
+				</div>
+
+				<div class="shrink-0 border-t border-white/10 pt-2">
+					<SprawlHand
+						:hand="game.hand"
+						:flips="flips"
+						:dragging="drag?.cardNo ?? null"
+						:disabled="game.finished"
+						@pick="pick"
+						@rotate="rotate" />
+
+					<p class="mt-1.5 text-center text-[10.5px] text-white/25">
+						拖到棋盘上放置（可压住已有卡）· 每张卡右上角 ⟳ / 拖动中按 R
+						旋转 180° · 滚轮缩放
+					</p>
+
+					<div class="mt-1 flex items-center justify-center gap-2">
+						<button
+							v-if="game.finished"
+							type="button"
+							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[12px] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
+							@click="openResult">
+							查看结算
+						</button>
+						<button
+							v-if="isDev"
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10.5px] text-white/35 hover:text-white/70"
+							@click="selfCheckOpen = !selfCheckOpen">
+							自检
+						</button>
+					</div>
+
+					<div
+						v-if="selfCheckOpen"
+						class="mx-auto mt-2 w-full max-w-md rounded-lg border border-white/10 bg-black/50 p-2 font-mono text-[10.5px] leading-5">
+						<p
+							v-for="item in selfChecks"
+							:key="item.name"
+							:class="
+								item.failures.length
+									? 'text-rose-300'
+									: 'text-emerald-300'
+							">
+							{{ item.failures.length ? "✗" : "✓" }}
+							{{ item.name }}
+							<span
+								v-for="failure in item.failures"
+								:key="failure"
+								class="block pl-4 text-rose-200/80">
+								{{ failure }}
+							</span>
+						</p>
+					</div>
+				</div>
+			</section>
+
+			<aside
+				class="hidden min-h-0 w-[228px] shrink-0 flex-col py-2 lg:flex xl:w-[300px] 2xl:w-[340px]">
+				<SprawlObjectivePanel
+					class="h-full w-full"
+					layout="column"
+					:score="game.score"
+					:assist="assist"
+					:focused="focused"
+					@focus="focused = $event" />
+			</aside>
+		</main>
+
+		<!-- 拖动中的浮动卡；旋转写在 dragStyle 的 transform 里 -->
+		<Teleport to="body">
+			<img
+				v-if="drag && drag.moved"
+				:src="`/SprawlOpolis/c${drag.cardNo}.webp`"
+				alt=""
+				class="pointer-events-none fixed z-[80] rounded-lg shadow-[0_30px_60px_-12px_rgba(0,0,0,0.95)] ring-1 ring-white/25"
+				:class="
+					drag.pointerType === 'touch' ? 'w-[124px]' : 'w-[150px]'
+				"
+				:style="dragStyle" />
+		</Teleport>
+
+		<!-- 结算 -->
+		<Teleport to="body">
+			<div
+				v-if="resultOpen"
+				class="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/80 px-3 py-6 backdrop-blur-sm"
+				role="dialog"
+				aria-modal="true"
+				@click.self="resultOpen = false">
+				<div
+					class="w-[min(94vw,520px)] rounded-3xl border border-white/10 bg-[#0b0710] p-5 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)]">
+					<div class="flex items-baseline justify-between gap-3">
+						<h2 class="text-[15px] font-semibold text-white">
+							城市结算
+						</h2>
+						<span
+							class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+							:class="
+								game.score.win
+									? 'bg-emerald-400/15 text-emerald-200'
+									: 'bg-rose-500/15 text-rose-200'
+							">
+							{{ game.score.win ? "达成目标" : "未达标" }}
+						</span>
+					</div>
+
+					<div
+						class="mt-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-3">
+						<SprawlScoreDetail :detail="scoreOfResult" />
+					</div>
+
+					<details class="mt-2 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2">
+						<summary
+							class="cursor-pointer list-none text-[11px] text-white/40 transition-colors hover:text-white/70">
+							三条任务的计分说明
+						</summary>
+						<ul class="mt-1.5 flex flex-col gap-1.5">
+							<li
+								v-for="item in game.score.objectives"
+								:key="item.no">
+								<p class="text-[10.5px] leading-4 text-white/30">
+									<strong class="font-medium text-white/55"
+										>{{ item.no }}. {{ item.name }}：</strong
+									>
+									{{ item.detail }}
+								</p>
+							</li>
+						</ul>
+					</details>
+
+					<div class="mt-4 flex justify-end gap-2">
+						<button
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11.5px] text-white/60 hover:text-white"
+							@click="resultOpen = false">
+							查看棋盘
+						</button>
+						<button
+							type="button"
+							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[11.5px] font-semibold text-[#04120c]"
+							@click="restart">
+							再来一局
+						</button>
+					</div>
+				</div>
+			</div>
+		</Teleport>
+	</div>
+</template>

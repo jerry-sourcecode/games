@@ -10,6 +10,7 @@ import {
     JESTER_FLIPS,
     START_HAND,
     SUIT_META,
+    type RoyalRank,
 } from "../data/rules";
 import {
     analysePlay,
@@ -19,6 +20,7 @@ import {
     toEnemy,
     validatePlay,
 } from "./engine";
+import { useRegicideRecord } from "../data/regicideRecord";
 import type { Card, Enemy, Grade, LogEntry, LogTone, Phase } from "./types";
 
 const SAVE_KEY = "regicide:save";
@@ -108,6 +110,19 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         if (log.value.length > 160) log.value.splice(0, log.value.length - 160);
     }
 
+    /** 手牌按点数从小到大排列，同点数按花色（♠♥♦♣）排序 */
+    const SUIT_ORDER: Record<string, number> = {
+        spade: 0,
+        heart: 1,
+        diamond: 2,
+        club: 3,
+    };
+    const sortedHand = computed(() =>
+        [...hand.value].sort(
+        	(a, b) => a.value - b.value || SUIT_ORDER[a.suit]! - SUIT_ORDER[b.suit]!,
+        ),
+    );
+
     /* ---------- 牌堆 ---------- */
 
     function draw(count: number): Card[] {
@@ -124,14 +139,14 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         return drawn;
     }
 
-    /** ♥ 回收：洗混弃牌堆，随机抽若干张压到摸牌堆底部 */
+    /** ♥ 治疗：洗混弃牌堆，随机抽若干张压到摸牌堆底部 */
     function recycle(count: number) {
         if (count <= 0 || discard.value.length === 0) return;
         const pool = shuffle([...discard.value]).slice(0, count);
         const ids = new Set(pool.map((card) => card.id));
         discard.value = discard.value.filter((card) => !ids.has(card.id));
         drawPile.value.push(...pool);
-        pushLog(`♥ 回收 ${pool.length} 张牌压到摸牌堆底部（随机）`, "info");
+        pushLog(`♥ 治疗：${pool.length} 张牌压到摸牌堆底部（随机）`, "info");
     }
 
     /* ---------- 开局 / 存档 ---------- */
@@ -279,10 +294,10 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         hand.value = hand.value.filter((card) => !ids.has(card.id));
         selected.value = [];
 
-        /* 1. 花色效果：红桃回收先于方块抽牌 */
+        /* 1. 花色效果：红桃治疗先于方块招募 */
         shield.value += info.shield;
         pushLog(
-            `打出 ${describeCards(info.cards)}，攻击值 ${info.total}${info.doubled ? `，♣ 翻倍 → ${info.damage}` : ""
+            `打出 ${describeCards(info.cards)}，攻击值 ${info.total}${info.doubled ? `，♣ 暴击 → ${info.damage}` : ""
             }`,
             "good",
         );
@@ -295,13 +310,16 @@ export const useRegicideGame = defineStore("regicideGame", () => {
             );
         }
         if (info.shield > 0) {
-            pushLog(`♠ 削弱攻击力 ${info.shield} 点（本场累计 ${shield.value}）`, "good");
+            pushLog(
+                `♠ 防御：攻击力 -${info.shield}（本场累计 -${shield.value}）`,
+                "good",
+            );
         }
         if (info.recycle > 0) recycle(info.recycle);
         if (info.draw > 0) {
             const drawn = draw(info.draw);
             pushLog(
-                `♦ 抽牌 ${drawn.length}/${info.draw} 张${drawn.length < info.draw ? "（手牌已满或摸牌堆已空）" : ""
+                `♦ 招募 ${drawn.length}/${info.draw} 张${drawn.length < info.draw ? "（手牌已满或摸牌堆已空）" : ""
                 }`,
                 "info",
             );
@@ -348,11 +366,12 @@ export const useRegicideGame = defineStore("regicideGame", () => {
 
     function nextEnemy() {
         enemy.value = null;
-        // 黑桃削弱只对当前敌人生效，换人后清零
+        // 黑桃防御只对当前敌人生效，换人后清零
         shield.value = 0;
         if (enemyQueue.value.length === 0) {
             phase.value = "won";
             clearSave();
+            recordResult("won");
             return;
         }
         const next = toEnemy(enemyQueue.value.shift()!);
@@ -370,7 +389,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         required.value = need;
 
         if (need <= 0) {
-            pushLog(`♠ 削弱完全抵消了 ${enemyName(current.suit, current.royal)} 的反击`, "good");
+            pushLog(`♠ 防御完全抵消了 ${enemyName(current.suit, current.royal)} 的反击`, "good");
             endTurn();
             return;
         }
@@ -429,7 +448,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         selected.value = [];
         defenseSelected.value = [];
         required.value = 0;
-        // 黑桃削弱对当前敌人持续有效，这里不清零
+        // 黑桃防御对当前敌人持续有效，这里不清零
         phase.value = "play";
 
         if (hand.value.length === 0) {
@@ -472,14 +491,40 @@ export const useRegicideGame = defineStore("regicideGame", () => {
     }
 
     function lose() {
+        if (phase.value === "won" || phase.value === "lost") return;
         phase.value = "lost";
         clearSave();
+        recordResult("lost");
+    }
+
+    /** 对局结束时写一条战绩 */
+    function recordResult(result: "won" | "lost") {
+        const lastDefeated = defeated.value[defeated.value.length - 1];
+        const bossCard =
+            result === "lost"
+                ? enemy.value?.card ?? lastDefeated
+                : lastDefeated;
+        useRegicideRecord().add({
+            id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+            time: Date.now(),
+            result,
+            turns: turn.value,
+            defeated: defeated.value.length,
+            converted: converted.value,
+            flips: flips.value,
+            grade: grade.value,
+            boss: bossCard
+                ? enemyName(bossCard.suit, bossCard.rank as RoyalRank)
+                : "—",
+            log: [...log.value],
+        });
     }
 
     return {
         turn,
         phase,
         hand,
+        sortedHand,
         drawPile,
         discard,
         enemyQueue,

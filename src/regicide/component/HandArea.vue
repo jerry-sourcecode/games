@@ -15,7 +15,11 @@ const props = withDefaults(
 	{ disabledIds: () => [], tone: "attack", emptyText: "手牌已空", interactive: true },
 );
 
-const emit = defineEmits<{ pick: [id: string] }>();
+const emit = defineEmits<{
+	pick: [id: string];
+	hint: [card: Card, rect: DOMRect];
+	hintend: [];
+}>();
 
 const fan = computed(() => {
 	const total = props.cards.length;
@@ -56,7 +60,9 @@ const fan = computed(() => {
 				:disabled="disabledIds.includes(card.id)"
 				:tone="tone"
 				:interactive="interactive"
-				@pick="emit('pick', $event)" />
+				@pick="emit('pick', $event)"
+				@hint="(item, rect) => emit('hint', item, rect)"
+				@hintend="emit('hintend')" />
 		</div>
 	</div>
 </template>
