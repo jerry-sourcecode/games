@@ -103,13 +103,13 @@ const logSubtitle = computed(() => {
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="text-[11px] text-white/35">
+							<p class="text-[12px] text-white/35">
 								最近 {{ rows.length }} 局 · 按时间倒序
 							</p>
 							<button
 								v-if="rows.length"
 								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[12px] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -121,7 +121,7 @@ const logSubtitle = computed(() => {
 							<li v-for="item in rows" :key="item.id">
 								<button
 									type="button"
-									class="flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[11.5px] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									class="flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[12.5px] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 									:class="
 										item.log?.length
 											? 'cursor-pointer border-white/[0.07] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.05]'
@@ -135,7 +135,7 @@ const logSubtitle = computed(() => {
 									"
 									@click="openLog(item)">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[10.5px] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[11.5px] font-semibold"
 										:class="
 											item.result === 'won'
 												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
@@ -157,19 +157,19 @@ const logSubtitle = computed(() => {
 									</span>
 									<span
 										v-if="item.result === 'won'"
-										class="shrink-0 text-[10.5px] font-medium"
+										class="shrink-0 text-[11.5px] font-medium"
 										:style="{
 											color: GRADE_META[item.grade].color,
 										}">
 										{{ GRADE_META[item.grade].label }}
 									</span>
 									<span
-										class="ml-auto min-w-0 truncate text-[10.5px] text-white/25">
+										class="ml-auto min-w-0 truncate text-[11.5px] text-white/25">
 										{{ item.boss }}
 									</span>
 									<span
 										v-if="item.log?.length"
-										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] text-white/45">
+										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[11px] text-white/45">
 										战报
 									</span>
 								</button>
@@ -178,7 +178,7 @@ const logSubtitle = computed(() => {
 
 						<p
 							v-else
-							class="py-7 text-center text-[11.5px] text-white/25">
+							class="py-7 text-center text-[12.5px] text-white/25">
 							还没有对局记录，打完一局会出现在这里。
 						</p>
 					</div>
@@ -199,7 +199,7 @@ const logSubtitle = computed(() => {
 				v-if="logRecord?.log?.length"
 				class="max-h-[62vh]"
 				:entries="logRecord.log" />
-			<p v-else class="py-6 text-center text-[12px] text-white/30">
+			<p v-else class="py-6 text-center text-[13px] text-white/30">
 				这一局的战报已被清理。
 			</p>
 		</GameModal>

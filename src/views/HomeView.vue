@@ -8,6 +8,7 @@ import { habitGame } from "@/habits/data/habitData";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
 import { sprawlGame } from "@/sprawl/data/sprawlGame";
+import { strongGame } from "@/strong/data/strongGame";
 
 interface GameItem {
 	image: string;
@@ -68,6 +69,17 @@ const games: GameItem[] = [
 		borderColor: sprawlGame.accent,
 		gradient: sprawlGame.gradient,
 		url: "/sprawl",
+	},
+	{
+		image: strongGame.cover,
+		title: strongGame.name,
+		subtitle: strongGame.tagline,
+		tags: strongGame.tags,
+		status: strongGame.status,
+		cta: "开始游戏",
+		borderColor: strongGame.accent,
+		gradient: strongGame.gradient,
+		url: "/strong",
 	},
 ];
 

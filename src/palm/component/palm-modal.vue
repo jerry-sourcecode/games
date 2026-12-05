@@ -28,19 +28,19 @@ const show = defineModel<boolean>("show", { default: false });
 					:style="{ '--palm-modal-max': maxWidth }">
 					<header class="flex items-start justify-between gap-3">
 						<div class="min-w-0">
-							<h2 class="text-[15px] font-semibold text-white">
+							<h2 class="text-[16px] font-semibold text-white">
 								{{ title }}
 							</h2>
 							<p
 								v-if="subtitle"
-								class="mt-1 text-[11.5px] leading-5 text-white/40">
+								class="mt-1 text-[12.5px] leading-6 text-white/40">
 								{{ subtitle }}
 							</p>
 						</div>
 						<button
 							v-if="closable"
 							type="button"
-							class="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="show = false">
 							关闭
 						</button>

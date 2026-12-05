@@ -100,7 +100,7 @@ const onSelect = () => emit("select");
 						draggable="false"
 						class="block min-h-0 w-full flex-1 object-cover" />
 					<p
-						class="flex-none px-1.5 py-[7px] text-center text-[12px] leading-4 font-medium tracking-tight">
+						class="flex-none px-1.5 py-[7px] text-center text-[13px] leading-5 font-medium tracking-tight">
 						{{ front.label }}
 					</p>
 				</div>
@@ -113,7 +113,7 @@ const onSelect = () => emit("select");
 						draggable="false"
 						class="block min-h-0 w-full flex-1 object-cover" />
 					<p
-						class="flex-none px-1.5 py-[7px] text-center text-[12px] leading-4 font-medium tracking-tight">
+						class="flex-none px-1.5 py-[7px] text-center text-[13px] leading-5 font-medium tracking-tight">
 						{{ back.label }}
 					</p>
 				</div>
@@ -142,7 +142,7 @@ const onSelect = () => emit("select");
 		<!-- 当前待处理的牌：顶部标签 -->
 		<span
 			v-if="card.isTaged"
-			class="pointer-events-none absolute -top-2.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] leading-3.5 font-semibold whitespace-nowrap text-amber-950 shadow-[0_6px_16px_-6px_rgba(251,191,36,0.95)]">
+			class="pointer-events-none absolute -top-2.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1 rounded-full bg-amber-400 px-2 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap text-amber-950 shadow-[0_6px_16px_-6px_rgba(251,191,36,0.95)]">
 			<span
 				aria-hidden="true"
 				class="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-950/70 motion-reduce:animate-none" />
@@ -153,7 +153,7 @@ const onSelect = () => emit("select");
 		<span
 			v-if="card.important"
 			:title="`重要习惯，剩余 ${card.importantTurns} 回合`"
-			class="pointer-events-none absolute -top-2.5 -left-2 z-20 inline-flex items-center gap-1 rounded-full bg-violet-400 px-2 py-0.5 text-[10px] leading-3.5 font-semibold whitespace-nowrap text-violet-950 shadow-[0_6px_16px_-6px_rgba(167,139,250,0.95)]">
+			class="pointer-events-none absolute -top-2.5 -left-2 z-20 inline-flex items-center gap-1 rounded-full bg-violet-400 px-2 py-0.5 text-[11px] leading-4 font-semibold whitespace-nowrap text-violet-950 shadow-[0_6px_16px_-6px_rgba(167,139,250,0.95)]">
 			重要
 			<span class="rounded-full bg-violet-950/25 px-1 tabular-nums">
 				{{ card.importantTurns }}
@@ -179,7 +179,7 @@ const onSelect = () => emit("select");
 			</svg>
 			<span
 				v-if="card.protectTurns > 1"
-				class="absolute -right-1 -bottom-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-sky-950 text-[8.5px] leading-none font-bold text-sky-200 tabular-nums">
+				class="absolute -right-1 -bottom-1 grid h-3.5 w-3.5 place-items-center rounded-full bg-sky-950 text-[9.5px] leading-none font-bold text-sky-200 tabular-nums">
 				{{ card.protectTurns }}
 			</span>
 			<span class="sr-only"

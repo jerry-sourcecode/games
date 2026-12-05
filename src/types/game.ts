@@ -17,6 +17,14 @@ export interface GameAuthor {
   links?: GameAuthorLink[]
 }
 
+/** 玩法说明里的分页（模组 / 章节） */
+export interface GameplaySection {
+  id: string
+  label: string
+  /** Markdown 文本 */
+  markdown: string
+}
+
 export interface GameDetail {
   /** 游戏名称 */
   name: string
@@ -42,6 +50,8 @@ export interface GameDetail {
   gradient?: string
   /** 玩法说明，Markdown 文本 */
   gameplay: string
+  /** 玩法说明分页；有值时「游戏玩法」内再显示一层子 Tab */
+  gameplaySections?: GameplaySection[]
   /** 原作者信息 */
   author?: GameAuthor
   /** 可选行动按钮；带 `to` 时点击跳转站内路由，否则由父组件监听 `start` */

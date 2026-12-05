@@ -310,12 +310,12 @@ onBeforeUnmount(() => {
 		<header class="flex shrink-0 flex-wrap items-center gap-2 px-2 py-2">
 			<button
 				type="button"
-				class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				@click="emit('exit')">
 				← 游戏介绍
 			</button>
 
-			<div class="flex items-center gap-2 text-[11.5px] text-white/45">
+			<div class="flex items-center gap-2 text-[12.5px] text-white/45">
 				<span>已放 {{ game.turn }} / {{ game.totalCards }}</span>
 				<span class="text-white/15">|</span>
 				<span>牌库 {{ game.deck.length }}</span>
@@ -323,34 +323,34 @@ onBeforeUnmount(() => {
 				<span>手牌 {{ game.hand.length }}</span>
 				<span
 					v-if="game.beachObjective"
-					class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-sky-100">
+					class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-sky-100">
 					海滩扩展
 				</span>
 				<span
 					v-if="game.czObjective"
-					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-100">
+					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-100">
 					施工区域
 				</span>
 				<span
 					v-if="game.monsterEnabled"
-					class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-100">
+					class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-100">
 					破坏王
 				</span>
 				<span
 					v-if="game.roadworkNo"
-					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-100">
+					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-100">
 					道路工程
 				</span>
 				<span
 					v-if="game.poiEnabled"
-					class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-yellow-100">
+					class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[10.5px] font-semibold text-yellow-100">
 					名胜
 				</span>
 			</div>
 
 			<div class="ml-auto flex items-center gap-1.5">
 				<div
-					class="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[11px]">
+					class="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[12px]">
 					<button
 						v-for="item in ASSIST_MODES"
 						:key="item.id"
@@ -368,7 +368,7 @@ onBeforeUnmount(() => {
 
 				<button
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/55 transition-colors hover:border-white/25 hover:text-white disabled:opacity-35 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					:disabled="!game.canUndo"
 					title="撤回（U）"
 					@click="game.undo()">
@@ -377,7 +377,7 @@ onBeforeUnmount(() => {
 
 				<button
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[11.5px] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					@click="restart">
 					重开
 				</button>
@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
 
 					<!-- 区组颜色图例 -->
 					<div
-						class="pointer-events-none absolute top-0 left-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg bg-black/45 px-2 py-1 text-[10px] text-white/60 backdrop-blur-sm">
+						class="pointer-events-none absolute top-0 left-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg bg-black/45 px-2 py-1 text-[11px] text-white/60 backdrop-blur-sm">
 						<span
 							v-for="item in ZONE_LEGEND"
 							:key="item.zone"
@@ -441,13 +441,13 @@ onBeforeUnmount(() => {
 									:class="isFlipped(game.roadworkPending) ? 'rotate-180' : ''"
 									draggable="false" />
 								<span
-									class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow">
+									class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-white shadow">
 									工程订单
 								</span>
 							</button>
 							<button
 								type="button"
-								class="absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border text-[12px] shadow-lg backdrop-blur transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none border-white/15 bg-[#141019]/90 text-white/60 hover:border-white/35 hover:text-white"
+								class="absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border text-[13px] shadow-lg backdrop-blur transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none border-white/15 bg-[#141019]/90 text-white/60 hover:border-white/35 hover:text-white"
 								title="旋转 180°（R）"
 								aria-label="旋转工程订单"
 								@pointerdown.stop.prevent
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
 
 					<p
 						v-if="game.forcedCard !== null"
-						class="mt-1.5 text-center text-[10.5px] font-medium"
+						class="mt-1.5 text-center text-[11.5px] font-medium"
 						:class="
 							isBeachCard(game.forcedCard)
 								? 'text-sky-200/80'
@@ -488,17 +488,17 @@ onBeforeUnmount(() => {
 					</p>
 					<p
 						v-else-if="game.roadworkPending"
-						class="mt-1.5 text-center text-[10.5px] text-amber-200/70">
+						class="mt-1.5 text-center text-[11.5px] text-amber-200/70">
 						工程订单：拖到棋盘上打出（所有道路端口都要接到已有道路），不打完结算时扣分
 					</p>
 					<p
 						v-else-if="game.stuck"
-						class="mt-1.5 text-center text-[10.5px] font-medium text-amber-200/85">
+						class="mt-1.5 text-center text-[11.5px] font-medium text-amber-200/85">
 						手牌已经没有合法位置，本局到此结束
 					</p>
 					<p
 						v-else
-						class="mt-1.5 text-center text-[10.5px] text-white/25">
+						class="mt-1.5 text-center text-[11.5px] text-white/25">
 						拖到棋盘上放置（可压住已有卡）· 每张卡右上角 ⟳ / 拖动中按 R
 						旋转 180° · 滚轮缩放
 					</p>
@@ -507,7 +507,7 @@ onBeforeUnmount(() => {
 						<button
 							v-if="game.finished"
 							type="button"
-							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[12px] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
+							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[13px] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
 							@click="openResult">
 							查看结算
 						</button>
@@ -551,11 +551,11 @@ onBeforeUnmount(() => {
 				<div
 					class="w-[min(94vw,520px)] rounded-3xl border border-white/10 bg-[#0b0710] p-5 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)]">
 					<div class="flex items-baseline justify-between gap-3">
-						<h2 class="text-[15px] font-semibold text-white">
+						<h2 class="text-[16px] font-semibold text-white">
 							城市结算
 						</h2>
 						<span
-							class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
+							class="rounded-full px-2.5 py-1 text-[12px] font-semibold"
 							:class="
 								game.score.win
 									? 'bg-emerald-400/15 text-emerald-200'
@@ -572,14 +572,14 @@ onBeforeUnmount(() => {
 
 					<details class="mt-2 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2">
 						<summary
-							class="cursor-pointer list-none text-[11px] text-white/40 transition-colors hover:text-white/70">
+							class="cursor-pointer list-none text-[12px] text-white/40 transition-colors hover:text-white/70">
 							三条任务的计分说明
 						</summary>
 						<ul class="mt-1.5 flex flex-col gap-1.5">
 							<li
 								v-for="item in game.score.objectives"
 								:key="item.no">
-								<p class="text-[10.5px] leading-4 text-white/30">
+								<p class="text-[11.5px] leading-5 text-white/30">
 									<strong class="font-medium text-white/55"
 										>{{ item.no }}. {{ item.name }}：</strong
 									>
@@ -592,13 +592,13 @@ onBeforeUnmount(() => {
 					<div class="mt-4 flex justify-end gap-2">
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[11.5px] text-white/60 hover:text-white"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[12.5px] text-white/60 hover:text-white"
 							@click="resultOpen = false">
 							查看棋盘
 						</button>
 						<button
 							type="button"
-							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[11.5px] font-semibold text-[#04120c]"
+							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[12.5px] font-semibold text-[#04120c]"
 							@click="restart">
 							再来一局
 						</button>

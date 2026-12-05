@@ -40,7 +40,7 @@ const fan = computed(() => {
 		class="relative flex min-h-[96px] items-end justify-center px-0.5 pt-5 pb-1 sm:min-h-[116px]">
 		<p
 			v-if="!cards.length"
-			class="pb-6 text-[12px] text-white/30">
+			class="pb-6 text-[13px] text-white/30">
 			{{ emptyText }}
 		</p>
 

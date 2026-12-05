@@ -16,7 +16,7 @@ const props = withDefaults(
 const chips = computed(() => toChips(props.items));
 const wildCount = computed(() => Math.max(0, props.wild ?? 0));
 const chipClass = computed(() =>
-	props.size === "xs" ? "px-1 py-px text-[10px]" : "px-1.5 py-0.5 text-[11px]",
+	props.size === "xs" ? "px-1 py-px text-[11px]" : "px-1.5 py-0.5 text-[12px]",
 );
 </script>
 

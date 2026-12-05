@@ -25,15 +25,15 @@ const options = computed(() =>
 			:class="[
 				'rounded border border-emerald-300/30 bg-emerald-400/10 font-medium text-emerald-200',
 				size === 'xs'
-					? 'px-1 py-px text-[10px]'
-					: 'px-1.5 py-0.5 text-[11px]',
+					? 'px-1 py-px text-[11px]'
+					: 'px-1.5 py-0.5 text-[12px]',
 			]">
 			免费
 		</span>
 		<template v-for="(option, index) in options" :key="index">
 			<span
 				v-if="index > 0"
-				class="text-[10px] text-white/25 select-none"
+				class="text-[11px] text-white/25 select-none"
 				aria-hidden="true">
 				/
 			</span>

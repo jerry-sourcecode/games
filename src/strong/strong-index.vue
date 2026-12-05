@@ -1,0 +1,1219 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from "vue";
+import { useDialog, useMessage } from "naive-ui";
+import BackHome from "@/components/BackHome.vue";
+import { formatDateTime } from "@/utils/utils";
+import {
+	DIE_META,
+	HEROES,
+	bossImage,
+	dieFaceImage,
+	enemyImage,
+	heroImage,
+	type DieColor,
+	type DieState,
+} from "./data/cards";
+import { ENEMY_RULES } from "./data/rules";
+import { damageOf } from "./game/engine";
+import { diceRolling } from "./data/diceTable";
+import DiceTable from "./component/dice-table.vue";
+import { useStrongGame, type ActiveCard, type TaskState } from "./game/store";
+import { STRONG_ICON_CHART } from "./data/strongGame";
+
+const game = useStrongGame();
+const message = useMessage();
+const dialog = useDialog();
+
+const emit = defineEmits<{ playing: [boolean] }>();
+
+// 需要额外激活随从 / 仆从时弹一条提醒
+watch(
+	() => game.notice,
+	(value) => {
+		if (value) message.warning(value.text, { duration: 4000 });
+	},
+);
+
+const started = ref(false);
+const pickHero = ref(HEROES[0]!.no);
+/** 随机抽取的任务卡数量（0~3） */
+const pickTaskCount = ref(0);
+/** 已选中、待一次性应用的骰子 */
+const selectedDice = ref<string[]>([]);
+/** 太阳镭射的选取阶段：选骰 → 选目标 */
+const laserStage = ref<"die" | "target" | null>(null);
+const laserDieId = ref<string | null>(null);
+const zoom = ref<string | null>(null);
+const blockedHint = ref<string | null>(null);
+
+/** 三叠冲突卡牌是否展开：交战（策略/结算）时默认折叠，省出纵向空间 */
+const pilesOpen = ref(true);
+const canFoldPiles = computed(
+	() => game.phase === "strategy" || game.phase === "settle",
+);
+const pileTotal = computed(() =>
+	game.piles.reduce((sum, pile) => sum + pile.length, 0),
+);
+
+// 激活阶段必须看着牌堆选卡，进入交战后自动收起，回到激活再自动铺开
+watch(
+	() => game.phase,
+	(phase) => {
+		if (phase === "activate") pilesOpen.value = true;
+		else if (phase === "strategy") pilesOpen.value = false;
+	},
+);
+
+const SETTLE_LABEL: Record<number, string> = {
+	1: "承受伤害",
+	2: "后续效果",
+	3: "消耗骰子",
+	4: "恢复骰子",
+	5: "获得物品奖励",
+	6: "清理",
+};
+
+function start() {
+	game.newGame({ hero: pickHero.value, taskCount: pickTaskCount.value });
+	started.value = true;
+}
+
+watch(started, (value) => emit("playing", value));
+
+/** 读取存档继续上局 */
+function resume() {
+	if (!game.resumeGame()) {
+		message.error("存档已损坏或版本不匹配，已清除");
+		game.clearSave();
+		return;
+	}
+	pickHero.value = game.hero.no;
+	pickTaskCount.value = game.taskCount;
+	selectedDice.value = [];
+	blockedHint.value = null;
+	started.value = true;
+}
+
+onMounted(() => {
+	game.refreshSave();
+});
+
+function restart() {
+	game.newGame({ hero: pickHero.value, taskCount: pickTaskCount.value });
+	selectedDice.value = [];
+	blockedHint.value = null;
+}
+
+const poolByColor = computed(() => {
+	const groups = new Map<string, DieState[]>();
+	for (const die of game.pool) {
+		const list = groups.get(die.color) ?? [];
+		list.push(die);
+		groups.set(die.color, list);
+	}
+	return [...groups.entries()];
+});
+
+const hasUnapplied = computed(() => game.invested.some((die) => !die.used));
+const selectedInfo = computed(() => {
+	const dice = game.invested.filter(
+		(die) =>
+			selectedDice.value.includes(die.id) &&
+			!die.used &&
+			damageOf(die.face) > 0,
+	);
+	return {
+		count: dice.length,
+		damage: dice.reduce((sum, die) => sum + damageOf(die.face), 0),
+	};
+});
+
+function onPoolClick(die: DieState) {
+	// 太阳镭射：先选要废除的骰子
+	if (laserStage.value === "die") {
+		laserDieId.value = die.id;
+		laserStage.value = "target";
+		message.info(
+			`太阳镭射：已选中${DIE_META[die.color].label}骰（${DIE_META[die.color].hits} 点），请点击目标敌人`,
+		);
+		return;
+	}
+	if (game.phase !== "strategy") return;
+	game.toggleInvest(die.id);
+	selectedDice.value = [];
+}
+
+/** 掷出的骰子可以多选，再点敌人一次性应用；未掷出的则用于撤回 */
+function onInvestedClick(die: DieState) {
+	if (game.phase !== "strategy") return;
+	if (die.face && !die.used) {
+		selectedDice.value = selectedDice.value.includes(die.id)
+			? selectedDice.value.filter((id) => id !== die.id)
+			: [...selectedDice.value, die.id];
+		return;
+	}
+	game.toggleInvest(die.id);
+}
+
+function onCardClick(card: ActiveCard) {
+	// 太阳镭射：选好骰子后点目标结算
+	if (laserStage.value === "target" && laserDieId.value) {
+		game.fireLaser(laserDieId.value, card.uid);
+		laserStage.value = null;
+		laserDieId.value = null;
+		return;
+	}
+	const ids = selectedDice.value;
+	if (!ids.length) return;
+	const first = game.invested.find((item) => item.id === ids[0]);
+	const reason = first ? game.applyBlocked(first, card) : null;
+	if (reason) {
+		blockedHint.value = reason;
+		return;
+	}
+	blockedHint.value = null;
+	const applied = game.applyDice(ids, card.uid);
+	if (applied < ids.length) {
+		blockedHint.value = `有 ${ids.length - applied} 颗骰子因规则或已失效未能应用`;
+	}
+	selectedDice.value = [];
+}
+
+function onPileClick(index: number) {
+	if (game.cleanupPending) {
+		game.cleanupDiscard(index);
+		return;
+	}
+	if (game.phase === "activate" && game.canActivatePile(index)) {
+		game.activateFrom(index);
+	}
+}
+
+function roll() {
+	void game.rollInvested();
+}
+
+function cancelLaser() {
+	laserStage.value = null;
+	laserDieId.value = null;
+}
+
+function colorLabels(colors: DieColor[]) {
+	return colors.map((color) => DIE_META[color].label).join(" / ");
+}
+
+function faceIcon(die: DieState) {
+	return die.face ? dieFaceImage(die.color, die.face) : "";
+}
+
+function hpPercent(card: ActiveCard) {
+	return Math.max(0, Math.min(100, (card.power / card.maxPower) * 100));
+}
+
+/** 当前任务 = 最左侧那张还没完成的任务 */
+function isCurrentTask(task: TaskState) {
+	return game.currentTask === task;
+}
+
+function pileEnabled(index: number) {
+	if (game.cleanupPending) {
+		const top = game.pileTops[index];
+		return Boolean(top && !top.forced);
+	}
+	return game.phase === "activate" && game.canActivatePile(index);
+}
+
+/** 点击库存里的物品：先弹确认，再结算效果 */
+function confirmUseItem(index: number) {
+	const item = game.inventory[index];
+	if (!item) return;
+
+	// 太阳镭射：先选骰池里的骰子废除，再选目标敌人
+	if (item.effect?.kind === "laser") {
+		laserStage.value = "die";
+		message.info("太阳镭射：先点击骰池里要废除的骰子");
+		return;
+	}
+
+	dialog.warning({
+		title: `使用「${item.name}」`,
+		content: `${item.once ? "一次性物品，使用后弃置。" : "持续物品，使用后继续保留（也可在这里弃置）。"}\n${item.text}`,
+		positiveText: "使用",
+		negativeText: item.once ? "取消" : "弃置",
+		onPositiveClick: () => {
+			game.useItem(index);
+		},
+		onNegativeClick: item.once
+			? undefined
+			: () => {
+					game.discardItem(index);
+				},
+	});
+}
+</script>
+
+<template>
+	<div
+		class="bg-[#05070c] text-white"
+		:class="started ? 'lg:h-full lg:overflow-hidden' : ''">
+		<div
+			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
+			:class="started ? 'lg:h-full lg:min-h-0' : ''">
+			<!-- 开局设置 -->
+			<section
+				v-if="!started"
+				class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+				<h1 class="text-[21px] font-semibold">选择英雄</h1>
+				<p class="mt-1 text-[14px] text-white/35">
+					数值顺序：生命 / 策略（可投掷次数）/ 恢复
+				</p>
+				<div
+					class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+					<button
+						v-for="hero in HEROES"
+						:key="hero.no"
+						type="button"
+						class="group overflow-hidden rounded-xl border text-left transition-colors"
+						:class="
+							pickHero === hero.no
+								? 'border-amber-300/70 bg-amber-300/10 ring-2 ring-amber-300/40'
+								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+						"
+						@click="pickHero = hero.no">
+						<div class="relative">
+							<img
+								:src="heroImage(hero.no)"
+								alt=""
+								class="block w-full" />
+							<span
+								class="absolute right-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[12px] text-white/75 transition-colors hover:bg-black/85 hover:text-white"
+								title="放大卡面"
+								@click.stop="zoom = heroImage(hero.no)">
+								放大
+							</span>
+						</div>
+						<div class="p-1.5">
+							<p class="truncate text-[14.5px] font-medium">
+								{{ hero.name }}
+							</p>
+							<p class="text-[13px] text-white/45">
+								<span class="text-rose-300">{{ hero.hp }}</span>
+								/
+								<span class="text-fuchsia-300">{{
+									hero.strategy
+								}}</span>
+								/
+								<span class="text-emerald-300">{{
+									hero.recover
+								}}</span>
+							</p>
+						</div>
+					</button>
+				</div>
+
+				<div class="mt-4 flex flex-wrap items-end gap-4">
+					<label class="flex flex-col gap-1">
+						<span class="text-[14px] text-white/40">
+							任务卡数量（随机抽取，最多 3 张）
+						</span>
+						<select
+							v-model="pickTaskCount"
+							class="w-40 rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-[15.5px]">
+							<option :value="0">不使用任务卡</option>
+							<option :value="1">1 张</option>
+							<option :value="2">2 张</option>
+							<option :value="3">3 张</option>
+						</select>
+					</label>
+				</div>
+
+				<div
+					v-if="game.savedInfo"
+					class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/30 bg-sky-400/[0.07] px-3 py-2">
+					<div>
+						<p class="text-[15px] font-medium text-sky-100">
+							有一局未完成的存档
+						</p>
+						<p class="mt-0.5 text-[13.5px] text-white/45">
+							{{ game.savedInfo.hero }} · 第
+							{{ game.savedInfo.round }} 轮 · ♥
+							{{ game.savedInfo.hp }}
+							<span v-if="game.savedInfo.boss"
+								>· 头目 {{ game.savedInfo.boss }}</span
+							>
+							· {{ formatDateTime(game.savedInfo.at) }}
+						</p>
+					</div>
+					<div class="ml-auto flex items-center gap-2">
+						<button
+							type="button"
+							class="rounded-full bg-sky-400 px-4 py-1.5 text-[15.5px] font-semibold text-[#04121c]"
+							@click="resume">
+							继续上局
+						</button>
+						<button
+							type="button"
+							class="rounded-full border border-white/15 px-3 py-1.5 text-[14.5px] text-white/45 transition-colors hover:border-white/35 hover:text-white/75"
+							@click="game.clearSave()">
+							删除存档
+						</button>
+					</div>
+				</div>
+
+				<button
+					type="button"
+					class="mt-4 rounded-full bg-emerald-400 px-5 py-2 text-[16px] font-semibold text-[#04120c]"
+					@click="start">
+					开始游戏{{ game.savedInfo ? "（新开一局，覆盖存档）" : "" }}
+				</button>
+				<p class="mt-2 text-[13.5px] text-white/30">
+					<button
+						type="button"
+						class="underline decoration-white/20 underline-offset-2 hover:text-white/60"
+						@click="zoom = STRONG_ICON_CHART">
+						查看卡面图标对照表
+					</button>
+				</p>
+			</section>
+
+			<template v-else>
+				<div
+					class="flex flex-wrap items-center gap-2 text-[14.5px] text-white/50">
+					<span>第 {{ game.round }} 轮</span>
+					<span class="text-white/15">|</span>
+					<span>
+						{{
+							game.phase === "activate"
+								? "激活"
+								: game.phase === "strategy"
+									? `策略阶段 · 剩余投掷 ${game.throwsLeft}/${game.strategyRate}`
+									: game.phase === "settle"
+										? `结算 · ${SETTLE_LABEL[game.settleStep]}`
+										: "结束"
+						}}
+					</span>
+					<span class="text-white/15">|</span>
+					<span class="text-rose-300">♥ {{ game.hp }}</span>
+					<span class="text-white/15">|</span>
+					<span
+						>骰池 {{ game.pool.length }} · 激活区
+						{{ game.invested.length }} · 消耗区
+						{{ game.spent.length }}</span
+					>
+					<span v-if="game.endgame" class="text-amber-300">终局</span>
+					<div class="ml-auto flex items-center gap-1.5">
+						<span
+							v-if="game.savedInfo"
+							class="text-[13.5px] text-white/25"
+							title="对局状态会自动保存到本地，刷新页面后可继续">
+							已自动存档
+						</span>
+						<button
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[14.5px]"
+							title="查看卡面图标对照表"
+							@click="zoom = STRONG_ICON_CHART">
+							图标
+						</button>
+						<button
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[14.5px] disabled:opacity-40"
+							:disabled="!game.canUndo"
+							@click="game.undo()">
+							撤回
+						</button>
+						<button
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[14.5px]"
+							@click="restart">
+							重开
+						</button>
+					</div>
+				</div>
+
+				<div
+					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:overflow-hidden">
+					<!-- 左：英雄 + 骰子 -->
+					<section
+						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						<div
+							class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+							<button
+								type="button"
+								class="mx-auto block w-full max-w-[200px] overflow-hidden rounded-lg border border-white/10 lg:max-w-none"
+								@click="zoom = heroImage(game.hero.no)">
+								<img
+									:src="heroImage(game.hero.no)"
+									alt=""
+									class="block w-full" />
+							</button>
+							<p class="mt-2 text-[16px] font-semibold">
+								{{ game.hero.name }}
+							</p>
+							<div
+								class="mt-1 flex items-center gap-3 text-[15px]">
+								<span class="text-rose-300"
+									>♥ {{ game.hp }}/6</span
+								>
+								<span class="text-fuchsia-300"
+									>策略 {{ game.strategyRate }}</span
+								>
+								<span class="text-emerald-300"
+									>恢复 {{ game.recoverRate }}</span
+								>
+							</div>
+						</div>
+
+						<div
+							class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+							<p class="text-[14px] tracking-wide text-white/45">
+								骰池（点击投入）
+							</p>
+							<div class="mt-2 flex flex-col gap-1.5">
+								<div
+									v-for="[color, dice] in poolByColor"
+									:key="color"
+									class="flex items-center gap-1.5">
+									<span
+										class="w-4 text-[13.5px] text-white/40">
+										{{ DIE_META[color as DieColor].label }}
+									</span>
+									<div class="flex flex-wrap gap-1">
+										<button
+											v-for="die in dice"
+											:key="die.id"
+											type="button"
+											class="grid h-6 w-6 place-items-center rounded border text-[14px] font-bold"
+											:class="[
+												DIE_META[die.color].chip,
+												DIE_META[die.color].border,
+											]"
+											:disabled="
+												game.phase !== 'strategy' ||
+												!!game.commitBlocked(die)
+											"
+											:title="
+												game.commitBlocked(die) ?? ''
+											"
+											@click="onPoolClick(die)">
+											{{ DIE_META[die.color].hits }}
+										</button>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<div
+							class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+							<p class="text-[14px] tracking-wide text-white/45">
+								激活区骰子
+							</p>
+							<div class="mt-2 flex flex-wrap gap-1">
+								<button
+									v-for="die in game.invested"
+									:key="die.id"
+									type="button"
+									class="grid h-7 w-7 place-items-center overflow-hidden rounded border text-[15px] font-bold"
+									:class="[
+										DIE_META[die.color].chip,
+										DIE_META[die.color].border,
+										selectedDice.includes(die.id)
+											? 'ring-2 ring-amber-300'
+											: '',
+										die.used ? 'opacity-35' : '',
+									]"
+									:style="{
+										backgroundColor: DIE_META[die.color].bg,
+									}"
+									@click="onInvestedClick(die)">
+									<img
+										v-if="die.face && !diceRolling"
+										:src="faceIcon(die)"
+										alt=""
+										class="h-7 w-7 object-cover" />
+									<span
+										v-else-if="diceRolling"
+										class="text-[14px] text-white/50">
+										?
+									</span>
+								</button>
+								<span
+									v-if="!game.invested.length"
+									class="text-[13.5px] leading-6 text-white/25">
+									点击上方骰池投入骰子
+								</span>
+							</div>
+							<p class="mt-1.5 text-[13px] text-white/30">
+								已应用
+								{{
+									game.invested.filter((die) => die.used)
+										.length
+								}}
+								颗
+							</p>
+
+							<div class="mt-2 flex flex-col gap-1.5">
+								<button
+									type="button"
+									class="rounded-lg bg-sky-400 px-3 py-1.5 text-[14.5px] font-semibold text-sky-950 disabled:opacity-35"
+									:disabled="
+										game.phase !== 'strategy' ||
+										!hasUnapplied ||
+										game.throwsLeft <= 0 ||
+										diceRolling
+									"
+									@click="roll">
+									掷骰（剩 {{ game.throwsLeft }} 次）
+								</button>
+								<button
+									type="button"
+									class="rounded-lg border border-amber-300/40 px-3 py-1.5 text-[14.5px] text-amber-100 disabled:opacity-35"
+									:disabled="game.phase !== 'strategy'"
+									@click="game.toSettlement()">
+									进入结算阶段
+								</button>
+							</div>
+							<p
+								v-if="blockedHint"
+								class="mt-1.5 text-[13.5px] text-rose-300">
+								⚠ {{ blockedHint }}
+							</p>
+						</div>
+					</section>
+
+					<!-- 中：牌堆 + 激活区 + 结算 -->
+					<section
+						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						<!-- 阶段提示 -->
+						<div
+							class="rounded-xl border p-2.5"
+							:class="
+								game.phase === 'activate'
+									? 'border-sky-400/30 bg-sky-400/[0.07]'
+									: game.phase === 'strategy'
+										? 'border-emerald-400/30 bg-emerald-400/[0.07]'
+										: 'border-amber-400/30 bg-amber-400/[0.07]'
+							">
+							<p class="text-[14.5px] font-medium">
+								<template v-if="game.phase === 'activate'">
+									激活：请从下方牌堆顶部激活
+									{{ game.pendingPicks }} 张卡
+									<span
+										v-if="game.forcedTops.length"
+										class="text-orange-200">
+										（有强制敌人在顶部）
+									</span>
+								</template>
+								<template v-else-if="game.phase === 'strategy'">
+									策略阶段：剩余决策机会
+									{{ game.throwsLeft }}/{{
+										game.strategyRate
+									}}
+								</template>
+								<template v-else-if="game.phase === 'settle'">
+									{{ SETTLE_LABEL[game.settleStep] }}
+								</template>
+								<template v-else>对局结束</template>
+							</p>
+							<div class="flex flex-wrap gap-1.5">
+								<button
+									v-if="
+										game.phase === 'settle' &&
+										game.settleStep === 4
+									"
+									type="button"
+									class="mt-1.5 rounded bg-emerald-400 px-3 py-1 text-[14.5px] font-semibold text-[#04120c]"
+									@click="game.settleNext()">
+									确认恢复（已选
+									{{ game.recoveredThisStep }}）并继续
+								</button>
+								<button
+									v-if="laserStage"
+									type="button"
+									class="rounded border border-amber-300/50 px-2 py-0.5 text-[13.5px] text-amber-100"
+									@click="cancelLaser()">
+									太阳镭射：{{
+										laserStage === "die"
+											? "请点骰池里的骰子"
+											: "请点目标敌人"
+									}}（点击取消）
+								</button>
+							</div>
+
+							<!-- 第 4 步：选择恢复哪些骰子 -->
+							<div
+								v-if="
+									game.phase === 'settle' &&
+									game.settleStep === 4
+								"
+								class="mt-2">
+								<p class="text-[13.5px] text-white/40">
+									点击消耗区的骰子放回骰池（已恢复
+									{{ game.recoveredThisStep }}/{{
+										game.recoverRate
+									}}）
+								</p>
+								<div class="mt-1 flex flex-wrap gap-1">
+									<button
+										v-for="die in game.spent"
+										:key="die.id"
+										type="button"
+										class="grid h-7 w-7 place-items-center overflow-hidden rounded border border-white/20"
+										:class="
+											game.recoveredThisStep >=
+											game.recoverRate
+												? 'opacity-35'
+												: 'hover:ring-2 hover:ring-emerald-300/70'
+										"
+										:style="{
+											backgroundColor:
+												DIE_META[die.color].bg,
+										}"
+										:disabled="
+											game.recoveredThisStep >=
+											game.recoverRate
+										"
+										@click="game.recoverPick(die.id)">
+										<img
+											v-if="die.face"
+											:src="faceIcon(die)"
+											alt=""
+											class="h-7 w-7 object-cover" />
+										<span
+											v-else
+											class="text-[13px] text-white/70">
+											{{ DIE_META[die.color].label }}
+										</span>
+									</button>
+									<span
+										v-if="!game.spent.length"
+										class="text-[13.5px] text-white/25">
+										消耗区没有骰子
+									</span>
+								</div>
+							</div>
+
+							<!-- 第 5 步：物品（必须全部收下） -->
+							<div
+								v-if="
+									game.phase === 'settle' &&
+									game.settleStep === 5
+								"
+								class="mt-2">
+								<p class="text-[13.5px] text-white/40">
+									<span class="text-rose-300">
+										库存空间不足，请先将库存里的物品使用或丢弃腾出位置。
+									</span>
+								</p>
+								<ul class="mt-1 flex flex-col gap-1">
+									<li
+										v-for="(
+											item, index
+										) in game.pendingItems"
+										:key="`${item.name}-${index}`"
+										class="rounded-lg border border-amber-300/25 bg-amber-300/[0.06] px-2 py-1">
+										<div
+											class="flex items-center justify-between gap-1">
+											<span
+												class="text-[13.5px] text-white/70">
+												{{ item.name }}
+												<span
+													class="text-[12px] text-white/35">
+													{{
+														item.once
+															? "一次性"
+															: "持续"
+													}}
+												</span>
+											</span>
+											<button
+												type="button"
+												class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[12px] text-white/45 hover:border-rose-300/50 hover:text-rose-200"
+												title="丢弃这个待收下的物品"
+												@click.stop="
+													game.discardPendingItem(
+														index,
+													)
+												">
+												丢弃
+											</button>
+										</div>
+										<p
+											class="mt-0.5 text-[12px] leading-5 text-white/35">
+											{{ item.text }}
+										</p>
+									</li>
+								</ul>
+							</div>
+
+							<p
+								v-if="game.cleanupPending"
+								class="mt-1.5 text-[13.5px] text-amber-200">
+								点击下方一个牌堆，弃置其顶部非强制卡
+							</p>
+						</div>
+
+						<!-- 三个牌堆 -->
+						<div class="flex items-center gap-2">
+							<p class="text-[13px] tracking-wide text-white/30">
+								冲突牌堆 · 共 {{ pileTotal }} 张
+							</p>
+							<button
+								v-if="canFoldPiles"
+								type="button"
+								class="ml-auto shrink-0 rounded border border-white/15 px-2 py-0.5 text-[13px] text-white/45 transition-colors hover:border-white/35 hover:text-white/80"
+								@click="pilesOpen = !pilesOpen">
+								{{ pilesOpen ? "折叠牌堆 ▴" : "展开牌堆 ▾" }}
+							</button>
+						</div>
+
+						<!-- 折叠态：一行看全三堆顶部 -->
+						<div
+							v-if="!pilesOpen"
+							class="grid gap-1.5 sm:grid-cols-3">
+							<button
+								v-for="(top, index) in game.pileTops"
+								:key="index"
+								type="button"
+								class="flex min-w-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-left text-[13px] transition-colors"
+								:class="
+									pileEnabled(index)
+										? 'border-amber-300/50 bg-amber-300/[0.08] hover:bg-amber-300/[0.14]'
+										: 'border-white/10 bg-white/[0.03]'
+								"
+								:disabled="!pileEnabled(index)"
+								@click="onPileClick(index)">
+								<span class="shrink-0 text-white/30">
+									#{{ index + 1 }}
+								</span>
+								<template v-if="top">
+									<span
+										class="min-w-0 flex-1 truncate"
+										:class="
+											top.forced
+												? 'text-orange-200'
+												: 'text-white/75'
+										">
+										{{ top.name }}
+									</span>
+									<span class="shrink-0 text-white/45">
+										♥{{ top.power }}
+									</span>
+									<span class="shrink-0 text-fuchsia-200/70">
+										★{{ top.counter }}
+									</span>
+								</template>
+								<span v-else class="flex-1 text-white/25">
+									已清空
+								</span>
+								<span class="shrink-0 text-white/25">
+									{{ game.piles[index]?.length ?? 0 }} 张
+								</span>
+							</button>
+						</div>
+
+						<div
+							v-else
+							class="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
+							<div
+								v-for="(top, index) in game.pileTops"
+								:key="index"
+								class="flex flex-col gap-1">
+								<p class="text-[13px] text-white/35">
+									牌堆 {{ index + 1 }} ·
+									{{ game.piles[index]?.length ?? 0 }} 张
+								</p>
+								<div
+									v-if="top"
+									class="cursor-pointer rounded-lg border p-1.5 transition-colors"
+									:class="
+										pileEnabled(index)
+											? 'border-amber-300/50 bg-amber-300/[0.08] hover:bg-amber-300/[0.14]'
+											: 'border-white/10 bg-white/[0.03]'
+									"
+									@click="onPileClick(index)">
+									<img
+										:src="enemyImage(top.no)"
+										alt=""
+										class="block w-full rounded border border-white/10"
+										@click.stop="
+											zoom = enemyImage(top.no)
+										" />
+									<p
+										class="mt-1.5 truncate text-[13px] text-white/70">
+										{{ top.name }}
+									</p>
+									<div
+										class="mt-1.5 flex flex-wrap gap-1 text-[12px]">
+										<span
+											class="rounded bg-white/10 px-1 text-white/45">
+											等级 {{ top.level }}
+										</span>
+										<span
+											class="rounded bg-white/10 px-1 text-white/45">
+											♥{{ top.power }}
+										</span>
+										<span
+											class="rounded bg-fuchsia-400/15 px-1 text-fuchsia-200/80">
+											★{{ top.counter }}
+										</span>
+										<span
+											v-if="top.forced"
+											class="rounded bg-orange-400/20 px-1 text-orange-200">
+											强制
+										</span>
+									</div>
+								</div>
+								<div
+									v-else
+									class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[13px] text-white/25">
+									已清空
+								</div>
+							</div>
+						</div>
+
+						<!-- 激活区 -->
+						<div class="flex flex-wrap gap-2">
+							<div
+								v-for="card in game.active"
+								:key="card.uid"
+								class="w-[190px] max-sm:w-full cursor-pointer rounded-xl border bg-white/[0.04] p-2.5 transition-colors"
+								:class="[
+									card.defeated
+										? 'border-white/10 opacity-45'
+										: card.forced
+											? 'border-orange-400/50'
+											: 'border-white/12',
+									card.isBoss
+										? 'border-rose-400/60 bg-rose-500/10'
+										: '',
+								]"
+								@click="onCardClick(card)">
+								<img
+									:src="
+										card.isBoss
+											? bossImage(card.no)
+											: enemyImage(card.no)
+									"
+									alt=""
+									class="block w-full cursor-zoom-in rounded-md border border-white/10"
+									@click.stop="
+										zoom = card.isBoss
+											? bossImage(card.no)
+											: enemyImage(card.no)
+									" />
+								<div
+									class="mt-2 flex items-baseline justify-between gap-1">
+									<p class="truncate text-[15px] font-medium">
+										{{ card.name }}
+										<span
+											v-if="card.defeated"
+											class="text-[12.5px] text-white/40">
+											已击败
+										</span>
+									</p>
+									<span
+										class="text-[14px] text-rose-300 tabular-nums">
+										{{ card.power }}/{{ card.maxPower }}
+									</span>
+								</div>
+								<div
+									class="mt-2 flex flex-wrap items-center gap-1 text-[12px]">
+									<span
+										v-if="card.level"
+										class="rounded bg-white/10 px-1 py-px text-white/50">
+										等级 {{ card.level }}
+									</span>
+									<span
+										v-if="card.isMinion"
+										class="rounded bg-white/10 px-1 py-px text-white/40">
+										随从
+									</span>
+									<span
+										v-if="card.isBoss"
+										class="rounded bg-rose-400/20 px-1 py-px text-rose-200">
+										头目
+									</span>
+									<span
+										class="rounded bg-fuchsia-400/15 px-1 py-px text-fuchsia-200/80">
+										伤害 {{ card.counter }}
+									</span>
+									<span
+										v-if="
+											ENEMY_RULES[card.no]
+												?.minColorsToDefeat
+										"
+										class="rounded bg-amber-400/20 px-1 py-px text-amber-200">
+										需
+										{{
+											ENEMY_RULES[card.no]
+												?.minColorsToDefeat
+										}}
+										色
+									</span>
+									<span
+										v-if="
+											ENEMY_RULES[card.no]
+												?.applyCapPerTarget
+										"
+										class="rounded bg-amber-400/20 px-1 py-px text-amber-200">
+										≤{{
+											ENEMY_RULES[card.no]
+												?.applyCapPerTarget
+										}}
+										颗
+									</span>
+								</div>
+								<div
+									class="mt-1 h-1 overflow-hidden rounded bg-white/10">
+									<div
+										class="h-full bg-rose-400"
+										:style="{
+											width: `${hpPercent(card)}%`,
+										}" />
+								</div>
+								<p
+									v-if="card.item"
+									class="mt-0.5 truncate text-[12px] leading-5 text-emerald-200/60">
+									⭐ {{ card.item.name }}
+								</p>
+								<p
+									v-if="card.colors.length"
+									class="mt-0.5 text-[12px] text-white/30">
+									已应用：{{ colorLabels(card.colors) }}
+								</p>
+							</div>
+
+							<p
+								v-if="!game.active.length"
+								class="text-[14px] text-white/25">
+								激活区没有卡牌
+							</p>
+						</div>
+					</section>
+
+					<!-- 右：头目 + 任务 + 日志 -->
+					<section
+						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
+						<div
+							v-if="game.boss"
+							class="shrink-0 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3">
+							<p
+								class="text-[14px] tracking-wide text-rose-200/70">
+								头目
+							</p>
+							<button
+								type="button"
+								class="mt-1 block w-full overflow-hidden rounded-lg border border-rose-300/30"
+								@click="zoom = bossImage(game.boss.no)">
+								<img
+									:src="bossImage(game.boss.no)"
+									alt=""
+									class="block w-full" />
+							</button>
+							<p class="mt-1 text-[15.5px]">
+								{{ game.boss.name }}
+							</p>
+							<p class="text-[13px] text-white/40">
+								力量 {{ game.boss.power }} · 承受
+								{{ game.boss.counter }} · 仆从
+								{{ game.boss.skulls }}
+							</p>
+						</div>
+
+						<div
+							v-if="game.tasks.length"
+							class="shrink-0 rounded-xl border border-sky-400/25 bg-sky-400/[0.07] p-3">
+							<p
+								class="text-[14px] tracking-wide text-sky-200/70">
+								任务
+							</p>
+							<ul class="mt-1 flex flex-col gap-1.5">
+								<li
+									v-for="task in game.tasks"
+									:key="task.no"
+									class="rounded-lg border border-white/10 bg-black/25 px-2 py-1"
+									:class="
+										isCurrentTask(task)
+											? 'border-sky-300/40 bg-sky-400/[0.06]'
+											: task.status !== 'todo'
+												? 'opacity-55'
+												: ''
+									">
+									<div
+										class="flex items-center justify-between gap-1">
+										<span
+											class="truncate text-[13.5px] text-white/75">
+											{{ task.name }}
+										</span>
+										<span
+											v-if="
+												task.status === 'todo' &&
+												task.goal
+											"
+											class="shrink-0 rounded bg-sky-400/15 px-1 text-[12px] text-sky-200">
+											{{ game.taskProgressText(task) }}
+										</span>
+										<span
+											v-else-if="task.status !== 'todo'"
+											class="shrink-0 text-[12px] text-white/35">
+											{{
+												task.status === "done"
+													? "已完成"
+													: "已放弃"
+											}}
+										</span>
+									</div>
+									<p
+										class="mt-0.5 text-[12.5px] leading-5 text-white/45">
+										{{ task.text }}
+									</p>
+									<p
+										v-if="task.quote"
+										class="mt-0.5 border-l border-white/10 pl-1.5 text-[12px] leading-5 text-white/25 italic">
+										{{ task.quote }}
+									</p>
+									<p
+										v-if="isCurrentTask(task) && !task.goal"
+										class="mt-0.5 text-[12px] text-amber-200/60">
+										这张需要你自行判定
+									</p>
+								</li>
+							</ul>
+							<div class="mt-1.5 flex flex-wrap gap-1.5">
+								<button
+									v-if="
+										game.currentTask &&
+										!game.currentTask.goal
+									"
+									type="button"
+									class="rounded border border-sky-300/40 px-1.5 py-0.5 text-[12.5px] text-sky-100"
+									@click="game.completeTask()">
+									标记完成
+								</button>
+								<button
+									type="button"
+									class="rounded border border-white/15 px-1.5 py-0.5 text-[12.5px] text-white/50"
+									@click="game.abandonTask()">
+									放弃当前任务
+								</button>
+							</div>
+							<p class="mt-1 text-[12px] text-white/30">
+								未完成 {{ game.unfinishedTasks }} 张 →
+								终局额外激活敌人
+							</p>
+						</div>
+
+						<!-- 库存 -->
+						<div
+							class="shrink-0 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.06] p-3">
+							<div class="flex items-center justify-between">
+								<p
+									class="text-[14px] tracking-wide text-emerald-200/70">
+									库存
+								</p>
+								<span class="text-[13px] text-white/35">
+									{{ game.inventory.length }}/{{
+										game.inventoryCap
+									}}
+								</span>
+							</div>
+							<p
+								v-if="!game.inventory.length"
+								class="mt-1 text-[13px] text-white/25">
+								击败敌人后可在结算的物品环节取得
+							</p>
+							<ul class="mt-1 flex flex-col gap-1">
+								<li
+									v-for="(item, index) in game.inventory"
+									:key="`${item.name}-${index}`"
+									class="cursor-pointer rounded-lg border border-white/10 bg-black/25 px-2 py-1 transition-colors hover:border-emerald-300/40 hover:bg-emerald-400/[0.06]"
+									@click="confirmUseItem(index)">
+									<div
+										class="flex items-center justify-between gap-1">
+										<span
+											class="text-[13.5px] text-white/70">
+											{{ item.name }}
+											<span
+												class="text-[12px] text-white/35">
+												{{
+													item.once
+														? "一次性"
+														: "持续"
+												}}
+											</span>
+										</span>
+										<button
+											type="button"
+											class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[12px] text-white/45 hover:border-rose-300/50 hover:text-rose-200"
+											title="丢弃这个物品"
+											@click.stop="
+												game.discardItem(index)
+											">
+											丢弃
+										</button>
+									</div>
+									<p
+										class="mt-0.5 text-[12px] leading-5 text-white/35">
+										{{ item.text }}
+									</p>
+								</li>
+							</ul>
+						</div>
+
+						<div
+							class="min-h-[96px] max-h-[40vh] flex-1 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-2 lg:max-h-none">
+							<p
+								class="text-[13.5px] tracking-wide text-white/35">
+								战斗日志
+							</p>
+							<ul class="mt-1 flex flex-col gap-0.5">
+								<li
+									v-for="(line, index) in [
+										...game.log,
+									].reverse()"
+									:key="index"
+									class="text-[13px] leading-6 text-white/45">
+									{{ line }}
+								</li>
+							</ul>
+						</div>
+					</section>
+				</div>
+
+				<div
+					v-if="game.result"
+					class="rounded-xl border p-3 text-center text-[16px] font-semibold"
+					:class="
+						game.result === 'win'
+							? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200'
+							: 'border-rose-400/40 bg-rose-500/10 text-rose-200'
+					">
+					{{
+						game.result === "win"
+							? "击败头目，胜利！"
+							: "生命低于 1，失败"
+					}}
+					<button
+						type="button"
+						class="ml-3 rounded-full border border-white/20 px-3 py-0.5 text-[14.5px] text-white/70"
+						@click="restart">
+						再来一局
+					</button>
+				</div>
+			</template>
+		</div>
+
+		<DiceTable v-if="started" />
+
+		<div
+			v-if="zoom"
+			class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6"
+			@click="zoom = null">
+			<img
+				:src="zoom"
+				alt=""
+				class="max-h-[86vh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl" />
+		</div>
+	</div>
+</template>

@@ -26,7 +26,7 @@ const TONE: Record<LogTone, string> = {
 
 <template>
 	<div class="flex h-full min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.02]">
-		<p class="shrink-0 border-b border-white/[0.07] px-3 py-2 text-[10px] tracking-[0.24em] text-white/30 uppercase">
+		<p class="shrink-0 border-b border-white/[0.07] px-3 py-2 text-[11px] tracking-[0.24em] text-white/30 uppercase">
 			战报
 		</p>
 		<div
@@ -34,14 +34,14 @@ const TONE: Record<LogTone, string> = {
 			class="min-h-0 flex-1 overflow-y-auto px-3 py-2">
 			<p
 				v-if="!entries.length"
-				class="py-4 text-center text-[11.5px] text-white/25">
+				class="py-4 text-center text-[12.5px] text-white/25">
 				暂无记录
 			</p>
 			<ol v-else class="flex flex-col gap-1.5">
 				<li
 					v-for="entry in entries"
 					:key="entry.id"
-					class="flex gap-1.5 text-[11.5px] leading-5">
+					class="flex gap-1.5 text-[12.5px] leading-6">
 					<span class="w-4 shrink-0 text-right text-white/20 tabular-nums">
 						{{ entry.turn }}
 					</span>

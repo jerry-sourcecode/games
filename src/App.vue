@@ -2,6 +2,8 @@
 import { RouterView } from "vue-router";
 import {
 	NConfigProvider,
+	NDialogProvider,
+	NMessageProvider,
 	darkTheme,
 	type GlobalThemeOverrides,
 } from "naive-ui";
@@ -18,10 +20,14 @@ const themeOverrides: GlobalThemeOverrides = {
 
 <template>
 	<n-config-provider :theme="darkTheme" :theme-overrides="themeOverrides">
-		<RouterView v-slot="{ Component }">
-			<Transition name="fade" mode="out-in">
-				<component :is="Component" />
-			</Transition>
-		</RouterView>
+		<n-message-provider>
+			<n-dialog-provider>
+				<RouterView v-slot="{ Component }">
+					<Transition name="fade" mode="out-in">
+						<component :is="Component" />
+					</Transition>
+				</RouterView>
+			</n-dialog-provider>
+		</n-message-provider>
 	</n-config-provider>
 </template>

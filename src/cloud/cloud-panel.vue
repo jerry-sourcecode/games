@@ -135,7 +135,7 @@ const badge = computed(() => {
 });
 
 const fieldClass =
-	"mt-1 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-[12px] text-white/85 placeholder:text-white/25 focus:border-sky-400/50 focus:outline-none";
+	"mt-1 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-[13px] text-white/85 placeholder:text-white/25 focus:border-sky-400/50 focus:outline-none";
 </script>
 
 <template>
@@ -148,15 +148,15 @@ const fieldClass =
 			<div
 				class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
 				<div class="min-w-0">
-					<p class="text-[12px] font-medium text-white/85">
+					<p class="text-[13px] font-medium text-white/85">
 						{{ cloud.loggedIn ? cloud.username : "未登录" }}
 					</p>
-					<p class="mt-0.5 text-[10.5px] text-white/40">
+					<p class="mt-0.5 text-[11.5px] text-white/40">
 						{{ statusText }}
 					</p>
 				</div>
 				<span
-					class="rounded-full border px-2 py-0.5 text-[10px]"
+					class="rounded-full border px-2 py-0.5 text-[11px]"
 					:class="
 						badge.tone === 'error'
 							? 'border-rose-400/40 bg-rose-400/10 text-rose-100'
@@ -175,7 +175,7 @@ const fieldClass =
 						v-for="item in TABS"
 						:key="item.key"
 						type="button"
-						class="rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full px-3 py-1 text-[12.5px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						:class="
 							tab === item.key
 								? 'bg-white/12 text-white'
@@ -187,7 +187,7 @@ const fieldClass =
 				</div>
 
 				<label class="block">
-					<span class="text-[11px] text-white/45">用户名</span>
+					<span class="text-[12px] text-white/45">用户名</span>
 					<input
 						v-model="name"
 						type="text"
@@ -197,7 +197,7 @@ const fieldClass =
 				</label>
 
 				<label class="block">
-					<span class="text-[11px] text-white/45">密码</span>
+					<span class="text-[12px] text-white/45">密码</span>
 					<input
 						v-model="secret"
 						type="password"
@@ -215,7 +215,7 @@ const fieldClass =
 
 				<template v-if="tab === 'register'">
 					<label class="block">
-						<span class="text-[11px] text-white/45">邀请码</span>
+						<span class="text-[12px] text-white/45">邀请码</span>
 						<input
 							v-model="invite"
 							type="text"
@@ -223,7 +223,7 @@ const fieldClass =
 							:class="fieldClass" />
 					</label>
 					<label class="block">
-						<span class="text-[11px] text-white/45">
+						<span class="text-[12px] text-white/45">
 							主密码提示（可选）
 						</span>
 						<input
@@ -236,7 +236,7 @@ const fieldClass =
 
 				<label
 					v-if="tab === 'login'"
-					class="flex cursor-pointer items-center gap-2 text-[11px] text-white/50">
+					class="flex cursor-pointer items-center gap-2 text-[12px] text-white/50">
 					<input
 						v-model="rememberMe"
 						type="checkbox"
@@ -247,7 +247,7 @@ const fieldClass =
 				<div class="flex items-center justify-end gap-2">
 					<button
 						type="button"
-						class="rounded-full px-4 py-1.5 text-[11.5px] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-full px-4 py-1.5 text-[12.5px] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						style="background: #38bdf8"
 						:disabled="pending"
 						@click="submit">
@@ -267,14 +267,14 @@ const fieldClass =
 				<div class="grid grid-cols-2 gap-2">
 					<button
 						type="button"
-						class="rounded-xl border border-sky-400/40 bg-sky-400/10 px-3 py-2 text-[11.5px] font-medium text-sky-100 transition-colors hover:bg-sky-400/20 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-xl border border-sky-400/40 bg-sky-400/10 px-3 py-2 text-[12.5px] font-medium text-sky-100 transition-colors hover:bg-sky-400/20 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						:disabled="pending"
 						@click="upload">
 						立即上传
 					</button>
 					<button
 						type="button"
-						class="rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-[11.5px] text-white/70 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-[12.5px] text-white/70 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						:disabled="pending"
 						@click="confirmDownload = true">
 						从云端下载
@@ -284,19 +284,19 @@ const fieldClass =
 				<div
 					v-if="confirmDownload"
 					class="rounded-2xl border border-rose-400/35 bg-rose-400/[0.08] px-3 py-2.5">
-					<p class="text-[11px] leading-4 text-rose-100/80">
+					<p class="text-[12px] leading-5 text-rose-100/80">
 						会用云端数据覆盖这台设备上的对局存档、游戏记录与设置，覆盖后页面会重新加载。
 					</p>
 					<div class="mt-2 flex items-center justify-end gap-2">
 						<button
 							type="button"
-							class="rounded-full border border-white/12 px-3 py-1 text-[11px] text-white/60 transition-colors hover:text-white focus-visible:outline-none"
+							class="rounded-full border border-white/12 px-3 py-1 text-[12px] text-white/60 transition-colors hover:text-white focus-visible:outline-none"
 							@click="confirmDownload = false">
 							取消
 						</button>
 						<button
 							type="button"
-							class="rounded-full bg-rose-400 px-3 py-1 text-[11px] font-semibold text-rose-950 transition-opacity hover:opacity-90 focus-visible:outline-none"
+							class="rounded-full bg-rose-400 px-3 py-1 text-[12px] font-semibold text-rose-950 transition-opacity hover:opacity-90 focus-visible:outline-none"
 							@click="download">
 							确认覆盖
 						</button>
@@ -305,12 +305,12 @@ const fieldClass =
 
 				<div
 					class="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2">
-					<p class="text-[10.5px] leading-4 text-white/35">
+					<p class="text-[11.5px] leading-5 text-white/35">
 						改动约 2 秒后自动上传；进入游戏时会自动拉取最新数据。
 					</p>
 					<button
 						type="button"
-						class="shrink-0 rounded-full border border-white/10 px-3 py-1 text-[11px] text-white/50 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:outline-none"
+						class="shrink-0 rounded-full border border-white/10 px-3 py-1 text-[12px] text-white/50 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:outline-none"
 						@click="cloud.logout()">
 						退出登录
 					</button>
@@ -319,7 +319,7 @@ const fieldClass =
 
 			<p
 				v-if="message"
-				class="rounded-xl border px-3 py-2 text-[11px] leading-4"
+				class="rounded-xl border px-3 py-2 text-[12px] leading-5"
 				:class="
 					messageTone === 'error'
 						? 'border-rose-400/35 bg-rose-400/[0.08] text-rose-100/85'

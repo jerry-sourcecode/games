@@ -12,6 +12,14 @@ declare module "open-dice-dnd" {
 		| "d20"
 		| "d100";
 
+	export interface DiceDecal {
+		src: string;
+		scale?: number;
+		offsetX?: number;
+		offsetY?: number;
+		rotation?: number;
+	}
+
 	export interface DiceConfig {
 		dice: DiceType;
 		/** 预定结果（权威值） */
@@ -21,6 +29,8 @@ declare module "open-dice-dnd" {
 		backgroundColor?: string;
 		isSecret?: boolean;
 		set?: string;
+		/** 按面值替换数字为图片 */
+		decals?: Record<string, DiceDecal | null>;
 	}
 
 	export interface DiceResultItem {
@@ -62,6 +72,8 @@ declare module "open-dice-dnd" {
 		addDice(config: DiceConfig[]): Promise<DiceResult>;
 		reset(): Promise<void>;
 		getCurrentResults(): DiceResult;
+		/** 预加载贴图，避免首掷时「先数字后换图」 */
+		preloadDecals?(urls: string[]): Promise<void>;
 		isRolling(): boolean;
 		setDefaultSet(id: string | null): void;
 		setThrowSpeed(speed: number): void;

@@ -222,13 +222,13 @@ const fadeStyle = {
           </h3>
           <span
             v-if="c.status"
-            class="mt-0.5 shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] leading-4 font-medium text-white/50"
+            class="mt-0.5 shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[11px] leading-5 font-medium text-white/50"
           >
             {{ c.status }}
           </span>
         </div>
 
-        <p class="m-0 line-clamp-2 font-sans text-[12.5px] leading-5 text-white/45">
+        <p class="m-0 line-clamp-2 font-sans text-[13.5px] leading-6 text-white/45">
           {{ c.subtitle }}
         </p>
 
@@ -236,7 +236,7 @@ const fadeStyle = {
           <span
             v-for="tag in c.tags"
             :key="tag"
-            class="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-sans text-[11px] leading-4 text-white/55"
+            class="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-sans text-[12px] leading-5 text-white/55"
           >
             {{ tag }}
           </span>
@@ -244,7 +244,7 @@ const fadeStyle = {
 
         <div
           v-if="c.cta || c.url"
-          class="mt-1.5 inline-flex items-center gap-1 font-sans text-[11.5px] font-medium"
+          class="mt-1.5 inline-flex items-center gap-1 font-sans text-[12.5px] font-medium"
           :style="{ color: c.borderColor || '#a7f3d0' }"
         >
           <span>{{ c.cta || '开始游戏' }}</span>

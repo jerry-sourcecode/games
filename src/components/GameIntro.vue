@@ -46,15 +46,20 @@ const facts = computed<GameFact[]>(() => [
 	{ label: "分类", value: props.game.category },
 ]);
 
-const gameplayHtml = computed(() =>
-	DOMPurify.sanitize(
-		marked.parse(props.game.gameplay, {
-			async: false,
-			gfm: true,
-			breaks: true,
-		}),
-	),
+const gameplaySections = computed(() => props.game.gameplaySections ?? []);
+
+const activeSection = ref(gameplaySections.value[0]?.id ?? "");
+
+const activeMarkdown = computed(
+	() =>
+		gameplaySections.value.find((section) => section.id === activeSection.value)
+			?.markdown ?? props.game.gameplay,
 );
+
+const renderMarkdown = (text: string) =>
+	DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true, breaks: true }));
+
+const gameplayHtml = computed(() => renderMarkdown(activeMarkdown.value));
 
 const authorInitial = computed(
 	() =>
@@ -154,7 +159,7 @@ onBeforeUnmount(() => {
 						class="block aspect-[4/5] w-full object-cover" />
 					<span
 						v-if="game.status"
-						class="absolute top-3 left-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[10.5px] font-medium text-white/75 backdrop-blur">
+						class="absolute top-3 left-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[11.5px] font-medium text-white/75 backdrop-blur">
 						{{ game.status }}
 					</span>
 				</div>
@@ -164,7 +169,7 @@ onBeforeUnmount(() => {
 				<p
 					data-reveal
 					data-reveal-index="1"
-					class="text-[10.5px] font-medium tracking-[0.32em] uppercase"
+					class="text-[11.5px] font-medium tracking-[0.32em] uppercase"
 					:style="{ color: accent }">
 					分类 · {{ game.category }}
 				</p>
@@ -191,7 +196,7 @@ onBeforeUnmount(() => {
 					<span
 						v-for="tag in game.tags"
 						:key="tag"
-						class="rounded-md border px-2 py-1 text-[11.5px] leading-4"
+						class="rounded-md border px-2 py-1 text-[12.5px] leading-5"
 						:style="{
 							borderColor: accentLine,
 							background: accentTint,
@@ -209,11 +214,11 @@ onBeforeUnmount(() => {
 						v-for="fact in facts"
 						:key="fact.label"
 						class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
-						<dt class="text-[10px] tracking-[0.16em] text-white/30">
+						<dt class="text-[11px] tracking-[0.16em] text-white/30">
 							{{ fact.label }}
 						</dt>
 						<dd
-							class="mt-1 truncate text-[13px] font-medium text-white/85">
+							class="mt-1 truncate text-[14px] font-medium text-white/85">
 							{{ fact.value }}
 						</dd>
 					</div>
@@ -231,10 +236,10 @@ onBeforeUnmount(() => {
 							boxShadow: `0 18px 44px -20px ${accent}`,
 						}"
 						@click="handleStart">
-						<span aria-hidden="true" class="text-[10px]">▶</span>
+						<span aria-hidden="true" class="text-[11px]">▶</span>
 						{{ game.cta?.label ?? "开始游戏" }}
 					</button>
-					<span v-if="game.status" class="text-[11px] text-white/30">
+					<span v-if="game.status" class="text-[12px] text-white/30">
 						当前版本 {{ game.version }} · {{ game.status }}
 					</span>
 				</div>
@@ -254,7 +259,7 @@ onBeforeUnmount(() => {
 					:aria-selected="activeTab === tab.id"
 					:aria-controls="`panel-${tab.id}`"
 					:id="`tab-${tab.id}`"
-					class="rounded-full px-3.5 py-1.5 text-[12px] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					class="rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 					:class="
 						activeTab === tab.id
 							? ''
@@ -279,8 +284,40 @@ onBeforeUnmount(() => {
 				id="panel-gameplay"
 				role="tabpanel"
 				aria-labelledby="tab-gameplay"
-				class="game-prose mt-5"
-				v-html="gameplayHtml" />
+				class="mt-5">
+				<div
+					v-if="gameplaySections.length > 1"
+					class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full border border-white/10 bg-white/[0.03] p-1"
+					role="tablist"
+					aria-label="玩法章节">
+					<button
+						v-for="section in gameplaySections"
+						:key="section.id"
+						type="button"
+						role="tab"
+						:aria-selected="activeSection === section.id"
+						class="shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						:class="
+							activeSection === section.id
+								? ''
+								: 'text-white/45 hover:text-white/70'
+						"
+						:style="
+							activeSection === section.id
+								? {
+										background: accentTint,
+										color: accent,
+										boxShadow: `inset 0 0 0 1px ${accentLine}`,
+									}
+								: undefined
+						"
+						@click="activeSection = section.id">
+						{{ section.label }}
+					</button>
+				</div>
+
+				<div class="game-prose mt-4" v-html="gameplayHtml" />
+			</div>
 
 			<div
 				v-if="activeTab === 'author'"
@@ -308,12 +345,12 @@ onBeforeUnmount(() => {
 						</p>
 						<p
 							v-if="game.author?.role"
-							class="mt-0.5 text-[11.5px] text-white/35">
+							class="mt-0.5 text-[12.5px] text-white/35">
 							{{ game.author.role }}
 						</p>
 						<p
 							v-if="game.author?.bio"
-							class="mt-2.5 text-[12.5px] leading-6 whitespace-pre-line text-white/55">
+							class="mt-2.5 text-[13.5px] leading-6 whitespace-pre-line text-white/55">
 							{{ game.author.bio }}
 						</p>
 
@@ -327,7 +364,7 @@ onBeforeUnmount(() => {
 									:href="link.href"
 									target="_blank"
 									rel="noopener noreferrer"
-									class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11.5px] text-white/60 transition-colors hover:border-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
+									class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12.5px] text-white/60 transition-colors hover:border-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
 									<span class="font-medium">{{
 										link.label
 									}}</span>
@@ -340,7 +377,7 @@ onBeforeUnmount(() => {
 					</div>
 				</div>
 
-				<p v-else class="text-[12px] text-white/35">暂无作者信息。</p>
+				<p v-else class="text-[13px] text-white/35">暂无作者信息。</p>
 			</div>
 
 			<div

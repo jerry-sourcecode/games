@@ -30,6 +30,11 @@ const router = createRouter({
             component: () => import('@/views/SprawlView.vue'),
         },
         {
+            path: '/strong',
+            name: 'strong',
+            component: () => import('@/views/StrongView.vue'),
+        },
+        {
             path: '/:pathMatch(.*)*',
             redirect: '/',
         },

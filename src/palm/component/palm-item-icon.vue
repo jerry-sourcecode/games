@@ -16,8 +16,8 @@ const box = computed(() => (props.size === "xs" ? 18 : 22));
 
 const badgeClass = computed(() =>
 	props.size === "xs"
-		? "h-3 min-w-3 px-0.5 text-[9px] -right-1"
-		: "h-3.5 min-w-3.5 px-1 text-[10px] -right-1.5",
+		? "h-3 min-w-3 px-0.5 text-[10px] -right-1"
+		: "h-3.5 min-w-3.5 px-1 text-[11px] -right-1.5",
 );
 
 const title = computed(() =>

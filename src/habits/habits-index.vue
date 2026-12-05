@@ -21,7 +21,7 @@ import { HabitsResultRecord } from "./modal/habitModal";
 
 /** 卡面图片原始尺寸（1347×1808），用于按比例换算卡片高度 */
 const IMAGE_RATIO = 1347 / 1808;
-/** 卡片底部文字块高度，与 card.vue 里的 py-[7px] + leading-4 对齐 */
+/** 卡片底部文字块高度，与 card.vue 里的 py-[7px] + leading-5 对齐 */
 const CAPTION_HEIGHT = 30;
 const GAP = 12;
 const MAX_CARD_WIDTH = 188;

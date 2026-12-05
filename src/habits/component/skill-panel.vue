@@ -82,7 +82,7 @@ const levelTone = (level: 1 | 2 | 3) =>
 		v-if="entries.length"
 		class="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur">
 		<div class="flex items-center justify-between gap-2">
-			<h2 class="text-[13px] font-semibold tracking-wide text-white">
+			<h2 class="text-[14px] font-semibold tracking-wide text-white">
 				本局技能
 			</h2>
 		</div>
@@ -98,23 +98,23 @@ const levelTone = (level: 1 | 2 | 3) =>
 						: 'border-white/10 bg-white/[0.025]'
 				">
 				<div class="flex items-center gap-1.5">
-					<span class="text-[12px] font-semibold text-white/90">
+					<span class="text-[13px] font-semibold text-white/90">
 						{{ entry.name }}
 					</span>
 					<span
-						class="rounded-full border px-1.5 py-px text-[9.5px] leading-3 font-semibold"
+						class="rounded-full border px-1.5 py-px text-[10.5px] leading-4 font-semibold"
 						:class="levelTone(entry.level)">
 						{{ entry.label }}
 					</span>
 				</div>
 				<p
-					class="mt-1 text-[10.5px] leading-[1.6] whitespace-pre-line text-white/40"
+					class="mt-1 text-[11.5px] leading-[1.6] whitespace-pre-line text-white/40"
 					:class="isOpen(entry.key) ? '' : 'line-clamp-3'">
 					{{ entry.effect }}
 				</p>
 				<button
 					type="button"
-					class="mt-1 text-[10px] text-emerald-300/70 transition-colors hover:text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
+					class="mt-1 text-[11px] text-emerald-300/70 transition-colors hover:text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
 					@click="toggle(entry.key)">
 					{{ isOpen(entry.key) ? "收起" : "展开全文" }}
 				</button>

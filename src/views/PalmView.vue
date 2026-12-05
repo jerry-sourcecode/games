@@ -204,7 +204,7 @@ const columns: DataTableColumns<PalmRecord> = [
 							size="small">
 							<template #empty>
 								<p
-									class="py-6 text-center text-[12px] text-white/35">
+									class="py-6 text-center text-[13px] text-white/35">
 									暂无对局记录，完成一局后会出现在这里。
 								</p>
 							</template>
@@ -240,19 +240,19 @@ const columns: DataTableColumns<PalmRecord> = [
 							class="flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
 							@click="toggleStep(index)">
 							<span
-								class="w-9 shrink-0 text-[10px] text-white/25 tabular-nums">
+								class="w-9 shrink-0 text-[11px] text-white/25 tabular-nums">
 								{{ index === 0 ? "开局" : index }}
 							</span>
 							<span
-								class="min-w-0 flex-1 truncate text-[11.5px] text-white/70">
+								class="min-w-0 flex-1 truncate text-[12.5px] text-white/70">
 								{{ step.label }}
 							</span>
 							<span
-								class="shrink-0 text-[10.5px] text-white/35 tabular-nums">
+								class="shrink-0 text-[11.5px] text-white/35 tabular-nums">
 								{{ step.round }} 轮 {{ step.turn }} 回合
 							</span>
 							<span
-								class="shrink-0 text-[10.5px] text-sky-300/70 tabular-nums">
+								class="shrink-0 text-[11.5px] text-sky-300/70 tabular-nums">
 								{{ step.score }} 分
 							</span>
 						</button>
@@ -260,7 +260,7 @@ const columns: DataTableColumns<PalmRecord> = [
 						<div
 							v-if="replayOpen === index"
 							class="border-t border-white/[0.07] px-2.5 py-2">
-							<p class="text-[10px] tracking-[0.12em] text-white/25">
+							<p class="text-[11px] tracking-[0.12em] text-white/25">
 								这一步之后
 							</p>
 							<div class="mt-1.5 flex flex-wrap items-start gap-2">
@@ -274,19 +274,19 @@ const columns: DataTableColumns<PalmRecord> = [
 										:source="card.source"
 										:area="card.area"
 										:width="92" />
-									<figcaption class="text-[9.5px] text-white/30">
+									<figcaption class="text-[10.5px] text-white/30">
 										{{ i === 0 ? "牌库顶" : `第 ${i + 1} 张` }}
 									</figcaption>
 								</figure>
 
 								<div class="flex min-w-0 flex-1 flex-col gap-1.5">
 									<div class="flex items-center gap-1.5">
-										<span class="text-[10px] text-white/30">
+										<span class="text-[11px] text-white/30">
 											已储存
 										</span>
 										<span
 											v-if="!step.stored.length"
-											class="text-[10.5px] text-white/25">
+											class="text-[11.5px] text-white/25">
 											无
 										</span>
 									</div>
@@ -294,7 +294,7 @@ const columns: DataTableColumns<PalmRecord> = [
 										v-for="item in step.stored"
 										:key="item.name"
 										class="flex items-center gap-1.5">
-										<span class="text-[10.5px] text-white/45">
+										<span class="text-[11.5px] text-white/45">
 											{{ item.name }}
 										</span>
 										<PalmResources
@@ -303,7 +303,7 @@ const columns: DataTableColumns<PalmRecord> = [
 											size="xs" />
 									</div>
 									<div
-										class="mt-0.5 flex items-center gap-2 text-[10px] text-white/25 tabular-nums">
+										class="mt-0.5 flex items-center gap-2 text-[11px] text-white/25 tabular-nums">
 										<span>升级 {{ step.upgrades }} 次</span>
 									</div>
 								</div>
@@ -313,7 +313,7 @@ const columns: DataTableColumns<PalmRecord> = [
 				</ol>
 			</div>
 
-			<p class="mt-2 text-[10.5px] leading-4 text-white/25">
+			<p class="mt-2 text-[11.5px] leading-5 text-white/25">
 				点击任意一步可以看到那一步之后的牌库顶与已储存资源。
 			</p>
 		</PalmModal>
