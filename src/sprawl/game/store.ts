@@ -9,17 +9,22 @@ import {
 	getCard,
 	isBeachCard,
 	isCzCard,
+	isMonsterCard,
+	isRoadworkCard,
+	MONSTER_CARDS,
+	POI_CARDS,
+	ROADWORK_CARDS,
 	waterBlocks,
 } from "../data/cards";
 import { getCzObjective } from "../data/czObjectives";
-import { analyze, beachSide, shoreBounds } from "./analyze";
+import { allPortsConnected, analyze, beachSide, shoreBounds } from "./analyze";
 import { scoreCity } from "./score";
 import type { BlockIndex, PlacedCard } from "./types";
 
 export const SAVE_KEY = "sprawl:save";
 /** 扩展开关（独立于存档，切换后下一局生效） */
 export const SETTINGS_KEY = "sprawl:settings";
-const SAVE_VERSION = 4;
+const SAVE_VERSION = 5;
 /** 单人手牌上限 */
 export const HAND_SIZE = 3;
 
@@ -32,6 +37,8 @@ interface Snapshot {
 	beachObjective: number;
 	/** 施工区域任务卡编号（1~4），未启用时为 0 */
 	czObjective: number;
+	/** 还没打出的工程订单卡编号（401~404），未启用或已完成时为 0 */
+	roadworkNo: number;
 }
 
 interface SaveFile extends Snapshot {
@@ -96,11 +103,29 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	const beachEnabled = ref(false);
 	/** 下一局是否加入施工区域扩展 */
 	const czEnabled = ref(false);
+	/** 下一局是否加入破坏王扩展 */
+	const monsterEnabled = ref(false);
+	/** 下一局是否加入道路工程扩展 */
+	const roadworkEnabled = ref(false);
+	/** 下一局是否加入名胜扩展 */
+	const poiEnabled = ref(false);
+	/** 本局的工程订单卡编号（401~404）；0 表示没有 */
+	const roadworkNo = ref(0);
 	const startedAt = ref(0);
 
 	const history = ref<Snapshot[]>([]);
 
 	const analysis = computed(() => analyze(placed.value));
+	/** 工程订单是否还没打出 */
+	const roadworkPlayed = computed(
+		() =>
+			roadworkNo.value > 0 &&
+			placed.value.some((card) => card.cardNo === roadworkNo.value),
+	);
+	/** 还没完成的工程订单（用于罚分） */
+	const roadworkPending = computed(() =>
+		roadworkPlayed.value ? 0 : roadworkNo.value,
+	);
 	const score = computed(() =>
 		scoreCity(
 			placed.value,
@@ -108,6 +133,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 			analysis.value,
 			beachObjective.value || null,
 			czObjective.value || null,
+			roadworkPending.value,
 		),
 	);
 	const running = computed(() => objectives.value.length > 0);
@@ -135,15 +161,26 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	const turn = computed(() => placed.value.length);
 	/** 本局一共要放几张卡 */
 	const totalCards = computed(
-		() =>
-			15 + (beachObjective.value ? 3 : 0) + (czObjective.value ? 3 : 0),
+		() => placed.value.length + deck.value.length + hand.value.length,
 	);
-	/** 手上有海滩卡（或任务卡要求立刻打出工地卡）时必须先打它 */
+	/** 手上有海滩卡 / 破坏王（或任务卡要求立刻打出工地卡）时必须先打它 */
 	const forcedCard = computed(() => {
 		const beach = hand.value.find(isBeachCard);
 		if (beach !== undefined) return beach;
+		const monster = hand.value.find(isMonsterCard);
+		if (monster !== undefined) return monster;
 		if (czObjective.value && getCzObjective(czObjective.value).forced) {
 			return hand.value.find(isCzCard) ?? null;
+		}
+		return null;
+	});
+
+	/** 破坏王必须盖住「上一张牌」；海滩卡含水格无法被覆盖，因此跳过它们 */
+	const monsterTarget = computed<PlacedCard | null>(() => {
+		for (let index = placed.value.length - 1; index >= 0; index -= 1) {
+			const card = placed.value[index]!;
+			if (isBeachCard(card.cardNo)) continue;
+			return card;
 		}
 		return null;
 	});
@@ -155,7 +192,9 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	 * - 新卡至少有一格与「卡外」的已存在区组共边（可以同时覆盖已有区组）；
 	 * - 海滩卡的整片海必须落在城市包围盒外侧、且就在海朝向的那一侧，
 	 *   也就是只能海朝外贴着城市边缘铺，不能斜靠在角落把海甩向别的方向；
-	 * - 施工区域卡还要满足本局任务卡的额外限制。
+	 * - 施工区域卡还要满足本局任务卡的额外限制；
+	 * - 破坏王只能整张盖住「上一张牌」，而且它一旦打出就再也不能被任何卡覆盖；
+	 * - 道路工程的工程订单要求所有道路端口都接到已有道路。
 	 */
 	function legalAt(
 		cardNo: number,
@@ -163,11 +202,21 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		by: number,
 		flipped = false,
 	): boolean {
+		if (isMonsterCard(cardNo)) {
+			const target = monsterTarget.value;
+			return (
+				target !== null && bx === target.bx && by === target.by
+			);
+		}
 		if (!baseLegalAt(cardNo, bx, by, flipped)) return false;
+		if (isRoadworkCard(cardNo)) {
+			// 工程订单要求所有道路端口都接到已有道路
+			return allPortsConnected(analysis.value, { cardNo, bx, by, flipped });
+		}
 		return placementIssue(cardNo, bx, by, flipped) === null;
 	}
 
-	/** 只看基础规则（海、水岸线、贴边）的落子判定 */
+	/** 只看基础规则（海、水岸线、贴边、破坏王免疫）的落子判定 */
 	function baseLegalAt(
 		cardNo: number,
 		bx: number,
@@ -177,6 +226,16 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		if (!placed.value.length) return bx === 0 && by === 0;
 		const current = analysis.value;
 		const cells = footprintOf(bx, by);
+
+		// 破坏王的 4 格永远不可被覆盖
+		for (const beast of current.monsters) {
+			for (const cell of beast.cells) {
+				if (cells.some((own) => own.gx === cell.gx && own.gy === cell.gy)) {
+					return false;
+				}
+			}
+		}
+
 		const beach = isBeachCard(cardNo);
 		const water = beach
 			? new Set(
@@ -276,6 +335,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 			objectives: [...objectives.value],
 			beachObjective: beachObjective.value,
 			czObjective: czObjective.value,
+			roadworkNo: roadworkNo.value,
 		};
 	}
 
@@ -286,6 +346,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		objectives.value = [...state.objectives];
 		beachObjective.value = state.beachObjective ?? 0;
 		czObjective.value = state.czObjective ?? 0;
+		roadworkNo.value = state.roadworkNo ?? 0;
 	}
 
 	function newGame() {
@@ -314,7 +375,21 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 			czObjective.value = 0;
 		}
 
-		const start = rest.shift();
+		// 破坏王洗进牌库（不进起手手牌）
+		if (monsterEnabled.value) {
+			lateCards.push(...MONSTER_CARDS.map((card) => card.no));
+		}
+
+		// 道路工程：随机 1 张当工程订单，不进牌库
+		roadworkNo.value = roadworkEnabled.value
+			? shuffle(ROADWORK_CARDS.map((card) => card.no))[0] ?? 0
+			: 0;
+
+		// 名胜：取代普通起始卡
+		const poiStart = poiEnabled.value
+			? shuffle(POI_CARDS.map((card) => card.no))[0]
+			: undefined;
+		const start = poiStart ?? rest.shift();
 		if (start === undefined) return;
 		placed.value = [{ cardNo: start, bx: 0, by: 0, flipped: false }];
 		deck.value = insertLate(shuffle(rest), lateCards);
@@ -331,15 +406,25 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		by: number,
 		flipped: boolean,
 	): boolean {
-		if (!hand.value.includes(cardNo)) return false;
-		// 海滩卡 / 任务卡要求立刻打出的工地卡必须先打
+		// 工程订单不在手牌里，而是随时可以用一次行动打出
 		const forced = forcedCard.value;
-		if (forced !== null && cardNo !== forced) return false;
+		const isOrder = cardNo === roadworkPending.value;
+		if (isOrder) {
+			// 有必须立刻打出的卡时，本回合的行动已经被它占住
+			if (forced !== null) return false;
+		} else {
+			if (!hand.value.includes(cardNo)) return false;
+			// 海滩卡 / 破坏王 / 任务卡要求立刻打出的工地卡必须先打
+			if (forced !== null && cardNo !== forced) return false;
+		}
 		if (!legalAt(cardNo, bx, by, flipped)) return false;
 
 		history.value.push(snapshot());
 		placed.value.push({ cardNo, bx, by, flipped });
-		hand.value = hand.value.filter((no) => no !== cardNo);
+		if (!isOrder) {
+			hand.value = hand.value.filter((no) => no !== cardNo);
+		}
+		// 打完工程卡同样结束这一个行动，照常补 1 张
 		const drawn = deck.value.shift();
 		if (drawn !== undefined) hand.value.push(drawn);
 		save();
@@ -419,9 +504,18 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 			if (!raw) return;
 			const parsed: unknown = JSON.parse(raw);
 			if (parsed && typeof parsed === "object") {
-				const settings = parsed as { beach?: boolean; cz?: boolean };
+				const settings = parsed as {
+					beach?: boolean;
+					cz?: boolean;
+					monster?: boolean;
+					roadwork?: boolean;
+					poi?: boolean;
+				};
 				beachEnabled.value = Boolean(settings.beach);
 				czEnabled.value = Boolean(settings.cz);
+				monsterEnabled.value = Boolean(settings.monster);
+				roadworkEnabled.value = Boolean(settings.roadwork);
+				poiEnabled.value = Boolean(settings.poi);
 			}
 		} catch {
 			// 忽略
@@ -435,6 +529,9 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 				JSON.stringify({
 					beach: beachEnabled.value,
 					cz: czEnabled.value,
+					monster: monsterEnabled.value,
+					roadwork: roadworkEnabled.value,
+					poi: poiEnabled.value,
 				}),
 			);
 		} catch {
@@ -452,6 +549,21 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		saveSettings();
 	}
 
+	function setMonsterEnabled(value: boolean) {
+		monsterEnabled.value = value;
+		saveSettings();
+	}
+
+	function setRoadworkEnabled(value: boolean) {
+		roadworkEnabled.value = value;
+		saveSettings();
+	}
+
+	function setPoiEnabled(value: boolean) {
+		poiEnabled.value = value;
+		saveSettings();
+	}
+
 	loadSettings();
 
 	return {
@@ -463,6 +575,12 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		czObjective,
 		beachEnabled,
 		czEnabled,
+		monsterEnabled,
+		roadworkEnabled,
+		poiEnabled,
+		roadworkNo,
+		roadworkPlayed,
+		roadworkPending,
 		analysis,
 		score,
 		running,
@@ -472,6 +590,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		turn,
 		totalCards,
 		forcedCard,
+		monsterTarget,
 		placementIssue,
 		legalAt,
 		legalPositions,
@@ -485,5 +604,8 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		clearSave,
 		setBeachEnabled,
 		setCzEnabled,
+		setMonsterEnabled,
+		setRoadworkEnabled,
+		setPoiEnabled,
 	};
 });

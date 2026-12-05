@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import {
 	beachObjectiveImage,
+	cardImage,
 	czObjectiveImage,
 	objectiveImage,
 } from "@/sprawl/data/cards";
@@ -38,6 +39,9 @@ interface PanelCard {
 	detailText: string;
 	beach: boolean;
 	cz: boolean;
+	monster: boolean;
+	/** 角标文案；空字符串表示不显示 */
+	badge: string;
 }
 
 /** 3 张普通目标 + 可选的海滩目标 + 可选的施工区域任务卡 */
@@ -51,6 +55,8 @@ const cards = computed<PanelCard[]>(() => {
 		detailText: item.detail,
 		beach: false,
 		cz: false,
+		monster: false,
+		badge: "",
 	}));
 	const beach = props.score.beach;
 	if (beach) {
@@ -63,6 +69,8 @@ const cards = computed<PanelCard[]>(() => {
 			detailText: beach.detail,
 			beach: true,
 			cz: false,
+			monster: false,
+			badge: "海滩",
 		});
 	}
 	const cz = props.score.cz;
@@ -76,6 +84,52 @@ const cards = computed<PanelCard[]>(() => {
 			detailText: `${cz.job} → ${cz.detail}（${cz.penaltyRule}）`,
 			beach: false,
 			cz: true,
+			monster: false,
+			badge: "工地",
+		});
+	}
+	const monster = props.score.monster;
+	if (monster) {
+		list.push({
+			key: 301,
+			name: monster.name,
+			desc: "所在行、列的商业城区每个 -2；没有商业城区则 +3",
+			image: cardImage(301),
+			score: monster.score,
+			detailText: monster.detail,
+			beach: false,
+			cz: false,
+			monster: true,
+			badge: "破坏王",
+		});
+	}
+	const roadwork = props.score.roadwork;
+	if (roadwork) {
+		list.push({
+			key: 400 + roadwork.no,
+			name: "道路工程",
+			desc: "所有道路端口都要接到已有道路；不打完会扣分",
+			image: cardImage(roadwork.no),
+			score: roadwork.score,
+			detailText: roadwork.detail,
+			beach: false,
+			cz: true,
+			monster: false,
+			badge: "工程订单",
+		});
+	}
+	if (props.score.poi) {
+		list.push({
+			key: 500,
+			name: "名胜",
+			desc: "金边街区周围每有一张含同型街区的卡 +1",
+			image: cardImage(501),
+			score: props.score.poi.score,
+			detailText: props.score.poi.detail,
+			beach: false,
+			cz: false,
+			monster: false,
+			badge: "名胜",
 		});
 	}
 	return list;
@@ -120,7 +174,9 @@ function signed(value: number) {
 								? 'border-sky-300/40 hover:border-sky-300/70'
 								: item.cz
 									? 'border-amber-400/40 hover:border-amber-300/70'
-									: 'border-white/12 hover:border-white/30',
+									: item.monster
+										? 'border-rose-400/40 hover:border-rose-300/70'
+										: 'border-white/12 hover:border-white/30',
 					]"
 					:title="item.desc"
 					@click="toggle(item.key)">
@@ -137,15 +193,18 @@ function signed(value: number) {
 					</span>
 
 					<span
-						v-if="item.beach"
-						class="absolute top-1 left-1 rounded bg-sky-500/80 px-1.5 py-0.5 text-[9.5px] font-semibold text-white backdrop-blur">
-						海滩
-					</span>
-
-					<span
-						v-else-if="item.cz"
-						class="absolute top-1 left-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[9.5px] font-semibold text-white backdrop-blur">
-						工地
+						v-if="item.badge"
+						class="absolute top-1 left-1 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white backdrop-blur"
+						:class="
+							item.beach
+								? 'bg-sky-500/80'
+								: item.cz
+									? 'bg-amber-500/85'
+									: item.monster
+										? 'bg-rose-500/85'
+										: 'bg-white/25'
+						">
+						{{ item.badge }}
 					</span>
 
 					<span

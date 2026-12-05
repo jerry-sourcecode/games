@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { cardImage, isBeachCard, isCzCard } from "@/sprawl/data/cards";
+import { cardImage, isBeachCard, isCzCard, isMonsterCard } from "@/sprawl/data/cards";
 
 defineProps<{
 	hand: number[];
@@ -37,7 +37,9 @@ const emit = defineEmits<{
 						: forced === cardNo
 							? isBeachCard(cardNo)
 								? 'border-sky-300/80 ring-2 ring-sky-300/40'
-								: 'border-amber-300/80 ring-2 ring-amber-300/40'
+								: isMonsterCard(cardNo)
+									? 'border-rose-300/80 ring-2 ring-rose-300/40'
+									: 'border-amber-300/80 ring-2 ring-amber-300/40'
 							: 'border-white/12 hover:border-white/25'
 				"
 				:disabled="disabled || (forced != null && forced !== cardNo)"
@@ -57,6 +59,12 @@ const emit = defineEmits<{
 					class="pointer-events-none absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow"
 					:class="isBeachCard(cardNo) ? 'bg-sky-500/90' : 'bg-amber-500/90'">
 					必须立即打出
+				</span>
+
+				<span
+					v-else-if="isMonsterCard(cardNo)"
+					class="pointer-events-none absolute bottom-1 left-1 rounded bg-rose-500/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow">
+					破坏王
 				</span>
 
 				<span

@@ -85,7 +85,7 @@ const blockedText = computed(() =>
 const hint = computed(() => {
 	const preview = game.preview;
 	if (!preview.cards.length) {
-		return "出一张牌、一张 A 配另一张牌，或一组点数相同的牌（A 除外）；花色效果按攻击值结算";
+		return "";
 	}
 	if (!preview.legal) return preview.reason ?? "";
 	const parts: string[] = [];
@@ -95,7 +95,7 @@ const hint = computed(() => {
 	if (preview.shield > 0) parts.push(`♠ 防御 ${preview.shield} 点攻击`);
 	if (preview.blocked.length > 0)
 		parts.push(`${blockedText.value} 效果被压制`);
-	return parts.length > 0 ? parts.join(" · ") : "这手牌不会触发任何花色效果";
+	return parts.length > 0 ? parts.join("；") : "这手牌不会触发任何花色效果";
 });
 
 const killKind = computed(() => {
@@ -213,8 +213,6 @@ const GRADE_META = {
 							<b class="font-medium text-amber-200/80"
 								>弃掉手牌重抽 {{ HAND_LIMIT }} 张</b
 							>
-							· 出牌前或受伤前可用 · 不解除花色压制 · 剩余
-							{{ game.flips }}/2
 						</p>
 
 						<button
@@ -226,13 +224,8 @@ const GRADE_META = {
 									: 'cursor-not-allowed bg-white/10 text-white/30'
 							"
 							:disabled="!game.canFlip"
-							:title="
-								game.flips > 0
-									? '翻出小丑，弃掉手牌重抽'
-									: '两张小丑都已使用'
-							"
 							@click="game.flipJester()">
-							翻小丑
+							使用小丑
 						</button>
 					</div>
 
@@ -328,26 +321,14 @@ const GRADE_META = {
 										class="text-[12px] font-medium text-rose-200/90">
 										{{ game.bossName }} 反击
 										{{ game.required }} 点
-										<span
-											v-if="game.shield > 0"
-											class="ml-1 text-[10.5px] font-normal text-rose-200/45 tabular-nums">
-											（原 {{ game.enemy?.attack }}，防御
-											{{ game.shield }}）
-										</span>
 									</p>
 									<p
 										class="mt-1 text-[11px] text-white/40 tabular-nums">
 										已选 {{ game.defenseValue }} 点<template
-											v-if="game.defenseShort > 0">
-											· 还需
+											v-if="game.defenseShort > 0"
+											>，还需
 											{{ game.defenseShort }} 点</template
-										><template v-else>· 可以抵挡</template>
-									</p>
-									<p
-										v-if="game.handTotal < game.required"
-										class="mt-0.5 text-[11px] text-rose-300/85">
-										手牌总值 {{ game.handTotal }}，不足抵挡
-										—— 只能翻小丑重抽
+										><template v-else>，可以抵挡</template>
 									</p>
 								</div>
 								<div class="flex shrink-0 items-center gap-1.5">
@@ -381,7 +362,7 @@ const GRADE_META = {
 							:interactive="handInteractive"
 							:empty-text="
 								game.mustFlip
-									? '手牌已空，翻一张小丑重抽'
+									? '手牌已空，使用一张小丑重置手牌'
 									: '手牌已空'
 							"
 							@pick="onPick"
@@ -398,7 +379,7 @@ const GRADE_META = {
 		<GameModal
 			v-model:show="discardShow"
 			title="弃牌堆"
-			:subtitle="`共 ${game.discard.length} 张 · 红桃可以把这里的牌洗回摸牌堆底部`"
+			:subtitle="`共 ${game.discard.length} 张，使用红桃的招募技能可以把这里的牌洗回摸牌堆底部`"
 			max-width="640px">
 			<div class="max-h-[60vh] overflow-y-auto pr-1">
 				<div

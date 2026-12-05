@@ -91,7 +91,7 @@ export function validatePlay(cards: Card[]): PlayCheck {
 
 export interface PlayAnalysis {
     cards: Card[];
-    /** 攻击值：所选牌点数之和 */
+    /** 攻击力：所选牌点数之和 */
     total: number;
     /** 对皇室成员的伤害（梅花翻倍） */
     damage: number;
@@ -108,8 +108,8 @@ export interface PlayAnalysis {
 }
 
 /**
- * 花色效果按「本次攻击值」结算：
- * ♥ 治疗 / ♦ 招募 / ♠ 防御 的数值都等于攻击值，♣ 让伤害翻倍。
+ * 花色效果按「本次攻击力」结算：
+ * ♥ 治疗 / ♦ 招募 / ♠ 防御 的数值都等于攻击力，♣ 让伤害翻倍。
  * 与皇室成员同花色的效果会被压制（伤害照常结算）。
  */
 export function analysePlay(cards: Card[], enemy: Enemy | null): PlayAnalysis {

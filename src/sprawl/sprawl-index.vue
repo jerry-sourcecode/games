@@ -12,8 +12,7 @@ import SprawlBoard from "./component/SprawlBoard.vue";
 import SprawlHand from "./component/SprawlHand.vue";
 import SprawlObjectivePanel from "./component/SprawlObjectivePanel.vue";
 import SprawlScoreDetail from "./component/SprawlScoreDetail.vue";
-import { cardImage, isBeachCard } from "./data/cards";
-import { useSprawlRecord } from "./data/sprawlRecord";
+import { cardImage, isBeachCard, isMonsterCard } from "./data/cards";import { useSprawlRecord } from "./data/sprawlRecord";
 import { useSprawlGame } from "./game/store";
 import { scoreDetailOf } from "./game/score";
 import { ZONE_NAME, type Zone } from "./game/types";
@@ -68,16 +67,28 @@ const highlight = computed(() => {
 	if (focused.value === null || assist.value !== "detail") return undefined;
 	const beach = game.score.beach;
 	const cz = game.score.cz;
+	const monster = game.score.monster;
+	const roadwork = game.score.roadwork;
 	const item =
 		game.score.objectives.find(
 			(objective) => objective.no === focused.value,
 		) ??
 		(beach && 100 + beach.no === focused.value ? beach : undefined) ??
-		(cz && 200 + cz.no === focused.value ? cz : undefined);
+		(cz && 200 + cz.no === focused.value ? cz : undefined) ??
+		(monster && focused.value === 301 ? monster : undefined) ??
+		(roadwork && 400 + roadwork.no === focused.value
+			? roadwork
+			: undefined) ??
+		(game.score.poi && focused.value === 500
+			? game.score.poi
+			: undefined);
 	if (!item) return undefined;
 	const set = new Set<string>();
-	for (const block of item.blocks ?? []) set.add(`${block.gx},${block.gy}`);
-	const roads = "roads" in item ? (item.roads ?? []) : [];
+	const itemBlocks =
+		"blocks" in item && Array.isArray(item.blocks) ? item.blocks : [];
+	for (const block of itemBlocks) set.add(`${block.gx},${block.gy}`);
+	const roads: number[] =
+		"roads" in item && Array.isArray(item.roads) ? item.roads : [];
 	for (const index of roads) {
 		for (const cell of game.analysis.roads[index]?.cells ?? []) {
 			set.add(`${cell.gx},${cell.gy}`);
@@ -244,6 +255,12 @@ function ensureRecord() {
 		czName: score.cz?.name,
 		czScore: score.cz?.score,
 		czDetail: score.cz?.detail,
+		monsterScore: score.monster?.score,
+		monsterDetail: score.monster?.detail,
+		roadworkScore: score.roadwork?.score,
+		roadworkDetail: score.roadwork?.detail,
+		poiScore: score.poi?.score,
+		poiDetail: score.poi?.detail,
 	});
 }
 
@@ -313,6 +330,21 @@ onBeforeUnmount(() => {
 					v-if="game.czObjective"
 					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-100">
 					施工区域
+				</span>
+				<span
+					v-if="game.monsterEnabled"
+					class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-rose-100">
+					破坏王
+				</span>
+				<span
+					v-if="game.roadworkNo"
+					class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-100">
+					道路工程
+				</span>
+				<span
+					v-if="game.poiEnabled"
+					class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[9.5px] font-semibold text-yellow-100">
+					名胜
 				</span>
 			</div>
 
@@ -388,14 +420,53 @@ onBeforeUnmount(() => {
 				</div>
 
 				<div class="shrink-0 border-t border-white/10 pt-2">
-					<SprawlHand
-						:hand="game.hand"
-						:flips="flips"
-						:dragging="drag?.cardNo ?? null"
-						:forced="game.forcedCard"
-						:disabled="game.finished"
-						@pick="pick"
-						@rotate="rotate" />
+					<div class="flex items-end gap-2">
+						<!-- 工程订单：不在手牌里，随时可用一次行动打出 -->
+						<div v-if="game.roadworkPending" class="relative shrink-0">
+							<button
+								type="button"
+								class="relative block w-[22vw] max-w-[130px] min-w-[70px] cursor-grab overflow-hidden rounded-lg border-2 border-dashed border-amber-300/60 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.9)] transition-colors hover:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-300/70 focus-visible:outline-none active:cursor-grabbing"
+								:class="
+									drag?.cardNo === game.roadworkPending
+										? 'border-emerald-300/80 ring-2 ring-emerald-300/40'
+										: ''
+								"
+								style="touch-action: none"
+								:aria-label="`工程订单 ${game.roadworkPending}`"
+								@pointerdown="(event) => pick(game.roadworkPending, event)">
+								<img
+									:src="cardImage(game.roadworkPending)"
+									alt="工程订单"
+									class="block h-auto w-full transition-transform duration-300"
+									:class="isFlipped(game.roadworkPending) ? 'rotate-180' : ''"
+									draggable="false" />
+								<span
+									class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/90 px-1.5 py-0.5 text-[9.5px] font-semibold text-white shadow">
+									工程订单
+								</span>
+							</button>
+							<button
+								type="button"
+								class="absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border text-[12px] shadow-lg backdrop-blur transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none border-white/15 bg-[#141019]/90 text-white/60 hover:border-white/35 hover:text-white"
+								title="旋转 180°（R）"
+								aria-label="旋转工程订单"
+								@pointerdown.stop.prevent
+								@click.stop="rotate(game.roadworkPending)">
+								⟳
+							</button>
+						</div>
+
+						<div class="min-w-0 flex-1">
+							<SprawlHand
+								:hand="game.hand"
+								:flips="flips"
+								:dragging="drag?.cardNo ?? null"
+								:forced="game.forcedCard"
+								:disabled="game.finished"
+								@pick="pick"
+								@rotate="rotate" />
+						</div>
+					</div>
 
 					<p
 						v-if="game.forcedCard !== null"
@@ -403,13 +474,22 @@ onBeforeUnmount(() => {
 						:class="
 							isBeachCard(game.forcedCard)
 								? 'text-sky-200/80'
-								: 'text-amber-200/85'
+								: isMonsterCard(game.forcedCard)
+									? 'text-rose-200/85'
+									: 'text-amber-200/85'
 						">
 						{{
 							isBeachCard(game.forcedCard)
 								? "海滩卡必须立即打出：把海朝向城市外侧，铺到城市边缘"
-								: `工地卡必须立刻打出：${czJob}`
+								: isMonsterCard(game.forcedCard)
+									? "破坏王必须立刻盖住上一张牌（整张覆盖）"
+									: `工地卡必须立刻打出：${czJob}`
 						}}
+					</p>
+					<p
+						v-else-if="game.roadworkPending"
+						class="mt-1.5 text-center text-[10.5px] text-amber-200/70">
+						工程订单：拖到棋盘上打出（所有道路端口都要接到已有道路），不打完结算时扣分
 					</p>
 					<p
 						v-else-if="game.stuck"

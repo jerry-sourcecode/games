@@ -19,6 +19,9 @@ const modeOpen = ref(false);
 /** 弹窗里待选的扩展 */
 const pickBeach = ref(false);
 const pickCz = ref(false);
+const pickMonster = ref(false);
+const pickRoadwork = ref(false);
+const pickPoi = ref(false);
 /** 正在复盘的记录 */
 const review = ref<SprawlRecord | null>(null);
 
@@ -56,6 +59,9 @@ function formatTime(ts: number) {
 function start() {
 	pickBeach.value = game.beachEnabled;
 	pickCz.value = game.czEnabled;
+	pickMonster.value = game.monsterEnabled;
+	pickRoadwork.value = game.roadworkEnabled;
+	pickPoi.value = game.poiEnabled;
 	modeOpen.value = true;
 }
 
@@ -70,6 +76,9 @@ function resume() {
 function startNew() {
 	game.setBeachEnabled(pickBeach.value);
 	game.setCzEnabled(pickCz.value);
+	game.setMonsterEnabled(pickMonster.value);
+	game.setRoadworkEnabled(pickRoadwork.value);
+	game.setPoiEnabled(pickPoi.value);
 	game.newGame();
 	modeOpen.value = false;
 	started.value = true;
@@ -163,6 +172,21 @@ function exit() {
 											v-if="item.czName"
 											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-100">
 											工地
+										</span>
+										<span
+											v-if="item.monsterScore !== undefined"
+											class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[10px] text-rose-100">
+											破坏王
+										</span>
+										<span
+											v-if="item.roadworkScore !== undefined"
+											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] text-amber-100">
+											工程
+										</span>
+										<span
+											v-if="item.poiScore !== undefined"
+											class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[10px] text-yellow-100">
+											名胜
 										</span>
 										<span
 											v-for="no in item.objectives"
@@ -287,11 +311,105 @@ function exit() {
 								</span>
 							</span>
 						</button>
+
+						<button
+							type="button"
+							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							:class="
+								pickMonster
+									? 'border-rose-300/70 bg-rose-400/[0.1] focus-visible:ring-rose-300/60'
+									: 'border-white/12 bg-white/[0.02] hover:border-white/25 focus-visible:ring-white/40'
+							"
+							:aria-pressed="pickMonster"
+							@click="pickMonster = !pickMonster">
+							<span
+								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold"
+								:class="
+									pickMonster
+										? 'border-rose-300 bg-rose-400 text-[#1a0407]'
+										: 'border-white/25 text-transparent'
+								">
+								✓
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									破坏王
+								</span>
+								<span class="mt-0.5 block text-[11px] leading-4 text-white/35">
+									+1 张破坏王洗进牌库；抽到必须立刻盖住上一张牌，之后不可再被覆盖
+								</span>
+							</span>
+						</button>
+
+						<button
+							type="button"
+							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							:class="
+								pickRoadwork
+									? 'border-amber-300/70 bg-amber-400/[0.1] focus-visible:ring-amber-300/60'
+									: 'border-white/12 bg-white/[0.02] hover:border-white/25 focus-visible:ring-white/40'
+							"
+							:aria-pressed="pickRoadwork"
+							@click="pickRoadwork = !pickRoadwork">
+							<span
+								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold"
+								:class="
+									pickRoadwork
+										? 'border-amber-300 bg-amber-400 text-[#1a1204]'
+										: 'border-white/25 text-transparent'
+								">
+								✓
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									道路工程
+								</span>
+								<span class="mt-0.5 block text-[11px] leading-4 text-white/35">
+									开局发 1 张工程订单；所有道路都接上才能打出，不打完扣 1~3 分
+								</span>
+							</span>
+						</button>
+
+						<button
+							type="button"
+							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							:class="
+								pickPoi
+									? 'border-yellow-300/70 bg-yellow-400/[0.1] focus-visible:ring-yellow-300/60'
+									: 'border-white/12 bg-white/[0.02] hover:border-white/25 focus-visible:ring-white/40'
+							"
+							:aria-pressed="pickPoi"
+							@click="pickPoi = !pickPoi">
+							<span
+								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[10px] font-bold"
+								:class="
+									pickPoi
+										? 'border-yellow-300 bg-yellow-400 text-[#1a1204]'
+										: 'border-white/25 text-transparent'
+								">
+								✓
+							</span>
+							<span class="min-w-0 flex-1">
+								<span class="block text-[13px] font-medium text-white/85">
+									名胜
+								</span>
+								<span class="mt-0.5 block text-[11px] leading-4 text-white/35">
+									用名胜卡取代起始卡；金边街区周围每有一张同型卡 +1（最多 +8）
+								</span>
+							</span>
+						</button>
 					</div>
 
 					<div class="mt-4 flex items-center justify-between gap-2">
 						<span class="text-[11px] text-white/30 tabular-nums">
-							{{ 15 + (pickBeach ? 3 : 0) + (pickCz ? 3 : 0) }} 张卡
+							{{
+								15 +
+								(pickBeach ? 3 : 0) +
+								(pickCz ? 3 : 0) +
+								(pickMonster ? 1 : 0) +
+								(pickPoi ? 1 : 0)
+							}}
+							张卡<template v-if="pickRoadwork"> + 1 张工程订单</template>
 						</span>
 						<div class="flex items-center gap-2">
 							<button

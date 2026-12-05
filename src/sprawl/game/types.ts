@@ -27,6 +27,12 @@ export interface CityCard {
 	water?: BlockIndex[];
 	/** 施工区域卡的施工区组（卡内局部区组），覆盖它即视为完工 */
 	site?: BlockIndex;
+	/** 破坏王卡的怪兽所在区组（卡内局部区组） */
+	monster?: BlockIndex;
+	/** 道路工程卡未完成时的罚分 */
+	penalty?: number;
+	/** 名胜卡的金边街区（卡内局部区组） */
+	poi?: BlockIndex[];
 }
 
 /** 城市里已放置的一张卡 */

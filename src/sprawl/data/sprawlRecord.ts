@@ -33,6 +33,15 @@ export interface SprawlRecord {
 	czName?: string;
 	czScore?: number;
 	czDetail?: string;
+	/** 破坏王 */
+	monsterScore?: number;
+	monsterDetail?: string;
+	/** 道路工程未完成的罚分 */
+	roadworkScore?: number;
+	roadworkDetail?: string;
+	/** 名胜 */
+	poiScore?: number;
+	poiDetail?: string;
 }
 
 /** 从存档记录里还原分数明细；老记录缺少明细时返回 null */
@@ -67,6 +76,30 @@ export function detailOfRecord(record: SprawlRecord): ScoreDetail | null {
 						name: record.czName,
 						score: record.czScore ?? 0,
 						detail: record.czDetail ?? "",
+					}
+				: null,
+		monster:
+			record.monsterScore !== undefined
+				? {
+						name: "破坏王",
+						score: record.monsterScore,
+						detail: record.monsterDetail ?? "",
+					}
+				: null,
+		roadwork:
+			record.roadworkScore !== undefined
+				? {
+						name: "道路工程",
+						score: record.roadworkScore,
+						detail: record.roadworkDetail ?? "",
+					}
+				: null,
+		poi:
+			record.poiScore !== undefined
+				? {
+						name: "名胜",
+						score: record.poiScore,
+						detail: record.poiDetail ?? "",
 					}
 				: null,
 		total: record.total,

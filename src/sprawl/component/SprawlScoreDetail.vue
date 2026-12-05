@@ -133,6 +133,68 @@ function tone(value: number) {
 			</div>
 		</template>
 
+		<!-- 破坏王 -->
+		<template v-if="detail.monster">
+			<div class="mt-1.5 flex items-baseline gap-1">
+				<span class="shrink-0 font-medium text-rose-200/80">破坏王</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-rose-300/25" />
+				<span
+					class="shrink-0 font-semibold tabular-nums"
+					:class="tone(detail.monster.score)">
+					{{ signed(detail.monster.score) }}
+				</span>
+			</div>
+			<div class="flex items-baseline gap-1 pl-2.5">
+				<span class="min-w-0 shrink text-white/50">
+					<span class="line-clamp-1">{{ detail.monster.name }}</span>
+				</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px min-w-2 flex-1 self-end border-b border-dotted border-white/12" />
+				<span
+					class="shrink-0 tabular-nums"
+					:class="tone(detail.monster.score)">
+					{{ signed(detail.monster.score) }}
+				</span>
+			</div>
+			<div class="pl-2.5 text-[10px] leading-4 text-white/30">
+				{{ detail.monster.detail }}
+			</div>
+		</template>
+
+		<!-- 道路工程 / 名胜 -->
+		<template v-if="detail.roadwork">
+			<div class="mt-1.5 flex items-baseline gap-1">
+				<span class="shrink-0 font-medium text-white/70">工程</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-white/22" />
+				<span
+					class="shrink-0 font-semibold tabular-nums"
+					:class="tone(detail.roadwork.score)">
+					{{ signed(detail.roadwork.score) }}
+				</span>
+			</div>
+			<div class="pl-2.5 text-[10px] leading-4 text-white/30">
+				{{ detail.roadwork.detail }}
+			</div>
+		</template>
+
+		<template v-if="detail.poi">
+			<div class="mt-1.5 flex items-baseline gap-1">
+				<span class="shrink-0 font-medium text-white/70">名胜</span>
+				<span
+					class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-white/22" />
+				<span
+					class="shrink-0 font-semibold tabular-nums"
+					:class="tone(detail.poi.score)">
+					{{ signed(detail.poi.score) }}
+				</span>
+			</div>
+			<div class="pl-2.5 text-[10px] leading-4 text-white/30">
+				{{ detail.poi.detail }}
+			</div>
+		</template>
+
 		<!-- 总分 -->
 		<div
 			class="mt-1.5 flex items-baseline gap-1 border-t border-white/12 pt-1.5">

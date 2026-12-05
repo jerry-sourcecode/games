@@ -234,7 +234,9 @@ const onSkillsReady = () => {
 		<!-- 左栏：移动端拆成独立栅格项（contents），桌面端堆叠为固定列 -->
 		<div
 			class="contents lg:sticky lg:top-6 lg:col-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
-			<DicePanel class="order-1 lg:order-none" />
+			<DicePanel
+				v-if="habitsStates.step === 2 || habitsStates.step === 3"
+				class="order-1 lg:order-none" />
 			<SkillPanel class="order-4 lg:order-none" />
 		</div>
 

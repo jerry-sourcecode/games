@@ -1,5 +1,6 @@
 import { randint, wait } from "@/utils/utils";
 import { habitsEffectRanges, useHabits } from "./data/habitData";
+import { clearDiceTable, rollDiceTable } from "./data/diceTable";
 
 /**
  * 代际令牌：每次重开都会自增，正在跑的旧循环检测到令牌变化后自行退出，
@@ -10,6 +11,7 @@ let generation = 0;
 /** 重置整局游戏的状态，卡牌会重新洗牌 */
 export function resetGame() {
     generation++;
+    void clearDiceTable();
     const habits = useHabits();
     habits.states.init();
     habits.step = 0;
@@ -107,14 +109,23 @@ export async function gameStart() {
         await wait(500);
         if (!alive()) return;
 
-        for (let i = 1; i <= 6; i++) {
-            for (let i = 0; i < habits.dices.length; i++) {
-                habits.dices[i] = randint(1, 6);
-            }
-            if (i != 6) await wait(100 * i);
-        }
+        // 掷骰：游戏随机构造点数，交给 3D 骰盘滚出来，结果以桌上真实面为准
+        const values = habits.dices.map(() => randint(1, 6));
+        const rolled = await rollDiceTable(values, (landed) => {
+            // 停稳即同步状态（此时骰盘还没关，界面仍显示占位）
+            habits.dices = [...landed];
+        });
         if (!alive()) return;
-
+        // 3D 不可用（无 WebGL 等）时退回原来的逐帧刷新动画
+        if (!rolled) {
+            for (let i = 1; i <= 6; i++) {
+                for (let i = 0; i < habits.dices.length; i++) {
+                    habits.dices[i] = randint(1, 6);
+                }
+                if (i != 6) await wait(100 * i);
+            }
+            if (!alive()) return;
+        }
         habits.dicesLeft = [...habits.dices];
         // 诈降：本次投掷的改骰
         habits.applyFeintDice();

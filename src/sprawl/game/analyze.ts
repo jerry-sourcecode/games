@@ -2,6 +2,7 @@ import {
 	cardBlocks,
 	cardRoads,
 	getCard,
+	monsterBlocks,
 	PORT_BLOCK,
 	siteBlocks,
 	waterBlocks,
@@ -74,6 +75,18 @@ export interface SiteOnBoard {
 	covered: boolean;
 }
 
+/** 棋盘上的破坏王 */
+export interface MonsterOnBoard {
+	cardIndex: number;
+	cardNo: number;
+	/** 怪兽所在区组 */
+	gx: number;
+	gy: number;
+	zone: Zone;
+	/** 整张卡占据的 4 格，任何卡都不能压在这里 */
+	cells: { gx: number; gy: number }[];
+}
+
 export interface Analysis {
 	/** 当前可见（未被覆盖）的区组 */
 	cells: BlockCell[];
@@ -92,6 +105,8 @@ export interface Analysis {
 	beaches: BeachOnBoard[];
 	/** 棋盘上的施工区组 */
 	sites: SiteOnBoard[];
+	/** 棋盘上的破坏王 */
+	monsters: MonsterOnBoard[];
 	/** 格点 → 接在那里的路口朝向（用于判断道路会不会接通） */
 	portDirs: Map<string, Side[]>;
 	groups: Record<Zone, BlockGroup[]>;
@@ -174,6 +189,7 @@ export function analyze(placed: PlacedCard[]): Analysis {
 	const waterSet = new Set<string>();
 	const beaches: BeachOnBoard[] = [];
 	const sites: SiteOnBoard[] = [];
+	const monsters: MonsterOnBoard[] = [];
 
 	const cardsCells = placed.map((card, cardIndex) => {
 		const blocks = cardBlocks(card);
@@ -233,6 +249,21 @@ export function analyze(placed: PlacedCard[]): Analysis {
 				gy,
 				zone: blocks[site]!,
 				covered: owner.get(`${gx},${gy}`) !== cardIndex,
+			});
+		}
+
+		const monster = monsterBlocks(getCard(card.cardNo), card.flipped);
+		if (monster !== null) {
+			const { gx, gy } = blockCellOf(card, monster);
+			monsters.push({
+				cardIndex,
+				cardNo: card.cardNo,
+				gx,
+				gy,
+				zone: blocks[monster]!,
+				cells: [0, 1, 2, 3].map((index) =>
+					blockCellOf(card, index as BlockIndex),
+				),
 			});
 		}
 
@@ -550,6 +581,7 @@ export function analyze(placed: PlacedCard[]): Analysis {
 		waterCells,
 		beaches,
 		sites,
+		monsters,
 		portDirs,
 		groups,
 		largest,
@@ -587,6 +619,24 @@ export function roadWouldConnect(
 		}
 	}
 	return false;
+}
+
+/** 候选卡的所有道路端口是否都接到已有道路（道路工程「完美连接」用） */
+export function allPortsConnected(
+	analysis: Analysis,
+	card: PlacedCard,
+): boolean {
+	let ports = 0;
+	for (const road of cardRoads(card)) {
+		for (const port of [road.from, road.to]) {
+			ports += 1;
+			const geom = PORT_GEOM[port];
+			const key = `${card.bx + geom.ox},${card.by + geom.oy}`;
+			const dirs = analysis.portDirs.get(key) ?? [];
+			if (!dirs.includes(OPPOSITE_DIR[geom.dir])) return false;
+		}
+	}
+	return ports > 0;
 }
 
 /** 该区组是否与水格正交相邻（即贴着水岸） */

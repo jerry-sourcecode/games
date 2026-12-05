@@ -1,9 +1,33 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import Dice from "@/components/Dice.vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useHabits } from "../data/habitData";
+import {
+	closeDiceTable,
+	diceRolling,
+	diceSettled,
+	mountDiceTable,
+	syncDiceTable,
+	unmountDiceTable,
+} from "../data/diceTable";
 
 const habits = useHabits();
+
+/** 3D 骰子桌容器 */
+const tableRef = useTemplateRef<HTMLElement>("tableRef");
+
+onMounted(() => {
+	if (tableRef.value) mountDiceTable(tableRef.value);
+});
+
+onBeforeUnmount(() => {
+	unmountDiceTable();
+});
+
+/** 技能改骰（重掷、孤注一掷、士气、诈降、计谋）后同步桌面 */
+watch(
+	() => habits.dices.map((value) => value).join(","),
+	() => syncDiceTable([...habits.dices]),
+);
 
 /** 太公兵法 II / III 级时选中的骰子下标 */
 const picked = ref<number[]>([]);
@@ -122,39 +146,73 @@ watch(
 
 <template>
 	<aside
-		v-if="habits.step === 2 || habits.step === 3"
 		class="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur">
 		<div class="flex items-center justify-between gap-2">
 			<h2 class="text-[13px] font-semibold tracking-wide text-white">
 				投掷结果
 			</h2>
 			<span v-if="canPick" class="text-[10px] text-white/30">
-				点击骰子选择
+				点击下方骰子选择
 			</span>
 		</div>
 
-		<div
-			class="mt-3 flex items-center gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2.5">
+		<!-- 3D 骰盘：投掷时铺满屏幕中央，停稳后由玩家关闭 -->
+		<Teleport to="body">
+			<div
+				class="fixed inset-0 z-[75] grid place-items-center px-3 transition-opacity duration-300"
+				:class="
+					diceRolling
+						? 'opacity-100'
+						: 'pointer-events-none opacity-0'
+				">
+				<div class="flex w-[min(92vw,520px)] flex-col items-center gap-3">
+					<div
+						ref="tableRef"
+						class="h-[min(70vh,600px)] w-full overflow-hidden rounded-2xl border border-emerald-300/25 bg-gradient-to-b from-emerald-950/70 to-black/85 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.95)]" />
+
+					<div class="flex h-9 items-center justify-center">
+						<p
+							v-if="!diceSettled"
+							class="text-[11px] tracking-[0.22em] text-white/45">
+							投掷中…
+						</p>
+						<button
+							v-else
+							type="button"
+							class="rounded-full bg-emerald-400 px-6 py-2 text-[12.5px] font-semibold text-[#04120c] shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+							@click="closeDiceTable()">
+							关闭骰盘
+						</button>
+					</div>
+				</div>
+			</div>
+		</Teleport>
+
+		<div class="mt-3 flex items-stretch justify-center gap-1.5">
 			<button
 				v-for="(pt, i) in habits.dices"
 				:key="i"
 				type="button"
-				class="flex flex-col items-center gap-0.5 rounded-lg px-1 pt-1 transition-shadow duration-200 focus-visible:ring-2 focus-visible:ring-sky-300/70 focus-visible:outline-none"
+				class="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sky-300/70 focus-visible:outline-none"
 				:class="[
 					diceClickable ? 'cursor-pointer' : 'cursor-default',
 					isPicked(i)
-						? 'ring-2 ring-sky-400/90 shadow-[0_0_20px_-6px_rgba(56,189,248,0.95)]'
-						: '',
-					tacticsMode === 'b' && tacticsDie === i
-						? 'ring-2 ring-cyan-300/90 shadow-[0_0_20px_-6px_rgba(34,211,238,0.95)]'
-						: '',
+						? 'border-sky-400/70 bg-sky-400/20 ring-2 ring-sky-400/80'
+						: tacticsMode === 'b' && tacticsDie === i
+							? 'border-cyan-300/70 bg-cyan-400/20 ring-2 ring-cyan-300/80'
+							: 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08]',
 				]"
 				:disabled="!diceClickable"
 				@click="onDieClick(i)">
-				<Dice :num="pt" />
+				<!-- 骰盘没关之前不揭晓点数 -->
 				<span
-					class="rounded-full bg-black/30 px-1.5 text-[10px] text-white/55 tabular-nums">
-					剩 {{ habits.dicesLeft[i] ?? 0 }}
+					class="text-[20px] leading-none font-bold tabular-nums"
+					:class="diceRolling ? 'text-white/25' : 'text-white'">
+					{{ diceRolling ? "?" : pt }}
+				</span>
+				<span class="text-[10px] text-white/45 tabular-nums">
+					<template v-if="diceRolling">骰 {{ i + 1 }} · 待掷</template>
+					<template v-else>骰 {{ i + 1 }} · 剩 {{ habits.dicesLeft[i] ?? 0 }}</template>
 				</span>
 			</button>
 		</div>

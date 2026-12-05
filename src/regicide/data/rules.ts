@@ -61,7 +61,7 @@ export const SUIT_META: Record<Suit, SuitMeta> = {
         symbol: "♠",
         color: "#a78bfa",
         power: "防御",
-        powerText: "削减皇室成员的攻击力，数值等于本次攻击值，对同一名敌人持续累计",
+        powerText: "削减皇室成员的攻击力，数值等于本次攻击力，对同一名敌人持续累计",
     },
     heart: {
         suit: "heart",
@@ -69,7 +69,7 @@ export const SUIT_META: Record<Suit, SuitMeta> = {
         symbol: "♥",
         color: "#fb7185",
         power: "治疗",
-        powerText: "洗混弃牌堆后随机抽出若干张牌压到摸牌堆底部，数量等于攻击值",
+        powerText: "洗混弃牌堆后随机抽出若干张牌压到摸牌堆底部，数量等于攻击力",
     },
     diamond: {
         suit: "diamond",
@@ -77,7 +77,7 @@ export const SUIT_META: Record<Suit, SuitMeta> = {
         symbol: "♦",
         color: "#fbbf24",
         power: "招募",
-        powerText: "从摸牌堆抽牌，数量等于攻击值，手牌满则跳过",
+        powerText: "从摸牌堆抽牌，数量等于攻击力，手牌满则跳过",
     },
     club: {
         suit: "club",

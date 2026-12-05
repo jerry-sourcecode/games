@@ -46,13 +46,31 @@ function r(from: Port, to: Port, ...blocks: BlockIndex[]): CardRoad {
 export const BEACH_BASE = 100;
 /** 施工区域卡在卡号空间里的偏移：201 表示第 1 张施工区域卡 */
 export const CZ_BASE = 200;
+/** 破坏王卡在卡号空间里的偏移：301 表示破坏王 */
+export const MONSTER_BASE = 300;
+/** 道路工程卡在卡号空间里的偏移：401 表示第 1 张工程订单 */
+export const ROADWORK_BASE = 400;
+/** 名胜卡在卡号空间里的偏移：501 表示第 1 张名胜 */
+export const POI_BASE = 500;
 
 export function isBeachCard(no: number): boolean {
 	return no > BEACH_BASE && no < CZ_BASE;
 }
 
 export function isCzCard(no: number): boolean {
-	return no > CZ_BASE;
+	return no > CZ_BASE && no < MONSTER_BASE;
+}
+
+export function isMonsterCard(no: number): boolean {
+	return no > MONSTER_BASE && no < ROADWORK_BASE;
+}
+
+export function isRoadworkCard(no: number): boolean {
+	return no > ROADWORK_BASE && no < POI_BASE;
+}
+
+export function isPoiCard(no: number): boolean {
+	return no > POI_BASE;
 }
 
 /**
@@ -130,8 +148,87 @@ export const CZ_CARDS: CityCard[] = [
 	},
 ];
 
+/**
+ * 破坏王（Monster 扩展）：整张卡只有一张，洗进牌库。
+ *
+ * 区组 R/I/P/C，怪兽画在右下那格商业区上；道路为 L0–R0（横穿 TL、TR）与 B1–R1（穿过 BR）。
+ */
+export const MONSTER_CARDS: CityCard[] = [
+	{
+		no: 301,
+		blocks: ["R", "I", "P", "C"],
+		monster: 3,
+		roads: [r("L0", "R0", 0, 1), r("B1", "R1", 3)],
+	},
+];
+
+/**
+ * 4 张道路工程卡（Roadwork 扩展）：开局抽 1 张当工程订单。
+ *
+ * 卡面道路必须每一端都接到已有道路上才能打出；否则终局按 penalty 扣分。
+ */
+export const ROADWORK_CARDS: CityCard[] = [
+	// 三条弯道：T0–L0、L1–B0、R1–B1；罚 3
+	{
+		no: 401,
+		blocks: ["I", "P", "R", "C"],
+		penalty: 3,
+		roads: [r("T0", "L0", 0), r("L1", "B0", 2), r("R1", "B1", 3)],
+	},
+	// 竖路 T1–B1 + 横路 L1–R1；罚 2
+	{
+		no: 402,
+		blocks: ["P", "C", "R", "I"],
+		penalty: 2,
+		roads: [r("T1", "B1", 1, 3), r("L1", "R1", 2, 3)],
+	},
+	// 竖路 T1–B1 + 横路 L1–R1；罚 2
+	{
+		no: 403,
+		blocks: ["P", "I", "C", "R"],
+		penalty: 2,
+		roads: [r("T1", "B1", 1, 3), r("L1", "R1", 2, 3)],
+	},
+	// 左边缘 U 形弯 L0–L1 + 右下弯道 B1–R1；罚 1
+	{
+		no: 404,
+		blocks: ["C", "P", "I", "R"],
+		penalty: 1,
+		roads: [r("L0", "L1", 0, 2), r("B1", "R1", 3)],
+	},
+];
+
+/**
+ * 2 张名胜卡（Points of Interest 扩展）：取代普通起始卡。
+ *
+ * 每张卡有两处金边街区（左上、右下），各自按「相邻卡是否含同型街区」计分。
+ */
+export const POI_CARDS: CityCard[] = [
+	// 金边：左上工业、右下商业；道路 L1–B0
+	{
+		no: 501,
+		blocks: ["I", "P", "R", "C"],
+		poi: [0, 3],
+		roads: [r("L1", "B0", 2)],
+	},
+	// 金边：左上住宅、右下公园；道路 T1–R0、L1–B0
+	{
+		no: 502,
+		blocks: ["R", "C", "I", "P"],
+		poi: [0, 3],
+		roads: [r("T1", "R0", 1), r("L1", "B0", 2)],
+	},
+];
+
 const CARD_MAP = new Map(
-	[...CARDS, ...BEACH_CARDS, ...CZ_CARDS].map((card) => [card.no, card]),
+	[
+		...CARDS,
+		...BEACH_CARDS,
+		...CZ_CARDS,
+		...MONSTER_CARDS,
+		...ROADWORK_CARDS,
+		...POI_CARDS,
+	].map((card) => [card.no, card]),
 );
 
 export function getCard(no: number): CityCard {
@@ -152,6 +249,23 @@ export function siteBlocks(card: CityCard, flipped: boolean): BlockIndex | null 
 	const site = card.site;
 	if (site === undefined) return null;
 	return flipped ? flipBlock(site) : site;
+}
+
+/** 怪兽所在区组在「已旋转」状态下的实际位置；不是破坏王返回 null */
+export function monsterBlocks(
+	card: CityCard,
+	flipped: boolean,
+): BlockIndex | null {
+	const monster = card.monster;
+	if (monster === undefined) return null;
+	return flipped ? flipBlock(monster) : monster;
+}
+
+/** 名胜的金边街区在「已旋转」状态下的实际位置 */
+export function poiBlocks(card: CityCard, flipped: boolean): BlockIndex[] {
+	const poi = card.poi;
+	if (!poi) return [];
+	return flipped ? poi.map(flipBlock) : [...poi];
 }
 
 /** 路口所贴的卡内区组 */
@@ -255,7 +369,15 @@ export function cardRoads(placed: PlacedCard): EffectiveRoad[] {
 export function cardImage(no: number): string {
 	if (isBeachCard(no)) return `/SprawlOpolis/b-c${no - BEACH_BASE}.webp`;
 	if (isCzCard(no)) return `/SprawlOpolis/cz-c${no - CZ_BASE}.webp`;
+	if (isMonsterCard(no)) return "/SprawlOpolis/monster.webp";
+	if (isRoadworkCard(no)) return `/SprawlOpolis/r-c${no - ROADWORK_BASE}.webp`;
+	if (isPoiCard(no)) return `/SprawlOpolis/f-c${no - POI_BASE}.webp`;
 	return `/SprawlOpolis/c${no}.webp`;
+}
+
+/** 道路工程卡（工程订单）的罚分 */
+export function roadworkPenalty(no: number): number {
+	return getCard(no).penalty ?? 0;
 }
 
 /** 目标卡图片 */

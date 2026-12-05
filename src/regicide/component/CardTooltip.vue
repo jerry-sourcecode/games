@@ -71,28 +71,28 @@ onBeforeUnmount(() => {
 						class="text-[13px] font-semibold tabular-nums"
 						:style="{ color: hint.color }">
 						{{ hint.symbol }}{{ hint.rank }}
-						<span class="ml-1 text-[10.5px] font-normal text-white/35">
+						<span
+							class="ml-1 text-[10.5px] font-normal text-white/35">
 							{{ hint.suitLabel }}
 						</span>
 					</span>
 					<span class="text-[10.5px] text-white/45 tabular-nums">
-						攻击值 {{ hint.value }}
+						攻击力 {{ hint.value }}
 					</span>
 				</div>
 
 				<p class="mt-1 text-[11px] leading-4 text-white/60">
-					<b
-						class="font-medium"
-						:style="{ color: hint.color }">
-						{{ hint.power }}
-					</b>
-					· {{ hint.powerText }}
+					<b class="font-medium" :style="{ color: hint.color }">
+						{{ hint.power }} </b
+					>：{{ hint.powerText }}
 				</p>
 
 				<p
 					class="mt-1 border-t border-white/10 pt-1 text-[10.5px] leading-4"
 					:class="
-						hint.blocked ? 'text-rose-300/85' : 'text-emerald-200/80'
+						hint.blocked
+							? 'text-rose-300/85'
+							: 'text-emerald-200/80'
 					">
 					{{ hint.result }}
 				</p>

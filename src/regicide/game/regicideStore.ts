@@ -119,7 +119,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
     };
     const sortedHand = computed(() =>
         [...hand.value].sort(
-        	(a, b) => a.value - b.value || SUIT_ORDER[a.suit]! - SUIT_ORDER[b.suit]!,
+            (a, b) => a.value - b.value || SUIT_ORDER[a.suit]! - SUIT_ORDER[b.suit]!,
         ),
     );
 
@@ -297,7 +297,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         /* 1. 花色效果：红桃治疗先于方块招募 */
         shield.value += info.shield;
         pushLog(
-            `打出 ${describeCards(info.cards)}，攻击值 ${info.total}${info.doubled ? `，♣ 暴击 → ${info.damage}` : ""
+            `打出 ${describeCards(info.cards)}，攻击力 ${info.total}${info.doubled ? `，♣ 暴击 → ${info.damage}` : ""
             }`,
             "good",
         );
@@ -311,7 +311,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         }
         if (info.shield > 0) {
             pushLog(
-                `♠ 防御：攻击力 -${info.shield}（本场累计 -${shield.value}）`,
+                `♠ 防御：敌方攻击力 -${info.shield}（已累计 -${shield.value}）`,
                 "good",
             );
         }
@@ -404,11 +404,11 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         }
 
         pushLog(
-            `${enemyName(current.suit, current.royal)} 反击 ${need} 点，弃牌抵挡`,
+            `${enemyName(current.suit, current.royal)} 反击 ${need} 点`,
             "hurt",
         );
         if (handTotal.value < need) {
-            pushLog("手牌不足，只能翻一张小丑重抽", "bad");
+            pushLog("手牌不足！", "bad");
         }
         defenseSelected.value = [];
         phase.value = "defend";

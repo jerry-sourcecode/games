@@ -105,6 +105,9 @@ const ghostStyle = computed(() => {
 		top: `${originY(ghost.by)}px`,
 		width: `${blockWidth.value * 2}px`,
 		height: `${blockHeight.value * 2}px`,
+		// 已放置的卡各自 zIndex = index + 1，幽灵卡必须压在全部它们之上，
+		// 否则它的投影会落到已有卡片下面
+		zIndex: props.placed.length + 10,
 	};
 });
 
@@ -141,6 +144,27 @@ const siteCells = computed(() => {
 				top: `${originY(site.gy)}px`,
 				width: `${blockWidth.value}px`,
 				height: `${blockHeight.value}px`,
+			},
+		});
+	}
+	return out;
+});
+
+/** 破坏王的整张卡（画一圈红框，表示不可覆盖） */
+const monsterCells = computed(() => {
+	const out: { key: string; style: Record<string, string> }[] = [];
+	for (const beast of props.analysis.monsters) {
+		const gxs = beast.cells.map((cell) => cell.gx);
+		const gys = beast.cells.map((cell) => cell.gy);
+		const left = Math.min(...gxs);
+		const top = Math.min(...gys);
+		out.push({
+			key: `monster-${beast.cardIndex}`,
+			style: {
+				left: `${originX(left)}px`,
+				top: `${originY(top)}px`,
+				width: `${blockWidth.value * 2}px`,
+				height: `${blockHeight.value * 2}px`,
 			},
 		});
 	}
@@ -372,6 +396,13 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 					v-for="cell in siteCells"
 					:key="`site-${cell.key}`"
 					class="pointer-events-none absolute rounded-[3px] border-2 border-dashed border-rose-400/80 bg-rose-500/10"
+					:style="cell.style" />
+
+				<!-- 破坏王：整张卡不可覆盖 -->
+				<div
+					v-for="cell in monsterCells"
+					:key="cell.key"
+					class="pointer-events-none absolute rounded-[5px] ring-2 ring-rose-500/80"
 					:style="cell.style" />
 
 				<!-- 幽灵预览 -->
