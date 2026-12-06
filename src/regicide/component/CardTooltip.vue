@@ -68,27 +68,27 @@ onBeforeUnmount(() => {
 				role="tooltip">
 				<div class="flex items-baseline justify-between gap-2">
 					<span
-						class="text-[14px] font-semibold tabular-nums"
+						class="text-[calc(14px*var(--ui-fs))] font-semibold tabular-nums"
 						:style="{ color: hint.color }">
 						{{ hint.symbol }}{{ hint.rank }}
 						<span
-							class="ml-1 text-[11.5px] font-normal text-white/35">
+							class="ml-1 text-[calc(11.5px*var(--ui-fs))] font-normal text-white/35">
 							{{ hint.suitLabel }}
 						</span>
 					</span>
-					<span class="text-[11.5px] text-white/45 tabular-nums">
+					<span class="text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
 						攻击力 {{ hint.value }}
 					</span>
 				</div>
 
-				<p class="mt-1 text-[12px] leading-5 text-white/60">
+				<p class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-white/60">
 					<b class="font-medium" :style="{ color: hint.color }">
 						{{ hint.power }} </b
 					>：{{ hint.powerText }}
 				</p>
 
 				<p
-					class="mt-1 border-t border-white/10 pt-1 text-[11.5px] leading-5"
+					class="mt-1 border-t border-white/10 pt-1 text-[calc(11.5px*var(--ui-fs))] leading-5"
 					:class="
 						hint.blocked
 							? 'text-rose-300/85'
@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
 
 				<p
 					v-if="hint.combo"
-					class="mt-1 text-[11.5px] leading-5 text-white/35">
+					class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/35">
 					{{ hint.combo }}
 				</p>
 

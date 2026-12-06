@@ -32,13 +32,13 @@ onBeforeUnmount(() => {
 				<div class="flex h-9 items-center justify-center">
 					<p
 						v-if="!diceSettled"
-						class="text-[12px] tracking-[0.22em] text-white/45">
+						class="text-[calc(12px*var(--ui-fs))] tracking-[0.22em] text-white/45">
 						投掷中…
 					</p>
 					<button
 						v-else
 						type="button"
-						class="rounded-full bg-amber-400 px-6 py-2 text-[13.5px] font-semibold text-[#1a1204] shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+						class="rounded-full bg-amber-400 px-6 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1a1204] shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
 						@click="closeDiceTable()">
 						关闭骰盘
 					</button>

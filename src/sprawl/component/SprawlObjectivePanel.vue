@@ -188,13 +188,13 @@ function signed(value: number) {
 						draggable="false" />
 
 					<span
-						class="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold text-white/85 tabular-nums backdrop-blur">
+						class="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-white/85 tabular-nums backdrop-blur">
 						{{ item.name }}
 					</span>
 
 					<span
 						v-if="item.badge"
-						class="absolute top-1 left-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold text-white backdrop-blur"
+						class="absolute top-1 left-1 rounded px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-white backdrop-blur"
 						:class="
 							item.beach
 								? 'bg-sky-500/80'
@@ -209,7 +209,7 @@ function signed(value: number) {
 
 					<span
 						v-if="assist !== 'off'"
-						class="absolute top-1 right-1 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[12px] font-bold tabular-nums shadow"
+						class="absolute top-1 right-1 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[calc(12px*var(--ui-fs))] font-bold tabular-nums shadow"
 						:class="
 							item.score > 0
 								? 'bg-emerald-400 text-[#04120c]'
@@ -225,7 +225,7 @@ function signed(value: number) {
 
 		<p
 			v-if="assist === 'detail' && focusedDetail"
-			class="shrink-0 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[11.5px] leading-5 text-white/55">
+			class="shrink-0 rounded-md border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
 			{{ focusedDetail }}
 		</p>
 
@@ -240,17 +240,17 @@ function signed(value: number) {
 					:aria-expanded="scoreOpen"
 					@click="scoreOpen = !scoreOpen">
 					<span class="flex items-baseline gap-1.5">
-						<span class="text-[12px] text-white/35">总分</span>
+						<span class="text-[calc(12px*var(--ui-fs))] text-white/35">总分</span>
 						<span
-							class="text-[17px] font-semibold tabular-nums"
+							class="text-[calc(17px*var(--ui-fs))] font-semibold tabular-nums"
 							:class="score.win ? 'text-emerald-300' : 'text-amber-200'">
 							{{ score.total }}
 						</span>
-						<span class="text-[12px] text-white/25 tabular-nums">
+						<span class="text-[calc(12px*var(--ui-fs))] text-white/25 tabular-nums">
 							/ 目标 {{ score.target }}
 						</span>
 					</span>
-					<span class="shrink-0 text-[11.5px] text-white/35">
+					<span class="shrink-0 text-[calc(11.5px*var(--ui-fs))] text-white/35">
 						{{ scoreOpen ? "收起" : "明细" }}
 					</span>
 				</button>
@@ -264,9 +264,9 @@ function signed(value: number) {
 
 			<template v-else>
 				<div class="flex items-center justify-between">
-					<span class="text-[12px] text-white/35">目标分</span>
+					<span class="text-[calc(12px*var(--ui-fs))] text-white/35">目标分</span>
 					<span
-						class="text-[17px] font-semibold text-white/85 tabular-nums">{{ score.target }}</span>
+						class="text-[calc(17px*var(--ui-fs))] font-semibold text-white/85 tabular-nums">{{ score.target }}</span>
 				</div>
 			</template>
 		</div>
@@ -276,7 +276,7 @@ function signed(value: number) {
 			<button
 				v-if="assist === 'detail'"
 				type="button"
-				class="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.025] px-3 py-1.5 text-left text-[12px] transition-colors hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.025] px-3 py-1.5 text-left text-[calc(12px*var(--ui-fs))] transition-colors hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				:aria-expanded="expanded"
 				@click="expanded = !expanded">
 				<span class="flex items-center gap-2">
@@ -290,7 +290,7 @@ function signed(value: number) {
 						/ 目标 {{ score.target }}
 					</span>
 				</span>
-				<span class="text-[11.5px] text-white/35">
+				<span class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
 					{{ expanded ? "收起明细" : "分数明细" }}
 				</span>
 			</button>
@@ -303,7 +303,7 @@ function signed(value: number) {
 
 			<div
 				v-if="assist !== 'detail'"
-				class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-[12px]">
+				class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-[calc(12px*var(--ui-fs))]">
 				<span class="text-white/35">目标分</span>
 				<span class="font-semibold text-white/85 tabular-nums">{{
 					score.target

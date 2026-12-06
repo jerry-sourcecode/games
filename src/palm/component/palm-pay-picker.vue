@@ -61,16 +61,16 @@ function toggle(uid: string) {
 	<div class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex items-center gap-1.5">
-				<span class="text-[12px] text-white/35">费用</span>
+				<span class="text-[calc(12px*var(--ui-fs))] text-white/35">费用</span>
 				<PalmCost :cost="cost" size="xs" />
 			</div>
 			<div class="flex flex-wrap items-center gap-1.5">
-				<span class="text-[12px] text-white/35">已选合计</span>
+				<span class="text-[calc(12px*var(--ui-fs))] text-white/35">已选合计</span>
 				<PalmResources :items="pickedSum" :wild="pickedWild" size="xs" />
 				<template v-if="palm.hasBonus">
-					<span class="text-[11px] text-white/25">+</span>
+					<span class="text-[calc(11px*var(--ui-fs))] text-white/25">+</span>
 					<PalmResources :items="palm.bonus" size="xs" />
-					<span class="text-[11px] text-sky-200/50">
+					<span class="text-[calc(11px*var(--ui-fs))] text-sky-200/50">
 						开局补给优先扣除
 					</span>
 				</template>
@@ -89,7 +89,7 @@ function toggle(uid: string) {
 						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
 				"
 				@click="toggle(card.uid)">
-				<span class="text-[11.5px] text-white/45">
+				<span class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
 					{{ labelOf(card) }}
 				</span>
 				<PalmResources
@@ -98,11 +98,11 @@ function toggle(uid: string) {
 					size="xs" />
 			</button>
 		</div>
-		<p v-else class="mt-2 text-[11.5px] text-emerald-200/60">
+		<p v-else class="mt-2 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/60">
 			这个行动不需要支付资源。
 		</p>
 
-		<p v-if="wastedHint" class="mt-2 text-[11.5px] leading-5 text-amber-200/70">
+		<p v-if="wastedHint" class="mt-2 text-[calc(11.5px*var(--ui-fs))] leading-5 text-amber-200/70">
 			{{ wastedHint }}
 		</p>
 	</div>

@@ -142,7 +142,7 @@ const confirm = () => {
 					<h3 class="mt-1 text-base font-semibold text-white">
 						{{ title }}
 					</h3>
-					<p class="mt-1.5 text-[12.5px] leading-6 text-white/40">
+					<p class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
 						{{ subtitle }}
 					</p>
 				</header>
@@ -150,17 +150,17 @@ const confirm = () => {
 				<div class="flex flex-wrap gap-2 px-5 pt-4">
 					<span
 						v-if="isUse"
-						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[12px] text-emerald-200/90">
+						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-emerald-200/90">
 						第 {{ row }} 行，需 {{ row }} 点
 					</span>
 					<span
 						v-if="isUse"
-						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[12px] text-emerald-200/90">
+						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-emerald-200/90">
 						第 {{ col }} 列，需 {{ col }} 点
 					</span>
 					<span
 						v-else
-						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[12px] text-emerald-200/90">
+						class="rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-emerald-200/90">
 						两颗骰子合计，需 {{ props.cost }} 点
 					</span>
 				</div>
@@ -175,15 +175,15 @@ const confirm = () => {
 								<Dice :num="faceOf(i)" />
 							</div>
 							<div class="min-w-0">
-								<p class="text-[11.5px] text-white/35">
+								<p class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
 									骰子 {{ i + 1 }}
 								</p>
 								<p
-									class="text-[13.5px] font-medium text-white/85 tabular-nums">
+									class="text-[calc(13.5px*var(--ui-fs))] font-medium text-white/85 tabular-nums">
 									剩 {{ leftOf(i) }} 点
 								</p>
 								<p
-									class="mt-0.5 text-[12px] text-emerald-300/80 tabular-nums">
+									class="mt-0.5 text-[calc(12px*var(--ui-fs))] text-emerald-300/80 tabular-nums">
 									支付 {{ pays[i] }} 点
 								</p>
 							</div>
@@ -214,14 +214,14 @@ const confirm = () => {
 					">
 					<div class="flex items-center justify-between gap-3">
 						<p
-							class="min-w-0 text-[12.5px] leading-6"
+							class="min-w-0 text-[calc(12.5px*var(--ui-fs))] leading-6"
 							:class="
 								valid ? 'text-emerald-100/70' : 'text-white/45'
 							">
 							{{ hint }}
 						</p>
 						<span
-							class="shrink-0 rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[11.5px] text-white/50 tabular-nums">
+							class="shrink-0 rounded-full border border-white/10 bg-black/30 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/50 tabular-nums">
 							合计 {{ total }} /
 							{{ isUse ? row + col : props.cost }}
 						</span>

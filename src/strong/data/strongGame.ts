@@ -7,7 +7,7 @@ export const STRONG_ICON_CHART = "/20strong/icon.webp";
 
 export const strongGame: GameDetail = {
     name: "20 强",
-    tagline: "十七颗骰子对上一套敌人牌库：太阳哨兵与骸骨险境，两个模组共用同一套骰子与结算规则。",
+    tagline: "一个模块化的单人冒险系统，特色是以独特方式整合的20个骰子。",
     cover: "/20strong/index.webp",
     category: "骰子",
     duration: "20~40 分钟",
@@ -27,6 +27,5 @@ export const strongGame: GameDetail = {
     author: {
         name: "Chip Theory Games",
         role: "《20 强》原版出版方",
-        bio: "《20 强》是 Chip Theory Games 出品的单人骰子对战系列，核心只有 17 颗骰子和一副敌人牌库。《太阳哨兵》是其中的科幻题材版本：三名太阳哨兵在希利俄斯殖民地迎战不断增殖的虫群。本站按卡面数值实现了单人对局，敌人卡与任务卡的效果文本会随录入进度逐步补齐。",
     },
 };

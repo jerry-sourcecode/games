@@ -159,7 +159,7 @@ onBeforeUnmount(() => {
 						class="block aspect-[4/5] w-full object-cover" />
 					<span
 						v-if="game.status"
-						class="absolute top-3 left-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[11.5px] font-medium text-white/75 backdrop-blur">
+						class="absolute top-3 left-3 rounded-full border border-white/15 bg-black/45 px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-white/75 backdrop-blur">
 						{{ game.status }}
 					</span>
 				</div>
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
 				<p
 					data-reveal
 					data-reveal-index="1"
-					class="text-[11.5px] font-medium tracking-[0.32em] uppercase"
+					class="text-[calc(11.5px*var(--ui-fs))] font-medium tracking-[0.32em] uppercase"
 					:style="{ color: accent }">
 					分类 · {{ game.category }}
 				</p>
@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
 					<span
 						v-for="tag in game.tags"
 						:key="tag"
-						class="rounded-md border px-2 py-1 text-[12.5px] leading-5"
+						class="rounded-md border px-2 py-1 text-[calc(12.5px*var(--ui-fs))] leading-5"
 						:style="{
 							borderColor: accentLine,
 							background: accentTint,
@@ -214,11 +214,11 @@ onBeforeUnmount(() => {
 						v-for="fact in facts"
 						:key="fact.label"
 						class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
-						<dt class="text-[11px] tracking-[0.16em] text-white/30">
+						<dt class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
 							{{ fact.label }}
 						</dt>
 						<dd
-							class="mt-1 truncate text-[14px] font-medium text-white/85">
+							class="mt-1 truncate text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 							{{ fact.value }}
 						</dd>
 					</div>
@@ -236,10 +236,10 @@ onBeforeUnmount(() => {
 							boxShadow: `0 18px 44px -20px ${accent}`,
 						}"
 						@click="handleStart">
-						<span aria-hidden="true" class="text-[11px]">▶</span>
+						<span aria-hidden="true" class="text-[calc(11px*var(--ui-fs))]">▶</span>
 						{{ game.cta?.label ?? "开始游戏" }}
 					</button>
-					<span v-if="game.status" class="text-[12px] text-white/30">
+					<span v-if="game.status" class="text-[calc(12px*var(--ui-fs))] text-white/30">
 						当前版本 {{ game.version }} · {{ game.status }}
 					</span>
 				</div>
@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
 					:aria-selected="activeTab === tab.id"
 					:aria-controls="`panel-${tab.id}`"
 					:id="`tab-${tab.id}`"
-					class="rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					class="rounded-full px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 					:class="
 						activeTab === tab.id
 							? ''
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
 						type="button"
 						role="tab"
 						:aria-selected="activeSection === section.id"
-						class="shrink-0 rounded-full px-3 py-1 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						class="shrink-0 rounded-full px-3 py-1 text-[calc(12.5px*var(--ui-fs))] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 						:class="
 							activeSection === section.id
 								? ''
@@ -345,12 +345,12 @@ onBeforeUnmount(() => {
 						</p>
 						<p
 							v-if="game.author?.role"
-							class="mt-0.5 text-[12.5px] text-white/35">
+							class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
 							{{ game.author.role }}
 						</p>
 						<p
 							v-if="game.author?.bio"
-							class="mt-2.5 text-[13.5px] leading-6 whitespace-pre-line text-white/55">
+							class="mt-2.5 text-[calc(13.5px*var(--ui-fs))] leading-6 whitespace-pre-line text-white/55">
 							{{ game.author.bio }}
 						</p>
 
@@ -364,7 +364,7 @@ onBeforeUnmount(() => {
 									:href="link.href"
 									target="_blank"
 									rel="noopener noreferrer"
-									class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[12.5px] text-white/60 transition-colors hover:border-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
+									class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none">
 									<span class="font-medium">{{
 										link.label
 									}}</span>
@@ -377,7 +377,7 @@ onBeforeUnmount(() => {
 					</div>
 				</div>
 
-				<p v-else class="text-[13px] text-white/35">暂无作者信息。</p>
+				<p v-else class="text-[calc(13px*var(--ui-fs))] text-white/35">暂无作者信息。</p>
 			</div>
 
 			<div

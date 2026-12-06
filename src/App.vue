@@ -7,6 +7,7 @@ import {
 	darkTheme,
 	type GlobalThemeOverrides,
 } from "naive-ui";
+import FontScaleControl from "@/components/FontScaleControl.vue";
 
 const themeOverrides: GlobalThemeOverrides = {
 	common: {
@@ -27,6 +28,7 @@ const themeOverrides: GlobalThemeOverrides = {
 						<component :is="Component" />
 					</Transition>
 				</RouterView>
+				<FontScaleControl />
 			</n-dialog-provider>
 		</n-message-provider>
 	</n-config-provider>

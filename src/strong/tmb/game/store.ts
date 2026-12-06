@@ -30,6 +30,8 @@ export interface TmbCard {
     type: string;
     effect?: string;
     reward?: string;
+    /** 奖励是物品（【持续】/【一次性】）而不是【即时】奖励 */
+    item?: boolean;
     isDictator: boolean;
     /** 藤壶终局里翻面的触手 */
     tentacle?: boolean;
@@ -57,6 +59,18 @@ export interface TmbItem {
 export interface BackupSlot {
     color: DieColor;
     dice: DieState[];
+}
+
+/** 需要玩家自己选择的【即时】奖励 */
+export interface PendingReward {
+    uid: string;
+    source: string;
+    text: string;
+    /** stat = 二选一属性；backup = 挑骰子放备用计划；scout = 自己选侦查哪堆 */
+    mode: "stat" | "backup" | "scout";
+    options?: { key: "strategy" | "recover"; amount: number }[];
+    from?: "spent" | "abolished";
+    limit?: number;
 }
 
 let uidSeed = 0; function uid(prefix: string) {
@@ -122,6 +136,12 @@ interface TmbSnapshot {
     pendingDart?: boolean;
     pendingAttr?: { reason: string; amount: number; remaining: number; allowItem: boolean } | null;
     investCap?: number | null;
+    /** 达兹特「影袭者」：等待选择「战斗序列 +1」或「敌人 Pt -1」 */
+    pendingShadow?: boolean;
+    /** 影袭者带来的战斗序列修正（开战时生效后清零） */
+    battlePtMod?: number;
+    /** 待玩家选择的【即时】奖励 */
+    pendingRewards?: PendingReward[];
     abolished?: DieState[];
     kills: number;
     dictatorEncounters: number;
@@ -205,6 +225,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
     const inventory = ref<TmbItem[]>([]);
     /** 备用计划的 4 个骰槽 */
     const backup = ref<BackupSlot[]>([]);
+    /** 达兹特「影袭者」：等待选择战斗序列修正 */
+    const pendingShadow = ref(false);
+    /** 影袭者给出的战斗序列修正（开战时用掉后清零） */
+    const battlePtMod = ref(0);
+    /** 待玩家选择的【即时】奖励 */
+    const pendingRewards = ref<PendingReward[]>([]);
 
     const kills = ref(0);
     /** 已完成的独裁者遭遇数 */
@@ -275,6 +301,9 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pendingDart.value = false;
         pendingAttr.value = null;
         investCap.value = null;
+        pendingShadow.value = false;
+        battlePtMod.value = 0;
+        pendingRewards.value = [];
         abolished.value = [];
         one.value = shuffle(ENEMIES_1PT).map((item) => ({ ...item }));
         five.value = shuffle(ENEMIES_5PT).map((item) => ({ ...item }));
@@ -336,6 +365,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
             pendingDart: pendingDart.value,
             pendingAttr: pendingAttr.value ? { ...pendingAttr.value } : null,
             investCap: investCap.value,
+            pendingShadow: pendingShadow.value,
+            battlePtMod: battlePtMod.value,
+            pendingRewards: pendingRewards.value.map((reward) => ({
+                ...reward,
+                options: reward.options?.map((option) => ({ ...option })),
+            })),
             abolished: abolished.value.map((die) => ({ ...die })),
             kills: kills.value,
             dictatorEncounters: dictatorEncounters.value,
@@ -381,6 +416,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pendingDart.value = state.pendingDart ?? false;
         pendingAttr.value = state.pendingAttr ? { ...state.pendingAttr } : null;
         investCap.value = state.investCap ?? null;
+        pendingShadow.value = state.pendingShadow ?? false;
+        battlePtMod.value = state.battlePtMod ?? 0;
+        pendingRewards.value = (state.pendingRewards ?? []).map((reward) => ({
+            ...reward,
+            options: reward.options?.map((option) => ({ ...option })),
+        }));
         abolished.value = (state.abolished ?? []).map((die) => ({ ...die }));
         kills.value = state.kills;
         dictatorEncounters.value = state.dictatorEncounters;
@@ -493,6 +534,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             type: enemy.type,
             effect: enemy.effect,
             reward: enemy.reward,
+            item: enemy.item,
             isDictator: false,
             defeated: false,
             colors: [],
@@ -513,7 +555,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             startDictatorBattle();
             return;
         }
-        const need = Math.max(1, day.value + (extra.ptDelta ?? 0));
+        const need = Math.max(1, day.value + (extra.ptDelta ?? 0) + battlePtMod.value);
         const wantFive = Math.floor(need / 5);
         const useFive = Math.min(wantFive, five.value.length);
         const needOne = need - useFive * 5 + (extra.extraOne ?? 0);
@@ -536,12 +578,18 @@ export const useTmbGame = defineStore("tmbGame", () => {
         }
         active.value = picked;
         battleTarget.value = need;
+        if (battlePtMod.value !== 0) {
+            say(
+                `影袭者：战斗序列修正 ${battlePtMod.value > 0 ? "+" : ""}${battlePtMod.value} Pt（本场 ${need} Pt）`,
+            );
+            battlePtMod.value = 0;
+        }
         combatNo.value = 1;
         const fives = picked.filter((card) => card.pt === 5).length;
         const ones = picked.filter((card) => card.pt === 1).length;
         say(`第 ${day.value} 天战斗序列 ${need} Pt：${fives} 名 5Pt + ${ones} 名 1Pt`);
         for (const card of picked) {
-            say(`　激活 ${card.name}（${card.pt}Pt · ❤${card.life} · ●${card.damage} · ${card.type}）`);
+            say(`激活 ${card.name}（${card.pt}Pt · 【生命】${card.life} · 【攻击】${card.damage} · ${card.type}）`);
         }
         startStrategy();
     }
@@ -614,7 +662,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         active.value = picked;
         battleTarget.value = 0;
         combatNo.value = 1;
-        say(`终局：独裁者「${boss.name}」登场（❤${boss.life} · ●${boss.damage}）`);
+        say(`终局：独裁者「${boss.name}」登场（生命 ${boss.life} / 攻击 ${boss.damage}）`);
         startStrategy();
     }
 
@@ -714,8 +762,8 @@ export const useTmbGame = defineStore("tmbGame", () => {
             active.value = [card2];
             battleTarget.value = 0;
             combatNo.value = 1;
-            say(`　「${impostor.name}」作为普通敌人登场（忽略文本，不视为与独裁者对峙）`);
-            say(`　激活 ${card2.name}（❤${card2.life} · ●${card2.damage} · ${card2.type}）`);
+            say(`「${impostor.name}」作为普通敌人登场（忽略文本，不视为与独裁者对峙）`);
+            say(`激活 ${card2.name}（生命 ${card2.life} / 攻击 ${card2.damage} · ${card2.type}）`);
             startStrategy();
             return;
         }
@@ -731,10 +779,10 @@ export const useTmbGame = defineStore("tmbGame", () => {
             if (card.no === 4) {
                 target.life += 4;
                 target.maxLife += 4;
-                say(`　「${target.name}」+4【敌人生命】（现在 ${target.life}）`);
+                say(`「${target.name}」+4【敌人生命】（现在 ${target.life}）`);
             } else {
                 noCritTargetUid.value = target.uid;
-                say(`　「${target.name}」被视为目标：消耗环节将废除应用于它的【暴击】`);
+                say(`「${target.name}」被视为目标：消耗环节将废除应用于它的【暴击】`);
             }
         }
     }
@@ -764,12 +812,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 pool.value = [...pool.value, { ...die, face: null, used: false }];
                 recovered += 1;
             }
-            say(`　消耗备用计划的 ${charged} 颗骰子，恢复 ${recovered} 颗骰子`);
+            say(`消耗备用计划的 ${charged} 颗骰子，恢复 ${recovered} 颗骰子`);
         } else if (card.no === 14) {
             const item = inventory.value.find((entry) => entry.kind === "reward");
             if (item) {
                 inventory.value = inventory.value.filter((entry) => entry.uid !== item.uid);
-                say(`　弃置物品「${item.name}」`);
+                say(`弃置物品「${item.name}」`);
             } else {
                 say("　没有可弃置的物品");
             }
@@ -819,18 +867,18 @@ export const useTmbGame = defineStore("tmbGame", () => {
             const before = hp.value;
             hp.value = Math.max(0, Math.min(6, hp.value + delta));
             if (hp.value !== before) {
-                say(`　【生命】${delta > 0 ? "+" : ""}${delta}（${before} → ${hp.value}）`);
+                say(`【生命】${delta > 0 ? "+" : ""}${delta}（${before} → ${hp.value}）`);
             }
             if (hp.value < 1) finish("lose");
             return;
         }
         if (kind === "strategy") {
             bonusStrategy.value += delta;
-            say(`　【策略】${delta > 0 ? "+" : ""}${delta}（现在 ${strategyRate.value}）`);
+            say(`【策略】${delta > 0 ? "+" : ""}${delta}（现在 ${strategyRate.value}）`);
             return;
         }
         bonusRecover.value += delta;
-        say(`　【恢复】${delta > 0 ? "+" : ""}${delta}（现在 ${recoverRate.value}）`);
+        say(`【恢复】${delta > 0 ? "+" : ""}${delta}（现在 ${recoverRate.value}）`);
     }
 
     /** 需要玩家选属性的效果先挂起，等界面点选 */
@@ -878,7 +926,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             return;
         }
         inventory.value = inventory.value.filter((entry) => entry.uid !== item.uid);
-        say(`　弃置物品「${item.name}」`);
+        say(`弃置物品「${item.name}」`);
         pending.remaining -= 1;
         if (pending.remaining <= 0) {
             pendingAttr.value = null;
@@ -987,14 +1035,14 @@ export const useTmbGame = defineStore("tmbGame", () => {
         ];
 
         const diff = 6 - strategyRate.value;
-        say(`　投入 ${dice.length} 颗骰子，投出 ${damage} 点（需要大于 ${diff}）`);
-        if (toBackup.length) say(`　${toBackup.length} 颗未命中放入备用计划`);
+        say(`投入 ${dice.length} 颗骰子，投出 ${damage} 点（需要大于 ${diff}）`);
+        if (toBackup.length) say(`${toBackup.length} 颗未命中放入备用计划`);
         if (damage > diff) {
             bonusStrategy.value += 1;
-            say(`　成功：+1【策略】（现在 ${strategyRate.value}）`);
+            say(`成功：+1【策略】（现在 ${strategyRate.value}）`);
         } else {
             hp.value -= 1;
-            say(`　失败：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
+            say(`失败：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
             if (hp.value < 1) {
                 pendingDart.value = false;
                 finish("lose");
@@ -1011,7 +1059,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         if (!card) return;
         if (kind === "lose") {
             hp.value -= 1;
-            say(`　侦查惩罚：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
+            say(`侦查惩罚：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
             if (hp.value < 1) {
                 pendingScout.value = null;
                 finish("lose");
@@ -1019,7 +1067,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             }
         } else if (kind === "abolish") {
             const n = abolishDice(1);
-            say(`　侦查惩罚：废除 ${n} 颗骰子`);
+            say(`侦查惩罚：废除 ${n} 颗骰子`);
         } else {
             const n = Math.min(2, pool.value.length);
             const dice = pool.value.slice(0, n);
@@ -1028,7 +1076,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ...spent.value,
                 ...dice.map((die) => ({ ...die, face: null, used: false })),
             ];
-            say(`　侦查惩罚：从骰池消耗 ${n} 颗骰子`);
+            say(`侦查惩罚：从骰池消耗 ${n} 颗骰子`);
         }
         pendingScout.value = null;
         nextDay();
@@ -1163,14 +1211,184 @@ export const useTmbGame = defineStore("tmbGame", () => {
         return applied;
     }
 
+    /** 击败后立即结算的【即时】奖励：机械可判的自动结算，需要取舍的挂起等玩家选 */
+    function applyInstantReward(card: TmbCard) {
+        const body = (card.reward ?? "").replace(/^【即时】\s*[:：]?\s*/, "").trim();
+        // 「+1【策略】或 +1【恢复】」这类二选一交给玩家
+        const statOptions = [...body.matchAll(/\+(\d+)【(策略|恢复)】/g)].map((match) => ({
+            key: (match[2] === "策略" ? "strategy" : "recover") as "strategy" | "recover",
+            amount: Number(match[1]),
+        }));
+        if (body.includes("或") && statOptions.length >= 2) {
+            pendingRewards.value = [
+                ...pendingRewards.value,
+                {
+                    uid: uid("rewardPick"),
+                    source: card.name,
+                    text: body,
+                    mode: "stat",
+                    options: statOptions,
+                },
+            ];
+            say(`即时奖励（${card.name}）：${body} → 请选择其中一项`);
+            return;
+        }
+        const option = body.split("或")[0]!.trim();
+        say(`即时奖励（${card.name}）：${option}`);
+        if (option.includes("侦查")) {
+            pendingRewards.value = [
+                ...pendingRewards.value,
+                {
+                    uid: uid("rewardPick"),
+                    source: card.name,
+                    text: body,
+                    mode: "scout",
+                },
+            ];
+            say("　请自行选择侦查哪个牌堆");
+            return;
+        }
+        const heal = option.match(/\+(\d+)【生命】/);
+        if (heal) {
+            hp.value = Math.min(HP_CAP, hp.value + Number(heal[1]));
+            say(`生命 +${heal[1]}（❤ ${hp.value}）`);
+            return;
+        }
+        const strategy = option.match(/\+(\d+)【策略】/);
+        if (strategy) {
+            bonusStrategy.value += Number(strategy[1]);
+            say(`策略 +${strategy[1]}（现在 ${strategyRate.value}）`);
+            return;
+        }
+        const recover = option.match(/\+(\d+)【恢复】/);
+        if (recover) {
+            bonusRecover.value += Number(recover[1]);
+            say(`恢复 +${recover[1]}（现在 ${recoverRate.value}）`);
+            return;
+        }
+        const restore = option.match(/恢复(?:至多)?\s*(\d+)\s*颗骰子/);
+        if (restore) {
+            const dice = spent.value.slice(0, Number(restore[1]));
+            if (!dice.length) {
+                say("　消耗区没有骰子可恢复");
+                return;
+            }
+            const ids = new Set(dice.map((die) => die.id));
+            spent.value = spent.value.filter((die) => !ids.has(die.id));
+            pool.value = [
+                ...pool.value,
+                ...dice.map((die) => ({ ...die, face: null, used: false })),
+            ];
+            say(`${dice.length} 颗骰子回到骰池`);
+            return;
+        }
+        const abolishBack = option.match(/将\s*(\d+)\s*颗已废除的骰子放回骰池/);
+        if (abolishBack) {
+            const dice = abolished.value.slice(0, Number(abolishBack[1]));
+            if (!dice.length) {
+                say("　没有已废除的骰子");
+                return;
+            }
+            const ids = new Set(dice.map((die) => die.id));
+            abolished.value = abolished.value.filter((die) => !ids.has(die.id));
+            pool.value = [
+                ...pool.value,
+                ...dice.map((die) => ({ ...die, face: null, used: false })),
+            ];
+            say(`${dice.length} 颗已废除的骰子回到骰池`);
+            return;
+        }
+        const toBackup = option.match(
+            /往备用计划槽放入(?:至多)?\s*(\d+)?\s*颗已(消耗|废除)的骰子/,
+        );
+        if (toBackup) {
+            pendingRewards.value = [
+                ...pendingRewards.value,
+                {
+                    uid: uid("rewardPick"),
+                    source: card.name,
+                    text: body,
+                    mode: "backup",
+                    from: toBackup[2] === "消耗" ? "spent" : "abolished",
+                    limit: Number(toBackup[1] ?? 1),
+                },
+            ];
+            say("　请自行选择要放入备用计划的骰子");
+            return;
+        }
+        say("　这条即时奖励请按卡面手动结算");
+    }
+
+    /** 待选即时奖励：+1 策略 / +1 恢复 二选一 */
+    function gainRewardStat(rewardUid: string, key: "strategy" | "recover") {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        const option = reward?.options?.find((item) => item.key === key);
+        if (!reward || !option) return;
+        if (key === "strategy") bonusStrategy.value += option.amount;
+        else bonusRecover.value += option.amount;
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        say(
+            key === "strategy"
+                ? `即时奖励：策略 +${option.amount}（现在 ${strategyRate.value}）`
+                : `即时奖励：恢复 +${option.amount}（现在 ${recoverRate.value}）`,
+        );
+    }
+
+    /** 待选即时奖励：玩家挑好的骰子放进备用计划 */
+    function gainRewardBackup(rewardUid: string, dieIds: string[]) {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        const fromAbolished = reward.from === "abolished";
+        const source = fromAbolished ? abolished.value : spent.value;
+        const limit = reward.limit ?? 1;
+        const wanted = new Set(dieIds);
+        const moved = new Set<string>();
+        for (const die of source) {
+            if (moved.size >= limit) break;
+            if (!wanted.has(die.id)) continue;
+            const slot = backup.value.find((entry) => entry.color === die.color);
+            if (!slot) continue;
+            slot.dice = [...slot.dice, { ...die, face: null, used: false }];
+            moved.add(die.id);
+        }
+        if (!moved.size) {
+            notify("选中的骰子没有匹配的备用计划骰槽");
+            return;
+        }
+        if (fromAbolished) abolished.value = abolished.value.filter((die) => !moved.has(die.id));
+        else spent.value = spent.value.filter((die) => !moved.has(die.id));
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        say(`即时奖励：${moved.size} 颗骰子放入备用计划（${backupCharged.value}/4）`);
+    }
+
+    /** 待选即时奖励：玩家自己选择侦查哪一堆 */
+    function scoutReward(rewardUid: string, which: "one" | "five" | "encounter") {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        scout(which);
+    }
+
+    /** 放弃一条待选即时奖励 */
+    function dropReward(rewardUid: string) {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        say(`放弃即时奖励：${reward.text}`);
+    }
+
     function defeat(target: TmbCard) {
         target.defeated = true;
         kills.value += 1;
-        say(`击败 ${target.name}${target.reward ? `（奖励：${target.reward}）` : ""}`);
+        const rewardNote = target.reward && target.item ? `（物品奖励：${target.reward}）` : "";
+        say(`击败 ${target.name}${rewardNote}`);
         if (target.isDictator) {
             say("独裁者倒下，胜利！");
             finish("win");
+            return;
         }
+        // 【即时】奖励立刻结算，不进库存；【持续】/【一次性】才是物品
+        if (target.reward && !target.item) applyInstantReward(target);
     }
 
     /* ---------- 备用计划 ---------- */
@@ -1218,6 +1436,11 @@ export const useTmbGame = defineStore("tmbGame", () => {
             notify("备用计划里没有骰子");
             return;
         }
+        // 达兹特「影袭者」只在激活阶段可用
+        if (hero.value.no === 1 && phase.value !== "activate") {
+            notify("「影袭者」只能在激活阶段（开战前）使用");
+            return;
+        }
         slot.dice = slot.dice.slice(1);
         say(`使用备用计划「${hero.value.backup}」：${hero.value.backupText}`);
         // 在场敌人的「使用备用计划」惩罚
@@ -1227,13 +1450,100 @@ export const useTmbGame = defineStore("tmbGame", () => {
         if (tentacleAlive(2)) penalty += 1;
         if (penalty > 0) {
             hp.value -= penalty;
-            say(`　敌人效果：-${penalty}【生命】（❤ ${Math.max(0, hp.value)}）`);
+            say(`敌人效果：-${penalty}【生命】（❤ ${Math.max(0, hp.value)}）`);
             if (hp.value < 1) {
                 finish("lose");
                 return;
             }
         }
+        if (hero.value.no === 1) {
+            pendingShadow.value = true;
+            notify("影袭者：选择「战斗序列 +1」或「敌人 Pt -1」");
+            return;
+        }
         notify(`按卡面执行：${hero.value.backup}`);
+    }
+
+    /** 达兹特「影袭者」：+1 战斗序列 / -1 敌人 Pt，开战时生效 */
+    function chooseShadow(mode: "plus" | "minus") {
+        if (!pendingShadow.value) return;
+        pendingShadow.value = false;
+        battlePtMod.value += mode === "plus" ? 1 : -1;
+        say(
+            mode === "plus"
+                ? `影袭者：本次战斗序列 +1 Pt（当前修正 ${battlePtMod.value > 0 ? "+" : ""}${battlePtMod.value}）`
+                : `影袭者：本次战斗序列 -1 Pt（当前修正 ${battlePtMod.value > 0 ? "+" : ""}${battlePtMod.value}）`,
+        );
+    }
+
+    /** 使用背包里的物品：能自动判断的效果自动结算，一次性物品用完弃置 */
+    function useItem(itemUid: string) {
+        const item = inventory.value.find((entry) => entry.uid === itemUid);
+        if (!item || item.kind !== "reward") return;
+        const body = item.text;
+        say(`使用物品「${item.name}」：${body}`);
+        let handled = false;
+        const heal = body.match(/\+(\d+)【生命】/);
+        if (heal) {
+            hp.value = Math.min(HP_CAP, hp.value + Number(heal[1]));
+            say(`生命 +${heal[1]}（❤ ${hp.value}）`);
+            handled = true;
+        }
+        if (!handled) {
+            const restore = body.match(/恢复(?:至多)?\s*(\d+)\s*颗骰子/);
+            if (restore) {
+                const dice = spent.value.slice(0, Number(restore[1]));
+                if (dice.length) {
+                    const ids = new Set(dice.map((die) => die.id));
+                    spent.value = spent.value.filter((die) => !ids.has(die.id));
+                    pool.value = [
+                        ...pool.value,
+                        ...dice.map((die) => ({ ...die, face: null, used: false })),
+                    ];
+                    say(`${dice.length} 颗骰子回到骰池`);
+                } else say("　消耗区没有骰子");
+                handled = true;
+            }
+        }
+        if (!handled) {
+            const toBackup = body.match(
+                /往备用计划槽放入(?:至多)?\s*(\d+)?\s*颗已(?:废除或已)?(消耗|废除)的骰子/,
+            );
+            if (toBackup) {
+                const want = Number(toBackup[1] ?? 1);
+                const source = toBackup[2] === "消耗" ? spent.value : abolished.value;
+                const moved = new Set<string>();
+                for (const die of [...source]) {
+                    if (moved.size >= want) break;
+                    const slot = backup.value.find((entry) => entry.color === die.color);
+                    if (!slot) continue;
+                    slot.dice = [...slot.dice, { ...die, face: null, used: false }];
+                    moved.add(die.id);
+                }
+                if (moved.size) {
+                    if (toBackup[2] === "消耗") {
+                        spent.value = spent.value.filter((die) => !moved.has(die.id));
+                    } else {
+                        abolished.value = abolished.value.filter((die) => !moved.has(die.id));
+                    }
+                    say(`${moved.size} 颗骰子放入备用计划（${backupCharged.value}/4）`);
+                } else say("　没有可放入备用计划的骰子");
+                handled = true;
+            }
+        }
+        if (!handled) say("　这条效果请按卡面手动结算");
+        if (/【一次性】/.test(body)) {
+            inventory.value = inventory.value.filter((entry) => entry.uid !== itemUid);
+            say(`「${item.name}」是一次性物品，已弃置`);
+        }
+    }
+
+    /** 丢弃背包里的物品 */
+    function discardItem(itemUid: string) {
+        const item = inventory.value.find((entry) => entry.uid === itemUid);
+        if (!item) return;
+        inventory.value = inventory.value.filter((entry) => entry.uid !== itemUid);
+        say(`丢弃「${item.name}」`);
     }
 
     /** 把已选骰子放到解锁遭遇上，攒够就解锁；骰槽有颜色，只能放同色骰子 */
@@ -1388,7 +1698,8 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 continue;
             }
             if (step === 5) {
-                for (const card of active.value.filter((c) => c.defeated && c.reward)) {
+                // 只有物品奖励（【持续】/【一次性】）才进库存；【即时】奖励在击败时已经结算
+                for (const card of active.value.filter((c) => c.defeated && c.reward && c.item)) {
                     inventory.value = [
                         ...inventory.value,
                         {
@@ -1399,7 +1710,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
                             placed: [],
                         },
                     ];
-                    say(`收下奖励：${card.reward}`);
+                    say(`收下物品奖励：${card.reward}`);
                 }
                 settleStep.value = 6;
                 continue;
@@ -1500,7 +1811,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             const moved = five.value.shift() ?? null;
             if (moved) {
                 one.value.unshift(moved);
-                say(`　把 5Pt 堆顶部「${moved.name}」移过来补位`);
+                say(`把 5Pt 堆顶部「${moved.name}」移过来补位`);
             }
         } else if (which === "five") {
             const card = five.value.shift();
@@ -1512,7 +1823,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             const moved = one.value.shift() ?? null;
             if (moved) {
                 five.value.unshift(moved);
-                say(`　把 1Pt 堆顶部「${moved.name}」移过来补位`);
+                say(`把 1Pt 堆顶部「${moved.name}」移过来补位`);
             }
         } else {
             const card = encounters.value.shift();
@@ -1608,6 +1919,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pool,
         invested,
         spent,
+        abolished,
         inventory,
         backup,
         kills,
@@ -1627,6 +1939,9 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pendingDart,
         pendingAttr,
         investCap,
+        pendingShadow,
+        battlePtMod,
+        pendingRewards,
         bonusStrategy,
         bonusRecover,
         savedInfo,
@@ -1640,6 +1955,13 @@ export const useTmbGame = defineStore("tmbGame", () => {
         chargeBackup,
         flipHero,
         useBackup,
+        useItem,
+        discardItem,
+        chooseShadow,
+        gainRewardStat,
+        gainRewardBackup,
+        scoutReward,
+        dropReward,
         claimUnlock,
         toSettlement,
         recoverPick,

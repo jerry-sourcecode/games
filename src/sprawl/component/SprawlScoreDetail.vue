@@ -17,7 +17,7 @@ function tone(value: number) {
 </script>
 
 <template>
-	<div class="flex flex-col gap-0.5 text-[11.5px] leading-[19px]">
+	<div class="flex flex-col gap-0.5 text-[calc(11.5px*var(--ui-fs))] leading-[19px]">
 		<!-- 基础分 -->
 		<div class="flex items-baseline gap-1">
 			<span class="shrink-0 font-medium text-white/70">基础</span>
@@ -128,7 +128,7 @@ function tone(value: number) {
 					{{ signed(detail.cz.score) }}
 				</span>
 			</div>
-			<div class="pl-2.5 text-[11px] leading-5 text-white/30">
+			<div class="pl-2.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/30">
 				{{ detail.cz.detail }}
 			</div>
 		</template>
@@ -157,7 +157,7 @@ function tone(value: number) {
 					{{ signed(detail.monster.score) }}
 				</span>
 			</div>
-			<div class="pl-2.5 text-[11px] leading-5 text-white/30">
+			<div class="pl-2.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/30">
 				{{ detail.monster.detail }}
 			</div>
 		</template>
@@ -174,7 +174,7 @@ function tone(value: number) {
 					{{ signed(detail.roadwork.score) }}
 				</span>
 			</div>
-			<div class="pl-2.5 text-[11px] leading-5 text-white/30">
+			<div class="pl-2.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/30">
 				{{ detail.roadwork.detail }}
 			</div>
 		</template>
@@ -190,7 +190,7 @@ function tone(value: number) {
 					{{ signed(detail.poi.score) }}
 				</span>
 			</div>
-			<div class="pl-2.5 text-[11px] leading-5 text-white/30">
+			<div class="pl-2.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/30">
 				{{ detail.poi.detail }}
 			</div>
 		</template>
@@ -202,7 +202,7 @@ function tone(value: number) {
 			<span
 				class="mx-0.5 mb-0.5 h-px flex-1 self-end border-b border-dotted border-white/22" />
 			<span
-				class="shrink-0 text-[14px] font-bold tabular-nums"
+				class="shrink-0 text-[calc(14px*var(--ui-fs))] font-bold tabular-nums"
 				:class="detail.win ? 'text-emerald-300' : 'text-amber-200'">
 				{{ detail.total }}
 			</span>

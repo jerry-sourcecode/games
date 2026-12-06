@@ -117,7 +117,7 @@ onBeforeUnmount(() => clearTimers());
 
 		<span
 			v-if="showValue && !faceDown"
-			class="pointer-events-none absolute top-1 right-1 rounded-full border border-white/25 bg-black/60 px-1.5 text-[11px] leading-[16px] font-semibold text-white/90 tabular-nums backdrop-blur-sm">
+			class="pointer-events-none absolute top-1 right-1 rounded-full border border-white/25 bg-black/60 px-1.5 text-[calc(11px*var(--ui-fs))] leading-[16px] font-semibold text-white/90 tabular-nums backdrop-blur-sm">
 			{{ card.value }}
 		</span>
 

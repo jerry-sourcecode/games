@@ -74,6 +74,20 @@ interface Snapshot {
     pendingPicks: number;
     activatedThisRound: number;
     cleanupPending: boolean;
+    pendingReturnColor?: { color: DieColor; count: number; returned: number }[] | null;
+    pendingReturnCrit?: DieState[] | null;
+    ignoredInstantCards?: number[];
+    pendingInstants?: {
+        uid: string;
+        cardNo: number;
+        source: string;
+        text: string;
+        effect?: InstantEffect;
+    }[];
+    cleanupPicked?: number[];
+    cleanupQuota?: number;
+    markedPile?: number | null;
+    heroBeforeSpendDone?: boolean;
     piles: EnemyDef[][];
     bossDeck: BossDef[];
     active: ActiveCard[];
@@ -145,6 +159,32 @@ export const useStrongGame = defineStore("strongGame", () => {
     const activatedThisRound = ref(0);
     /** 清理环节等待玩家选择要弃置的牌堆 */
     const cleanupPending = ref(false);
+    /** 伊索德「绿色能源」：等待玩家选择归还所依据的骰子颜色 */
+    const pendingReturnColor = ref<
+        { color: DieColor; count: number; returned: number }[] | null
+    >(null);
+    /** 盖尔「自动标枪」：等待玩家挑选要归还的暴击骰 */
+    const pendingReturnCrit = ref<DieState[] | null>(null);
+    /** 消耗环节前的英雄技能本场是否已结算（选色暂停后不要重复触发） */
+    const heroBeforeSpendDone = ref(false);
+    /** 任务 1「炫耀罢了」：被忽略的即时奖励来自哪些敌人 */
+    const ignoredInstantCards = ref<number[]>([]);
+    /** 任务 1：等待玩家决定「获得 / 忽略」的即时奖励 */
+    const pendingInstants = ref<
+        {
+            uid: string;
+            cardNo: number;
+            source: string;
+            text: string;
+            effect?: InstantEffect;
+        }[]
+    >([]);
+    /** 本次清理已弃置过的牌堆（任务 5 允许从不同牌堆弃 2 张） */
+    const cleanupPicked = ref<number[]>([]);
+    /** 本次清理允许弃置的牌堆数（默认 1，任务 5 为 2） */
+    const cleanupQuota = ref(1);
+    /** 任务 10「搜索与歼灭」：整叠视为强制敌人的牌堆 */
+    const markedPile = ref<number | null>(null);
 
     const piles = ref<EnemyDef[][]>([[], [], []]);
     const bossDeck = ref<BossDef[]>([]);
@@ -230,7 +270,27 @@ export const useStrongGame = defineStore("strongGame", () => {
     const forcedTops = computed(() =>
         piles.value
             .map((pile, index) => ({ index, card: pile[0] }))
-            .filter((item) => item.card?.forced),
+            // 任务 10 标记过的牌堆：整叠都视为强制敌人
+            .filter(
+                (item) =>
+                    Boolean(item.card) &&
+                    (Boolean(item.card?.forced) ||
+                        (currentTask.value?.no === 10 &&
+                            item.index === markedPile.value)),
+            ),
+    );
+
+    /** 清理环节还能选哪些牌堆：非强制、任务 10 未标记、本次清理还没动过 */
+    const cleanupCandidates = computed(() =>
+        piles.value
+            .map((pile, index) => ({ index, card: pile[0] }))
+            .filter(
+                (item) =>
+                    item.card &&
+                    !item.card.forced &&
+                    !(currentTask.value?.no === 10 && item.index === markedPile.value) &&
+                    !cleanupPicked.value.includes(item.index),
+            ),
     );
 
     function say(text: string) {
@@ -258,6 +318,18 @@ export const useStrongGame = defineStore("strongGame", () => {
             pendingPicks: pendingPicks.value,
             activatedThisRound: activatedThisRound.value,
             cleanupPending: cleanupPending.value,
+            pendingReturnColor: pendingReturnColor.value
+                ? pendingReturnColor.value.map((option) => ({ ...option }))
+                : null,
+            pendingReturnCrit: pendingReturnCrit.value
+                ? pendingReturnCrit.value.map((die) => ({ ...die }))
+                : null,
+            ignoredInstantCards: [...ignoredInstantCards.value],
+            pendingInstants: pendingInstants.value.map((entry) => ({ ...entry })),
+            cleanupPicked: [...cleanupPicked.value],
+            cleanupQuota: cleanupQuota.value,
+            markedPile: markedPile.value,
+            heroBeforeSpendDone: heroBeforeSpendDone.value,
             piles: piles.value.map((pile) => [...pile]),
             bossDeck: [...bossDeck.value],
             active: active.value.map((card) => ({ ...card, colors: [...card.colors] })),
@@ -297,6 +369,20 @@ export const useStrongGame = defineStore("strongGame", () => {
         pendingPicks.value = state.pendingPicks;
         activatedThisRound.value = state.activatedThisRound;
         cleanupPending.value = state.cleanupPending;
+        pendingReturnColor.value = state.pendingReturnColor
+            ? state.pendingReturnColor.map((option) => ({ ...option }))
+            : null;
+        pendingReturnCrit.value = state.pendingReturnCrit
+            ? state.pendingReturnCrit.map((die) => ({ ...die }))
+            : null;
+        ignoredInstantCards.value = [...(state.ignoredInstantCards ?? [])];
+        pendingInstants.value = (state.pendingInstants ?? []).map((entry) => ({
+            ...entry,
+        }));
+        cleanupPicked.value = [...(state.cleanupPicked ?? [])];
+        cleanupQuota.value = state.cleanupQuota ?? 1;
+        markedPile.value = state.markedPile ?? null;
+        heroBeforeSpendDone.value = state.heroBeforeSpendDone ?? false;
         piles.value = state.piles.map((pile) => [...pile]);
         bossDeck.value = [...state.bossDeck];
         active.value = state.active.map((card) => ({ ...card, colors: [...card.colors] }));
@@ -523,6 +609,14 @@ export const useStrongGame = defineStore("strongGame", () => {
         pendingPicks.value = 1;
         activatedThisRound.value = 0;
         cleanupPending.value = false;
+        pendingReturnColor.value = null;
+        pendingReturnCrit.value = null;
+        heroBeforeSpendDone.value = false;
+        pendingInstants.value = [];
+        ignoredInstantCards.value = [];
+        cleanupPicked.value = [];
+        cleanupQuota.value = 1;
+        markedPile.value = null;
         phase.value = "activate";
 
         say(`第 1 轮：${hero.value.name} 进入战场`);
@@ -541,7 +635,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         const card = piles.value[index]?.[0];
         if (!card) return false;
         if (!forcedTops.value.length) return true;
-        return Boolean(card.forced);
+        // 强制敌人（含任务 10 标记过的整叠）才能被激活
+        return forcedTops.value.some((item) => item.index === index);
     }
 
     /** 从指定牌堆顶部激活 1 张卡 */
@@ -560,7 +655,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             say(`沟壑死神：本场额外激活 ${extraActivation.value} 名敌人`);
             extraActivation.value = 0;
         }
-        say(`激活 ${spawned.name}（力量 ${spawned.maxPower} · 承受 ${spawned.counter}）`);
+        say(`激活 ${spawned.name}`);
         if (card.skulls > 0) {
             say(`${spawned.name} 还需额外激活 ${card.skulls} 名敌人`);
         }
@@ -894,8 +989,23 @@ export const useStrongGame = defineStore("strongGame", () => {
             return;
         }
         target.defeated = true;
-        say(`${target.name} 被击败${target.instant ? "，结算即时奖励" : ""}`);
-        applyInstant(target.instantEffect);
+        if (target.instantEffect && currentTask.value?.no === 1) {
+            // 任务 1「炫耀罢了」：即时奖励先挂起，由你决定「获得」还是「忽略」
+            pendingInstants.value = [
+                ...pendingInstants.value,
+                {
+                    uid: uid("instant"),
+                    cardNo: target.no,
+                    source: target.name,
+                    text: target.instant ?? "",
+                    effect: target.instantEffect,
+                },
+            ];
+            say(`${target.name} 被击败，即时奖励待处理（获得 / 忽略）`);
+        } else {
+            say(`${target.name} 被击败${target.instant ? "，结算即时奖励" : ""}`);
+            applyInstant(target.instantEffect);
+        }
         // 物品奖励留到结算第 5 步
         if (target.item) pendingItems.value = [...pendingItems.value, target.item];
         defeatsThisStep.value += 1;
@@ -1044,7 +1154,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                 ...piles.value[pileIndex]!,
             ];
             active.value = active.value.filter((item) => item.uid !== card.uid);
-            say(`　放回牌堆 ${pileIndex + 1} 顶部（奖励改为一次性）`);
+            say(`放回牌堆 ${pileIndex + 1} 顶部（奖励改为一次性）`);
             return;
         }
         if (no === 39) {
@@ -1057,7 +1167,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                 const pile = piles.value[index % 3];
                 if (pile?.length) {
                     const removed = pile.shift();
-                    if (removed) say(`　弃置牌堆 ${((index % 3) + 1)} 顶部：${removed.name}`);
+                    if (removed) say(`弃置牌堆 ${((index % 3) + 1)} 顶部：${removed.name}`);
                     left -= 1;
                 }
                 index += 1;
@@ -1078,7 +1188,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                 const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
                 if (damageOf(face) > 0) hits += 1;
             }
-            say(`　重投 ${weakest.length} 颗骰子，命中 ${hits} 个`);
+            say(`重投 ${weakest.length} 颗骰子，命中 ${hits} 个`);
             if (hits >= 2) {
                 const purple = [...pool.value, ...invested.value].find(
                     (die) => die.color === "purple",
@@ -1113,6 +1223,9 @@ export const useStrongGame = defineStore("strongGame", () => {
         pushHistory();
         phase.value = "settle";
         settleStep.value = 1;
+        pendingReturnColor.value = null;
+        pendingReturnCrit.value = null;
+        heroBeforeSpendDone.value = false;
         say("进入结算阶段");
         runSettlement();
     }
@@ -1145,7 +1258,8 @@ export const useStrongGame = defineStore("strongGame", () => {
             }
             if (step === 3) {
                 pushHistory();
-                applyHeroBeforeSpend();
+                // 伊索德「绿色能源」需要玩家选颜色，选完再继续消耗
+                if (prepareHeroBeforeSpend()) return;
                 spent.value = [
                     ...spent.value,
                     ...invested.value.map((die) => ({ ...die, used: false })),
@@ -1177,18 +1291,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                     settleStep.value = 6;
                     continue;
                 }
-                // 物品必须全部收下：空间够就自动收，不够才停下来等玩家腾位置
-                if (
-                    inventory.value.length + pendingItems.value.length <=
-                    inventoryCap.value
-                ) {
-                    const names = pendingItems.value.map((item) => item.name).join("、");
-                    inventory.value = [...inventory.value, ...pendingItems.value];
-                    pendingItems.value = [];
-                    say(`收下全部物品：${names}`);
-                    settleStep.value = 6;
-                    continue;
-                }
+                // 物品奖励可以自由取舍：等玩家逐个「收下」或「丢弃」，处理完才继续
                 return;
             }
             // 第 6 步：清理
@@ -1204,17 +1307,21 @@ export const useStrongGame = defineStore("strongGame", () => {
             }
             bossDamageThisRound.value = 0;
 
-            // 太阳哨兵专属：从牌堆顶弃置 1 张非强制卡
-            const candidates = piles.value
-                .map((pile, index) => ({ index, card: pile[0] }))
-                .filter((item) => item.card && !item.card.forced);
-            if (!candidates.length) {
+            // 太阳哨兵专属：从牌堆顶弃置非强制卡（任务 5「威吓战术」允许从不同牌堆弃 2 张）
+            cleanupPicked.value = [];
+            cleanupQuota.value = currentTask.value?.no === 5 ? 2 : 1;
+            if (!cleanupCandidates.value.length) {
+                cleanupQuota.value = 1;
                 say("清理：牌堆顶部都是强制敌人（或已空），本轮不弃牌");
                 endRound();
                 return;
             }
             cleanupPending.value = true;
-            say("清理：请选择一个牌堆，弃置其顶部 1 张非强制卡");
+            say(
+                cleanupQuota.value > 1
+                    ? "清理：弃置一个牌堆顶部 1 张；任务「威吓战术」允许再从另一个牌堆弃 1 张"
+                    : "清理：请选择一个牌堆，弃置其顶部 1 张非强制卡",
+            );
             return;
         }
     }
@@ -1231,8 +1338,9 @@ export const useStrongGame = defineStore("strongGame", () => {
             settleStep.value = 5;
         } else if (settleStep.value === 5) {
             if (pendingItems.value.length) {
-                say(`还有 ${pendingItems.value.length} 个物品奖励待处理`);
-                return;
+                const names = pendingItems.value.map((item) => item.name).join("、");
+                pendingItems.value = [];
+                say(`放弃物品奖励：${names}`);
             }
             settleStep.value = 6;
         } else {
@@ -1241,41 +1349,108 @@ export const useStrongGame = defineStore("strongGame", () => {
         runSettlement();
     }
 
-    /** 清理环节：从指定牌堆弃置顶部卡 */
+    /** 清理环节：从指定牌堆弃置顶部卡（任务 5 可再从另一个牌堆补 1 张） */
     function cleanupDiscard(pileIndex: number) {
         if (!cleanupPending.value) return;
+        if (cleanupPicked.value.includes(pileIndex)) return;
         const card = piles.value[pileIndex]?.[0];
         if (!card || card.forced) return;
+        if (currentTask.value?.no === 10 && markedPile.value === pileIndex) return;
         pushHistory();
         piles.value[pileIndex]?.shift();
+        cleanupPicked.value = [...cleanupPicked.value, pileIndex];
         say(`清理：弃置牌堆 ${pileIndex + 1} 顶部「${card.name}」`);
+        if (cleanupPicked.value.length < cleanupQuota.value && cleanupCandidates.value.length) {
+            say("威吓战术：还可以从另一个牌堆再弃置 1 张（或结束清理只弃 1 张）");
+            return;
+        }
+        finishCleanup();
+    }
+
+    /** 结束清理：弃够 2 张才算完成「威吓战术」 */
+    function finishCleanup() {
+        const count = cleanupPicked.value.length;
         cleanupPending.value = false;
+        cleanupPicked.value = [];
+        cleanupQuota.value = 1;
+        if (count >= 2) advanceTask(5);
         endRound();
     }
 
-    /** 英雄技能：消耗环节开始前（伊索德 / 盖尔） */
-    function applyHeroBeforeSpend() {
+    /** 玩家选择不在清理时多弃一张 */
+    function endCleanupEarly() {
+        if (!cleanupPending.value) return;
+        finishCleanup();
+    }
+
+    /**
+     * 英雄技能：消耗环节开始前（伊索德 / 盖尔）。
+     * 返回 true 表示需要玩家先做选择，此时暂停结算。
+     * 「已投入」按卡面算：投入区里的骰子（已应用 / 未应用都算），它们要到第 3 步才进消耗区。
+     */
+    function prepareHeroBeforeSpend(): boolean {
+        if (heroBeforeSpendDone.value) return false;
         if (hero.value.no === 5) {
-            const crits = invested.value
-                .filter((die) => !die.used && die.face === "crit")
-                .slice(0, 2);
-            if (crits.length) returnToPool(crits, "自动标枪：归还暴击骰子");
-        }
-        if (hero.value.no === 4) {
-            const counts = new Map<DieColor, number>();
-            for (const die of invested.value) {
-                if (die.used || die.color === "green") continue;
-                counts.set(die.color, (counts.get(die.color) ?? 0) + 1);
+            const crits = invested.value.filter((die) => die.face === "crit");
+            if (!crits.length) {
+                heroBeforeSpendDone.value = true;
+                return false;
             }
-            const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-            if (!best) return;
-            const greens = invested.value
-                .filter((die) => !die.used && die.color === "green")
-                .slice(0, best[1]);
-            if (greens.length) {
-                returnToPool(greens, `绿色能源：按${DIE_COLOR_NAME[best[0]]}骰数量归还绿色骰子`);
-            }
+            pendingReturnCrit.value = crits.map((die) => ({ ...die }));
+            say("自动标枪：选择至多 2 颗结果为暴击的已投入骰子归还骰池");
+            return true;
         }
+        heroBeforeSpendDone.value = true;
+        if (hero.value.no !== 4) return false;
+        const greens = invested.value.filter((die) => die.color === "green");
+        if (!greens.length) return false;
+        const counts = new Map<DieColor, number>();
+        for (const die of invested.value) {
+            if (die.color === "green") continue;
+            counts.set(die.color, (counts.get(die.color) ?? 0) + 1);
+        }
+        if (!counts.size) return false;
+        pendingReturnColor.value = [...counts.entries()].map(([color, count]) => ({
+            color,
+            count,
+            returned: Math.min(count, greens.length),
+        }));
+        heroBeforeSpendDone.value = false;
+        say("绿色能源：选择 1 种绿色以外的颜色，按该颜色的投入骰数归还等量绿色骰子");
+        return true;
+    }
+
+    /** 伊索德「绿色能源」：玩家选定的颜色 */
+    function chooseReturnColor(color: DieColor) {
+        const option = pendingReturnColor.value?.find((entry) => entry.color === color);
+        if (!option) return;
+        pushHistory();
+        pendingReturnColor.value = null;
+        heroBeforeSpendDone.value = true;
+        const greens = invested.value
+            .filter((die) => die.color === "green")
+            .slice(0, option.returned);
+        if (greens.length) {
+            returnToPool(
+                greens,
+                `绿色能源：按${DIE_COLOR_NAME[color]}骰数量归还绿色骰子`,
+            );
+        }
+        runSettlement();
+    }
+
+    /** 盖尔「自动标枪」：归还玩家勾选的暴击骰（至多 2 颗） */
+    function confirmReturnCrit(dieIds: string[]) {
+        if (!pendingReturnCrit.value) return;
+        pushHistory();
+        const picked = pendingReturnCrit.value
+            .filter((die) => dieIds.includes(die.id))
+            .slice(0, 2);
+        pendingReturnCrit.value = null;
+        heroBeforeSpendDone.value = true;
+        if (picked.length) returnToPool(picked, "自动标枪：归还暴击骰子");
+        else say("自动标枪：本场不归还骰子");
+        runSettlement();
     }
 
     /** 恢复环节：选择消耗区里的一颗骰子放回骰池 */
@@ -1299,8 +1474,39 @@ export const useStrongGame = defineStore("strongGame", () => {
         }
     }
 
+    /** 任务 6「建立月球基地」：消耗玩家选中的未应用暴击 */
+    function consumeCrit(dieIds: string[]) {
+        if (currentTask.value?.no !== 6) return;
+        const wanted = new Set(dieIds);
+        const dice = invested.value.filter(
+            (item) => wanted.has(item.id) && !item.used && item.face === "crit",
+        );
+        if (!dice.length) {
+            notify("请先选中未应用的暴击骰");
+            return;
+        }
+        pushHistory();
+        const ids = new Set(dice.map((die) => die.id));
+        invested.value = invested.value.filter((item) => !ids.has(item.id));
+        spent.value = [...spent.value, ...dice.map((die) => ({ ...die, used: false }))];
+        say(`建立月球基地：消耗 ${dice.length} 个未应用的暴击`);
+        advanceTask(6, dice.length);
+    }
+
+    /** 任务 10「搜索与歼灭」：标记一个牌堆，其所有卡都视为强制敌人 */
+    function markPile(index: number) {
+        if (currentTask.value?.no !== 10) return;
+        if (markedPile.value !== null) return;
+        if (!piles.value[index]?.length) return;
+        pushHistory();
+        markedPile.value = index;
+        say(`搜索与歼灭：牌堆 ${index + 1} 的敌人全部视为强制敌人，持续 5 轮`);
+    }
+
     function endRound() {
         if (hp.value === 1) advanceTask(12);
+        // 任务 10：标记过的牌堆每过 1 轮算 1 次进度
+        if (markedPile.value !== null && currentTask.value?.no === 10) advanceTask(10);
         round.value += 1;
         settleStep.value = 1;
         cleanupPending.value = false;
@@ -1454,6 +1660,30 @@ export const useStrongGame = defineStore("strongGame", () => {
         returnToPool(spent.value.slice(0, effect.amount), `即时奖励：恢复 ${effect.amount} 颗骰子`);
     }
 
+    /** 任务 1「炫耀罢了」：获得 1 个待处理的即时奖励 */
+    function takeInstant(id: string) {
+        const entry = pendingInstants.value.find((item) => item.uid === id);
+        if (!entry) return;
+        pushHistory();
+        pendingInstants.value = pendingInstants.value.filter((item) => item.uid !== id);
+        say(`获得即时奖励（来自「${entry.source}」）`);
+        applyInstant(entry.effect);
+    }
+
+    /** 任务 1「炫耀罢了」：忽略 1 个待处理的即时奖励（来自不同敌人累计 2 个即完成） */
+    function ignoreInstant(id: string) {
+        const entry = pendingInstants.value.find((item) => item.uid === id);
+        if (!entry) return;
+        pushHistory();
+        pendingInstants.value = pendingInstants.value.filter((item) => item.uid !== id);
+        const fresh = !ignoredInstantCards.value.includes(entry.cardNo);
+        if (fresh) ignoredInstantCards.value = [...ignoredInstantCards.value, entry.cardNo];
+        say(
+            `忽略即时奖励（来自「${entry.source}」）${fresh ? `· 已忽略 ${ignoredInstantCards.value.length}/2` : "· 同一敌人只算一次"}`,
+        );
+        if (fresh && ignoredInstantCards.value.length >= 2) advanceTask(1);
+    }
+
     /** 每轮开始时触发的持续性物品（云土盾牌） */
     function applyRoundStartItems() {
         for (const item of inventory.value) {
@@ -1550,7 +1780,9 @@ export const useStrongGame = defineStore("strongGame", () => {
             return;
         }
         const ids = new Set(dice.map((die) => die.id));
+        // 骰子可能还在投入区（英雄技能在消耗环节之前结算），两处都要摘掉，否则会多出骰子
         spent.value = spent.value.filter((die) => !ids.has(die.id));
+        invested.value = invested.value.filter((die) => !ids.has(die.id));
         pool.value = [
             ...pool.value,
             ...dice.map((die) => ({ ...die, face: null, used: false })),
@@ -1617,7 +1849,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             if (card.item) {
                 if (inventory.value.length < inventoryCap.value) {
                     inventory.value = [...inventory.value, card.item];
-                    say(`　取得物品「${card.item.name}」`);
+                    say(`取得物品「${card.item.name}」`);
                 } else {
                     pendingItems.value = [...pendingItems.value, card.item];
                 }
@@ -1645,13 +1877,53 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (phase.value === "settle" && settleStep.value === 5) runSettlement();
     }
 
+    /** 结算第 5 步：收下 1 个待收物品（库存满了要先腾位置） */
+    function takePendingItem(index: number) {
+        const item = pendingItems.value[index];
+        if (!item) return;
+        if (inventory.value.length >= inventoryCap.value) {
+            notify("库存已满：先使用或丢弃一件物品，再收下这件");
+            return;
+        }
+        pushHistory();
+        inventory.value = [...inventory.value, item];
+        pendingItems.value = pendingItems.value.filter((_, i) => i !== index);
+        say(`收下物品「${item.name}」`);
+        if (phase.value === "settle" && settleStep.value === 5) runSettlement();
+    }
+
+    /** 结算第 5 步：一次收下全部待收物品（放得下才行） */
+    function takeAllPendingItems() {
+        if (!pendingItems.value.length) return;
+        if (inventory.value.length + pendingItems.value.length > inventoryCap.value) {
+            notify("库存空间不足，无法全部收下");
+            return;
+        }
+        pushHistory();
+        const names = pendingItems.value.map((item) => item.name).join("、");
+        inventory.value = [...inventory.value, ...pendingItems.value];
+        pendingItems.value = [];
+        say(`收下全部物品：${names}`);
+        if (phase.value === "settle" && settleStep.value === 5) runSettlement();
+    }
+
+    /** 结算第 5 步：放弃全部待收物品 */
+    function discardAllPendingItems() {
+        if (!pendingItems.value.length) return;
+        pushHistory();
+        const names = pendingItems.value.map((item) => item.name).join("、");
+        pendingItems.value = [];
+        say(`放弃物品奖励：${names}`);
+        if (phase.value === "settle" && settleStep.value === 5) runSettlement();
+    }
+
     /** 丢弃「还没收进库存」的物品（结算第 5 步的待收物品） */
     function discardPendingItem(index: number) {
         const item = pendingItems.value[index];
         if (!item) return;
         pushHistory();
         pendingItems.value = pendingItems.value.filter((_, i) => i !== index);
-        say(`丢弃待收物品「${item.name}」`);
+        say(`放弃待收物品「${item.name}」`);
         if (phase.value === "settle" && settleStep.value === 5) runSettlement();
     }
 
@@ -1680,6 +1952,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         task.status = "done";
         say(`完成任务「${task.name}」（${next}/${task.goal}）`);
         notify(`任务「${task.name}」完成`);
+        // 任务 10 的标记随任务结束一起解除
+        if (task.no === 10) markedPile.value = null;
         const nextTask = currentTask.value;
         if (nextTask) say(`当前任务：${nextTask.name}`);
     }
@@ -1703,6 +1977,7 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (!current) return;
         pushHistory();
         current.status = "abandoned";
+        if (current.no === 10) markedPile.value = null;
         say(`放弃任务「${current.name}」`);
     }
 
@@ -1735,7 +2010,7 @@ export const useStrongGame = defineStore("strongGame", () => {
         activatedThisRound.value = 0;
         pendingPicks.value = picked.skulls + unfinishedTasks.value;
         phase.value = "activate";
-        say(`终局：头目「${picked.name}」登场（力量 ${picked.power} · 承受 ${picked.counter}）`);
+        say(`终局：头目「${picked.name}」登场`);
         if (pendingPicks.value > 0) {
             say(
                 `还需激活 ${picked.skulls} 名仆从${unfinishedTasks.value
@@ -1801,6 +2076,14 @@ export const useStrongGame = defineStore("strongGame", () => {
         activatedThisRound,
         forcedTops,
         cleanupPending,
+        pendingReturnColor,
+        pendingReturnCrit,
+        pendingInstants,
+        ignoredInstantCards,
+        cleanupPicked,
+        cleanupQuota,
+        cleanupCandidates,
+        markedPile,
         piles,
         pileTops,
         bossDeck,
@@ -1839,10 +2122,20 @@ export const useStrongGame = defineStore("strongGame", () => {
         settleNext,
         recoverPick,
         cleanupDiscard,
+        endCleanupEarly,
+        consumeCrit,
+        markPile,
+        takeInstant,
+        ignoreInstant,
+        chooseReturnColor,
+        confirmReturnCrit,
         useItem,
         fireLaser,
         discardItem,
         discardPendingItem,
+        takePendingItem,
+        takeAllPendingItems,
+        discardAllPendingItems,
         completeTask,
         abandonTask,
         enterEndgame,

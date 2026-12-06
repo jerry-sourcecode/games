@@ -192,10 +192,10 @@ function skipMarkFlip() {
 			v-if="habits.skillLevel('surge') > 0"
 			class="mb-3 rounded-xl border border-rose-400/25 bg-rose-400/[0.07] px-3 py-2">
 			<div class="flex items-center justify-between gap-2">
-				<p class="text-[11px] tracking-[0.16em] text-rose-300/70">
+				<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-rose-300/70">
 					狂战士
 				</p>
-				<span class="text-[11px] text-white/45 tabular-nums">
+				<span class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
 					怒气值：{{ habits.surgeRage }}
 				</span>
 			</div>
@@ -205,24 +205,24 @@ function skipMarkFlip() {
 			v-if="habits.skillLevel('mark') > 0 && habits.step === 3"
 			class="mb-3 rounded-xl border border-violet-400/25 bg-violet-400/[0.07] px-3 py-2">
 			<div class="flex items-center justify-between gap-2">
-				<p class="text-[11px] tracking-[0.16em] text-violet-300/70">
+				<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-violet-300/70">
 					标要
 				</p>
 				<span
 					v-if="habits.markPicking"
-					class="text-[11px] text-white/45 tabular-nums">
+					class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
 					已选 {{ habits.markPicked.length }} /
 					{{ habits.markPickCount }}
 				</span>
 				<span
 					v-else-if="importantInfo"
-					class="text-[11px] text-white/45 tabular-nums">
+					class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
 					剩 {{ importantInfo.turns }} 回合
 				</span>
 			</div>
 
 			<template v-if="habits.markFlipPending">
-				<p class="mt-1 text-[11.5px] leading-5 text-white/45">
+				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
 					重要习惯已转为普通：点击 1 个{{
 						habits.markFlipNature === "Good" ? "好习惯" : "坏习惯"
 					}}翻面。
@@ -238,7 +238,7 @@ function skipMarkFlip() {
 			</template>
 
 			<template v-else-if="habits.markPicking">
-				<p class="mt-1 text-[11.5px] leading-5 text-white/45">
+				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
 					点击卡牌挑选 {{ habits.markPickCount }} 个候选，随机 1
 					个成为重要习惯。
 				</p>
@@ -265,7 +265,7 @@ function skipMarkFlip() {
 			</template>
 
 			<template v-else-if="importantInfo">
-				<p class="mt-1 text-[11.5px] leading-5 text-white/45">
+				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
 					第 {{ importantInfo.row }} 行第 {{ importantInfo.col }}
 					列的习惯是重要习惯。
 				</p>
@@ -285,7 +285,7 @@ function skipMarkFlip() {
 
 			<p
 				v-if="habits.markNotice"
-				class="mt-1.5 text-[11.5px] leading-5 text-violet-100/70">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-violet-100/70">
 				{{ habits.markNotice }}
 			</p>
 		</div>
@@ -293,7 +293,7 @@ function skipMarkFlip() {
 			<div
 				v-if="habits.swapFrom != null"
 				class="my-3 flex flex-col gap-2 rounded-xl border border-sky-400/25 bg-sky-400/[0.08] px-2 py-2.5">
-				<p class="text-[12.5px] leading-6 text-sky-100/75">
+				<p class="text-[calc(12.5px*var(--ui-fs))] leading-6 text-sky-100/75">
 					您已选中
 					<b>{{
 						habitsText[
@@ -316,7 +316,7 @@ function skipMarkFlip() {
 			<div
 				v-else-if="habits.coverFrom != null"
 				class="my-3 flex flex-col gap-2 rounded-xl border border-sky-400/25 bg-sky-400/[0.08] px-3 py-2.5">
-				<p class="text-[12.5px] leading-6 text-sky-100/75">
+				<p class="text-[calc(12.5px*var(--ui-fs))] leading-6 text-sky-100/75">
 					协防：已保护
 					<b>{{
 						habitsText[
@@ -403,7 +403,7 @@ function skipMarkFlip() {
 
 			<p
 				v-if="habits.enemySkip > 0"
-				class="mb-2 rounded-xl border border-violet-400/25 bg-violet-400/[0.08] px-3 py-2 text-[12px] leading-6 text-violet-100/75">
+				class="mb-2 rounded-xl border border-violet-400/25 bg-violet-400/[0.08] px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-6 text-violet-100/75">
 				敌方将跳过其下一次行动回合{{
 					habits.enemySkip > 1
 						? `（累计 ${habits.enemySkip} 次）`
@@ -413,19 +413,19 @@ function skipMarkFlip() {
 
 			<p
 				v-if="habits.surgeNotice"
-				class="mb-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.08] px-3 py-2 text-[12px] leading-6 text-rose-100/80">
+				class="mb-2 rounded-xl border border-rose-400/25 bg-rose-400/[0.08] px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-6 text-rose-100/80">
 				{{ habits.surgeNotice }}
 			</p>
 
 			<p
 				v-if="habits.vigilNotice"
-				class="mb-2 rounded-xl border border-teal-400/25 bg-teal-400/[0.08] px-3 py-2 text-[12px] leading-6 text-teal-100/80">
+				class="mb-2 rounded-xl border border-teal-400/25 bg-teal-400/[0.08] px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-6 text-teal-100/80">
 				{{ habits.vigilNotice }}
 			</p>
 
 			<p
 				v-if="habits.anchorTarget != null"
-				class="mb-2 rounded-xl border border-cyan-400/25 bg-cyan-400/[0.08] px-3 py-2 text-[12px] leading-6 text-cyan-100/75">
+				class="mb-2 rounded-xl border border-cyan-400/25 bg-cyan-400/[0.08] px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-6 text-cyan-100/75">
 				预言：敌方下一次标记将落在第
 				{{ habits.states.idxToPos(habits.anchorTarget)[0] }} 行第
 				{{ habits.states.idxToPos(habits.anchorTarget)[1] }} 列。
@@ -434,16 +434,16 @@ function skipMarkFlip() {
 
 		<p
 			v-if="habits.anchorNotice"
-			class="mb-3 rounded-xl border border-rose-400/30 bg-rose-400/[0.1] px-3 py-2 text-[12px] leading-6 text-rose-100/85">
+			class="mb-3 rounded-xl border border-rose-400/30 bg-rose-400/[0.1] px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-6 text-rose-100/85">
 			{{ habits.anchorNotice }}
 		</p>
 
 		<div class="flex items-center justify-between gap-3">
-			<h2 class="text-[14px] font-semibold tracking-wide text-white">
+			<h2 class="text-[calc(14px*var(--ui-fs))] font-semibold tracking-wide text-white">
 				游戏流程
 			</h2>
 			<span
-				class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11.5px] text-white/45 tabular-nums">
+				class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
 				{{ Math.min(habits.step + 1, steps.length) }} /
 				{{ steps.length }}
 			</span>
@@ -460,7 +460,7 @@ function skipMarkFlip() {
 							: 'opacity-80 hover:bg-white/[0.04]'
 					">
 					<span
-						class="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-semibold tabular-nums"
+						class="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[calc(11px*var(--ui-fs))] font-semibold tabular-nums"
 						:class="
 							index === habits.step
 								? 'border-emerald-400/50 bg-emerald-400/20 text-emerald-200'
@@ -470,7 +470,7 @@ function skipMarkFlip() {
 					</span>
 					<span class="min-w-0">
 						<span
-							class="block text-[13px] leading-6 font-medium"
+							class="block text-[calc(13px*var(--ui-fs))] leading-6 font-medium"
 							:class="
 								index === habits.step
 									? 'text-white'
@@ -480,7 +480,7 @@ function skipMarkFlip() {
 						</span>
 						<span
 							v-if="index === habits.step"
-							class="mt-0.5 block text-[12px] leading-[1.6] text-white/40">
+							class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-[1.6] text-white/40">
 							{{ step.detail }}
 						</span>
 					</span>
@@ -491,10 +491,10 @@ function skipMarkFlip() {
 		<div
 			v-if="steps[habits.step]?.tip"
 			class="mt-3 rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2.5">
-			<p class="text-[11px] tracking-[0.16em] text-emerald-300/70">
+			<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-emerald-300/70">
 				提示
 			</p>
-			<p class="mt-1 text-[12.5px] leading-[1.65] text-emerald-50/60">
+			<p class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-[1.65] text-emerald-50/60">
 				{{ steps[habits.step]?.tip }}
 			</p>
 		</div>

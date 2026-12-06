@@ -147,7 +147,11 @@ watch(moduleId, () => {
 <template>
 	<div
 		class="relative"
-		:class="playing ? 'lg:h-dvh lg:overflow-hidden' : 'min-h-dvh overflow-hidden'">
+		:class="
+			playing
+				? 'lg:h-dvh lg:overflow-hidden'
+				: 'min-h-dvh overflow-hidden'
+		">
 		<div class="pointer-events-none absolute inset-0 overflow-hidden">
 			<div
 				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-amber-500/12 blur-[130px]" />
@@ -163,7 +167,7 @@ watch(moduleId, () => {
 						? 'min-h-dvh max-w-6xl'
 						: 'min-h-dvh max-w-5xl'
 			">
-			<div class="mb-2 flex shrink-0 items-center">
+			<div class="mb-2 flex shrink-0 items-center gap-3">
 				<BackHome />
 			</div>
 			<main class="min-h-0 flex-1">
@@ -173,7 +177,7 @@ watch(moduleId, () => {
 					@start="started = true">
 					<p
 						v-if="!combinedRecords.length"
-						class="text-[13px] text-white/35">
+						class="text-[calc(13px*var(--ui-fs))] text-white/35">
 						还没有战绩。两个模组的对局记录都会汇总在这里。
 					</p>
 					<NDataTable
@@ -183,36 +187,38 @@ watch(moduleId, () => {
 				</GameIntro>
 
 				<section v-else-if="!moduleId" class="relative">
-					<div class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-						<h1 class="text-[19px] font-semibold">选择模组</h1>
-						<p class="mt-1 text-[12px] text-white/35">
-							《20 强》基础规则相同，每个模组有各自的敌人牌库与战役流程
-						</p>
+					<div
+						class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+						<h1
+							class="text-[calc(19px*var(--ui-fs))] font-semibold">
+							选择模组
+						</h1>
 						<div class="mt-3 grid gap-3 sm:grid-cols-2">
 							<button
 								type="button"
 								class="group overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition-colors hover:border-amber-300/50"
 								@click="moduleId = 'solar'">
-								<p class="text-[15px] font-semibold text-amber-200">太阳哨兵</p>
-								<p class="mt-0.5 text-[11.5px] text-white/40">
-									三条冲突牌堆、任务卡与头目；科幻虫群题材
+								<p
+									class="text-[calc(15px*var(--ui-fs))] font-semibold text-amber-200">
+									太阳哨兵
 								</p>
-								<p class="mt-1 text-[11px] text-white/25">17 颗骰子 · 45 张冲突卡 · 4 名头目 · 6 名英雄</p>
 							</button>
 							<button
 								type="button"
 								class="group overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition-colors hover:border-rose-300/50"
 								@click="moduleId = 'tmb'">
-								<p class="text-[15px] font-semibold text-rose-200">骸骨险境</p>
-								<p class="mt-0.5 text-[11.5px] text-white/40">
-									日期计数器、战斗序列与独裁者；Too Many Bones 题材
+								<p
+									class="text-[calc(15px*var(--ui-fs))] font-semibold text-rose-200">
+									骸骨险境
 								</p>
-								<p class="mt-1 text-[11px] text-white/25">1Pt / 5Pt 敌人堆 · 4 名独裁者 · 5 名基尔洛克</p>
 							</button>
 						</div>
 					</div>
 				</section>
-				<section v-else class="relative" :class="playing ? 'h-full' : ''">
+				<section
+					v-else
+					class="relative"
+					:class="playing ? 'h-full' : ''">
 					<StrongIndex
 						v-if="moduleId === 'solar'"
 						@playing="playing = $event" />

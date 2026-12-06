@@ -56,27 +56,27 @@ const emit = defineEmits<{
 
 				<span
 					v-if="forced === cardNo"
-					class="pointer-events-none absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10.5px] font-semibold text-white shadow"
+					class="pointer-events-none absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-white shadow"
 					:class="isBeachCard(cardNo) ? 'bg-sky-500/90' : 'bg-amber-500/90'">
 					必须立即打出
 				</span>
 
 				<span
 					v-else-if="isMonsterCard(cardNo)"
-					class="pointer-events-none absolute bottom-1 left-1 rounded bg-rose-500/90 px-1.5 py-0.5 text-[10.5px] font-semibold text-white shadow">
+					class="pointer-events-none absolute bottom-1 left-1 rounded bg-rose-500/90 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-white shadow">
 					破坏王
 				</span>
 
 				<span
 					v-else-if="isCzCard(cardNo)"
-					class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[10.5px] font-semibold text-white shadow">
+					class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/85 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-white shadow">
 					工地
 				</span>
 			</button>
 
 			<button
 				type="button"
-				class="absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border text-[13px] shadow-lg backdrop-blur transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
+				class="absolute -top-2.5 -right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border text-[calc(13px*var(--ui-fs))] shadow-lg backdrop-blur transition-colors after:absolute after:-inset-1.5 after:content-[''] focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
 				:class="
 					flips[cardNo]
 						? 'border-emerald-300/80 bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30'
@@ -97,7 +97,7 @@ const emit = defineEmits<{
 
 		<p
 			v-if="!hand.length"
-			class="py-6 text-center text-[13px] text-white/30">
+			class="py-6 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
 			手牌已空
 		</p>
 	</div>

@@ -212,7 +212,7 @@ const summary = computed<SummaryRow[]>(() => {
 								" />
 						</div>
 					</div>
-					<p class="mt-1.5 text-[12.5px] leading-6 text-white/40">
+					<p class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
 						{{ stageMeta.detail }}
 					</p>
 				</header>
@@ -227,16 +227,16 @@ const summary = computed<SummaryRow[]>(() => {
 								@click="pickMain(skill.key)">
 								<div class="flex items-center gap-2">
 									<span
-										class="text-[14.5px] font-semibold text-white">
+										class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white">
 										{{ skill.name }}
 									</span>
 									<span
-										class="rounded-full border border-emerald-400/35 bg-emerald-400/12 px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-emerald-200">
+										class="rounded-full border border-emerald-400/35 bg-emerald-400/12 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold text-emerald-200">
 										{{ levelLabel(2) }} 级
 									</span>
 								</div>
 								<p
-									class="mt-1.5 text-[12.5px] leading-[1.7] whitespace-pre-line text-white/50">
+									class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[1.7] whitespace-pre-line text-white/50">
 									{{ skill.levels[1] }}
 								</p>
 							</button>
@@ -250,16 +250,16 @@ const summary = computed<SummaryRow[]>(() => {
 								@click="skipMain">
 								<div class="flex items-center gap-2">
 									<span
-										class="text-[14.5px] font-semibold text-white/70">
+										class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/70">
 										不带主技能
 									</span>
 									<span
-										class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-white/45">
+										class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold text-white/45">
 										无
 									</span>
 								</div>
 								<p
-									class="mt-1.5 text-[12.5px] leading-[1.7] text-white/35">
+									class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[1.7] text-white/35">
 									本局不携带主技能。
 								</p>
 							</button>
@@ -278,11 +278,11 @@ const summary = computed<SummaryRow[]>(() => {
 								@click="pickSub(skill.key)">
 								<div class="flex items-center gap-2">
 									<span
-										class="text-[14.5px] font-semibold text-white">
+										class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white">
 										{{ skill.name }}
 									</span>
 									<span
-										class="rounded-full border px-1.5 py-0.5 text-[11px] leading-4 font-semibold"
+										class="rounded-full border px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold"
 										:class="
 											isMergeCandidate(skill.key)
 												? 'border-violet-300/50 bg-violet-300/15 text-violet-200'
@@ -296,7 +296,7 @@ const summary = computed<SummaryRow[]>(() => {
 									</span>
 								</div>
 								<p
-									class="mt-1.5 text-[12.5px] leading-[1.7] whitespace-pre-line"
+									class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[1.7] whitespace-pre-line"
 									:class="
 										isMergeCandidate(skill.key)
 											? 'text-violet-100/70'
@@ -310,7 +310,7 @@ const summary = computed<SummaryRow[]>(() => {
 								</p>
 								<p
 									v-if="isMergeCandidate(skill.key)"
-									class="mt-1.5 text-[11.5px] leading-5 text-violet-200/60">
+									class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-violet-200/60">
 									与主技能同名：选择此项将合并为 III
 									级，不再拥有独立副技能。
 								</p>
@@ -325,16 +325,16 @@ const summary = computed<SummaryRow[]>(() => {
 								@click="skipSub">
 								<div class="flex items-center gap-2">
 									<span
-										class="text-[14.5px] font-semibold text-white/70">
+										class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/70">
 										不带副技能
 									</span>
 									<span
-										class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-white/45">
+										class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold text-white/45">
 										无
 									</span>
 								</div>
 								<p
-									class="mt-1.5 text-[12.5px] leading-[1.7] text-white/35">
+									class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[1.7] text-white/35">
 									本局不携带副技能。
 								</p>
 							</button>
@@ -357,11 +357,11 @@ const summary = computed<SummaryRow[]>(() => {
 							<template v-if="item.kind === 'skill'">
 								<div class="flex items-center gap-2">
 									<span
-										class="text-[14.5px] font-semibold text-white">
+										class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white">
 										{{ item.name }}
 									</span>
 									<span
-										class="rounded-full border px-1.5 py-0.5 text-[11px] leading-4 font-semibold"
+										class="rounded-full border px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold"
 										:class="
 											item.merged
 												? 'border-violet-300/50 bg-violet-300/15 text-violet-200'
@@ -370,26 +370,26 @@ const summary = computed<SummaryRow[]>(() => {
 										{{ levelLabel(item.level) }} 级
 									</span>
 									<span
-										class="ml-auto text-[11.5px] text-white/30">
+										class="ml-auto text-[calc(11.5px*var(--ui-fs))] text-white/30">
 										{{ item.role }}
 									</span>
 								</div>
 								<p
-									class="mt-1.5 text-[12.5px] leading-[1.7] whitespace-pre-line text-white/55">
+									class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[1.7] whitespace-pre-line text-white/55">
 									{{ item.effect }}
 								</p>
 							</template>
 							<div v-else class="flex items-center gap-2">
 								<span
-									class="text-[14.5px] font-semibold text-white/60">
+									class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/60">
 									不带技能
 								</span>
 								<span
-									class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[11px] leading-4 font-semibold text-white/45">
+									class="rounded-full border border-white/15 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-4 font-semibold text-white/45">
 									无
 								</span>
 								<span
-									class="ml-auto text-[11.5px] text-white/30">
+									class="ml-auto text-[calc(11.5px*var(--ui-fs))] text-white/30">
 									{{ item.role }}
 								</span>
 							</div>
@@ -415,7 +415,7 @@ const summary = computed<SummaryRow[]>(() => {
 						@click="confirm">
 						开始对局
 					</n-button>
-					<span v-else class="text-[11.5px] text-white/25">
+					<span v-else class="text-[calc(11.5px*var(--ui-fs))] text-white/25">
 						请选择一个技能
 					</span>
 				</footer>

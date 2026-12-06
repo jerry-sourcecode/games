@@ -19,10 +19,10 @@ function backHome() {
 <template>
 	<button
 		type="button"
-		class="flex w-fit items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[12.5px] text-white/55 backdrop-blur transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+		class="flex w-fit items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 backdrop-blur transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 		:title="`回到${props.label}`"
 		@click="backHome">
-		<span aria-hidden="true" class="text-[14px] leading-none">←</span>
+		<span aria-hidden="true" class="text-[calc(14px*var(--ui-fs))] leading-none">←</span>
 		{{ props.label }}
 	</button>
 </template>

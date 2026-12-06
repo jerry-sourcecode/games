@@ -88,7 +88,7 @@ watch(
 
 			<div class="min-w-0 flex-1">
 				<p
-					class="text-[11px] tracking-[0.28em] text-white/30 uppercase">
+					class="text-[calc(11px*var(--ui-fs))] tracking-[0.28em] text-white/30 uppercase">
 					第 {{ defeated + 1 }}/{{ ENEMY_TOTAL }} 名
 				</p>
 
@@ -99,7 +99,7 @@ watch(
 
 				<div class="mt-2.5">
 					<div
-						class="flex items-baseline justify-between text-[12px]">
+						class="flex items-baseline justify-between text-[calc(12px*var(--ui-fs))]">
 						<span class="text-white/35">生命</span>
 						<span
 							class="font-semibold tabular-nums"
@@ -120,7 +120,7 @@ watch(
 				</div>
 
 				<div
-					class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+					class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[calc(12px*var(--ui-fs))]">
 					<span
 						class="inline-flex items-center gap-1 rounded-md border border-rose-400/30 bg-rose-500/10 px-2 py-1 text-rose-200/90">
 						反击伤害
@@ -129,7 +129,7 @@ watch(
 						}}</b>
 						<span
 							v-if="shield > 0"
-							class="text-[11px] text-rose-200/40 line-through tabular-nums">
+							class="text-[calc(11px*var(--ui-fs))] text-rose-200/40 line-through tabular-nums">
 							{{ enemy.attack }}
 						</span>
 					</span>

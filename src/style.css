@@ -3,6 +3,8 @@
 @layer base {
     :root {
         color-scheme: dark;
+        /* 全站字号倍率，由右下角「Aa」控件写入 */
+        --ui-fs: 1;
     }
 
     html,

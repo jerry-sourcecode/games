@@ -98,7 +98,7 @@ const exit = () => {
 						{{ meta.title }}
 					</h2>
 					<p
-						class="mt-2 max-w-[16rem] text-[13px] leading-6 text-white/45">
+						class="mt-2 max-w-[16rem] text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
 						{{ meta.detail }}
 					</p>
 				</div>
@@ -109,11 +109,11 @@ const exit = () => {
 					v-for="stat in stats"
 					:key="stat.label"
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-2 py-2.5">
-					<p class="text-[11px] tracking-[0.14em] text-white/30">
+					<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.14em] text-white/30">
 						{{ stat.label }}
 					</p>
 					<p
-						class="mt-1 text-[14px] font-medium text-white/85 tabular-nums">
+						class="mt-1 text-[calc(14px*var(--ui-fs))] font-medium text-white/85 tabular-nums">
 						{{ stat.value }}
 					</p>
 				</div>

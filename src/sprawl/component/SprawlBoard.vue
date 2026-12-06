@@ -422,7 +422,7 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 
 				<p
 					v-if="!placed.length"
-					class="absolute inset-0 grid place-items-center text-[13px] text-white/30">
+					class="absolute inset-0 grid place-items-center text-[calc(13px*var(--ui-fs))] text-white/30">
 					还没有城市
 				</p>
 			</div>
@@ -433,7 +433,7 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 			class="absolute top-1.5 right-1.5 z-20 flex items-center gap-0.5 rounded-full border border-white/10 bg-black/60 p-0.5 backdrop-blur">
 			<button
 				type="button"
-				class="grid h-7 w-7 place-items-center rounded-full text-[14px] text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="grid h-7 w-7 place-items-center rounded-full text-[calc(14px*var(--ui-fs))] text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				title="缩小"
 				aria-label="缩小"
 				@click="setZoom(zoom / 1.2)">
@@ -441,14 +441,14 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 			</button>
 			<button
 				type="button"
-				class="min-w-12 rounded-full px-1 py-1 text-[11.5px] font-medium text-white/55 tabular-nums transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="min-w-12 rounded-full px-1 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-white/55 tabular-nums transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				title="恢复铺满"
 				@click="resetZoom">
 				{{ zoomLabel }}
 			</button>
 			<button
 				type="button"
-				class="grid h-7 w-7 place-items-center rounded-full text-[14px] text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="grid h-7 w-7 place-items-center rounded-full text-[calc(14px*var(--ui-fs))] text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				title="放大"
 				aria-label="放大"
 				@click="setZoom(zoom * 1.2)">
