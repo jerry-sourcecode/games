@@ -12,6 +12,8 @@ export interface TmbRecord {
 	win: boolean;
 	/** 完成的独裁者遭遇数 */
 	dictatorEncounters: number;
+	/** 本局使用的难度等级 */
+	level?: number;
 }
 
 const MAX_RECORDS = 50;

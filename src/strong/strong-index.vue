@@ -473,7 +473,7 @@ function confirmUseItem(index: number) {
 				</div>
 
 				<div
-					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:overflow-hidden">
+					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 骰子 -->
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">

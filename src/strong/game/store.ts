@@ -45,6 +45,8 @@ export interface ActiveCard {
     colors: DieColor[];
     /** 本应用环节已被应用过几颗骰子 */
     applied: number;
+    /** 本场交战已被「月食发生器」无视效果的卡 */
+    effectsIgnored?: boolean;
     ongoing?: string;
     followup?: string;
     special?: string;
@@ -74,6 +76,7 @@ interface Snapshot {
     pendingPicks: number;
     activatedThisRound: number;
     cleanupPending: boolean;
+    pendingItemTarget?: { index: number; kind: "setLife" | "ignoreEnemy" } | null;
     pendingReturnColor?: { color: DieColor; count: number; returned: number }[] | null;
     pendingReturnCrit?: DieState[] | null;
     ignoredInstantCards?: number[];
@@ -159,6 +162,10 @@ export const useStrongGame = defineStore("strongGame", () => {
     const activatedThisRound = ref(0);
     /** 清理环节等待玩家选择要弃置的牌堆 */
     const cleanupPending = ref(false);
+    /** 物品需要选目标（探测天线 / 月食发生器） */
+    const pendingItemTarget = ref<
+        { index: number; kind: "setLife" | "ignoreEnemy" } | null
+    >(null);
     /** 伊索德「绿色能源」：等待玩家选择归还所依据的骰子颜色 */
     const pendingReturnColor = ref<
         { color: DieColor; count: number; returned: number }[] | null
@@ -262,7 +269,11 @@ export const useStrongGame = defineStore("strongGame", () => {
     );
     /** 本轮生效的机械化规则 */
     const rules = computed<CombatRules>(() =>
-        mergeRules(active.value.filter((card) => !card.defeated).map((card) => card.no)),
+        mergeRules(
+            active.value
+                .filter((card) => !card.defeated && !card.effectsIgnored)
+                .map((card) => card.no),
+        ),
     );
     const throwsLeft = computed(() => Math.max(0, strategyRate.value - throwsUsed.value));
 
@@ -307,8 +318,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     /* ---------- 快照 ---------- */
     function snapshot(): Snapshot {
         return {
-            hp: hp.value,
-            round: round.value,
+            hp: hp.value,            round: round.value,
             phase: phase.value,
             settleStep: settleStep.value,
             throwsUsed: throwsUsed.value,
@@ -318,6 +328,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             pendingPicks: pendingPicks.value,
             activatedThisRound: activatedThisRound.value,
             cleanupPending: cleanupPending.value,
+            pendingItemTarget: pendingItemTarget.value ? { ...pendingItemTarget.value } : null,
             pendingReturnColor: pendingReturnColor.value
                 ? pendingReturnColor.value.map((option) => ({ ...option }))
                 : null,
@@ -369,6 +380,7 @@ export const useStrongGame = defineStore("strongGame", () => {
         pendingPicks.value = state.pendingPicks;
         activatedThisRound.value = state.activatedThisRound;
         cleanupPending.value = state.cleanupPending;
+        pendingItemTarget.value = state.pendingItemTarget ?? null;
         pendingReturnColor.value = state.pendingReturnColor
             ? state.pendingReturnColor.map((option) => ({ ...option }))
             : null;
@@ -609,6 +621,7 @@ export const useStrongGame = defineStore("strongGame", () => {
         pendingPicks.value = 1;
         activatedThisRound.value = 0;
         cleanupPending.value = false;
+        pendingItemTarget.value = null;
         pendingReturnColor.value = null;
         pendingReturnCrit.value = null;
         heroBeforeSpendDone.value = false;
@@ -764,14 +777,22 @@ export const useStrongGame = defineStore("strongGame", () => {
 
     async function throwOnTable(dice: DieState[], isReroll: boolean): Promise<boolean> {
         const rule = rules.value;
+        // 吐真剂：可以用「保留已有命中」的方式重掷
+        const keepHits =
+            isReroll &&
+            (inventory.value.some((item) => item.effect?.kind === "keepHits") ||
+                pendingItems.value.some((item) => item.effect?.kind === "keepHits"));
         const ids = dice.map((die) => die.id);
         const requests: DiceRollRequest[] = dice.map((die) => {
             const keepMiss = isReroll && rule.noRerollMisses && die.face === "miss";
-            const index = keepMiss
-                ? Math.max(0, DIE_FACES[die.color].indexOf("miss"))
-                : Math.floor(Math.random() * 6);
+            const keepHit = keepHits && die.face !== null && damageOf(die.face) > 0;
+            const index =
+                keepMiss || keepHit
+                    ? Math.max(0, DIE_FACES[die.color].indexOf(die.face ?? "miss"))
+                    : Math.floor(Math.random() * 6);
             return { color: die.color, value: index + 1 };
         });
+        if (keepHits) say("吐真剂：已有的命中结果不重掷");
         return rollDiceTable(requests, (landed) => {
             ids.forEach((id, index) => {
                 const die = invested.value.find((item) => item.id === id);
@@ -921,6 +942,18 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (phase.value !== "strategy") return;
         const die = invested.value.find((item) => item.id === dieId);
         if (!die || die.used) return;
+        // 孤蜂 2 号：应用暴击前必须先消耗 1 个未应用的普通命中
+        if (die.face === "crit" && active.value.some((card) => card.no === 15 && !card.defeated)) {
+            const cost = invested.value.find(
+                (item) => item.id !== dieId && !item.used && item.face === "hit",
+            );
+            if (!cost) {
+                notify("孤蜂 2 号：应用暴击前必须先消耗 1 个未应用的普通命中");
+                return;
+            }
+            cost.used = true;
+            say(`孤蜂 2 号：先消耗 1 个未应用的普通命中（${DIE_COLOR_NAME[cost.color]}骰）`);
+        }
         const target = findCard(targetUid);
         if (!target) return;
         const damage = effectiveDamage(die, target);
@@ -1078,6 +1111,17 @@ export const useStrongGame = defineStore("strongGame", () => {
             if (own.selfDiscardOnHit !== undefined && hits >= own.selfDiscardOnHit) return true;
             return false;
         });
+        // 孤蜂：按未命中数量重掷等量命中
+        if (active.value.some((card) => card.no === 41 && !card.defeated)) {
+            const reroll = invested.value
+                .filter((die) => !die.used && damageOf(die.face) > 0)
+                .slice(0, misses);
+            for (const die of reroll) {
+                const faces = DIE_FACES[die.color];
+                die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+            }
+            if (reroll.length) say(`孤蜂：重掷 ${reroll.length} 颗命中骰子`);
+        }
         if (!doomed.length) return;
         active.value = active.value.filter((card) => !doomed.includes(card));
         for (const card of doomed) say(`${card.name} 触发条件退场（不获得奖励）`);
@@ -1141,7 +1185,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             return;
         }
         if (no === 35) {
-            // 食髓蝗虫：未被击败则放回牌堆顶，奖励改为一次性
+            // 食髓蝗虫：未被击败则放回牌堆顶，其奖励改为「激活数 -1」的一次性物品
             if (card.defeated) return;
             const def = ENEMIES.find((enemy) => enemy.no === no);
             if (!def) return;
@@ -1150,11 +1194,19 @@ export const useStrongGame = defineStore("strongGame", () => {
                 .sort((a, b) => a.size - b.size)[0]?.index;
             if (pileIndex === undefined) return;
             piles.value[pileIndex] = [
-                { ...def, item: { ...(def.item ?? { name: "食髓蝗虫", text: "", once: true }), once: true } },
+                {
+                    ...def,
+                    item: {
+                        name: "月球凋零",
+                        text: "在激活期间，你需要激活的敌人减少 1 名（至少为 1 名）。",
+                        once: true,
+                        effect: { kind: "reducePicks", amount: 1 },
+                    },
+                },
                 ...piles.value[pileIndex]!,
             ];
             active.value = active.value.filter((item) => item.uid !== card.uid);
-            say(`放回牌堆 ${pileIndex + 1} 顶部（奖励改为一次性）`);
+            say("放回牌堆顶部：其奖励现在变为一次性「激活数 -1」");
             return;
         }
         if (no === 39) {
@@ -1173,6 +1225,21 @@ export const useStrongGame = defineStore("strongGame", () => {
                 index += 1;
                 if (index > total * 3) break;
             }
+            return;
+        }
+        if (no === 36) {
+            // 终极蜘蛛兽：翻开最顶部的头目卡（终局中忽略）
+            if (endgame.value) {
+                say("　终局中忽略此效果");
+                return;
+            }
+            const next = bossDeck.value.shift();
+            if (!next) {
+                say("　头目牌堆已空");
+                return;
+            }
+            boss.value = next;
+            say(`　重新翻开头目卡「${next.name}」`);
             return;
         }
         if (no === 42) {
@@ -1205,8 +1272,18 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (hp.value < 1) finish("lose");
     }
 
-    function discardTop(pileIndexes: number[], count: number) {
-        for (const index of pileIndexes) {
+    /** 从任意一个牌堆顶部弃置 1 张非强制卡（即时奖励用） */
+    function discardNonForcedTop(reason: string) {
+        const index = piles.value.findIndex((pile) => pile[0] && !pile[0].forced);
+        if (index < 0) {
+            say(`${reason}：三个牌堆顶部都是强制敌人，无法弃置`);
+            return;
+        }
+        const removed = piles.value[index]?.shift();
+        if (removed) say(`${reason}：弃置牌堆 ${index + 1} 顶部「${removed.name}」`);
+    }
+
+    function discardTop(pileIndexes: number[], count: number) {        for (const index of pileIndexes) {
             const pile = piles.value[index];
             if (!pile?.length) continue;
             const removed = pile.splice(0, count);
@@ -1347,6 +1424,43 @@ export const useStrongGame = defineStore("strongGame", () => {
             return;
         }
         runSettlement();
+    }
+
+    /** 物品需要选目标：可选敌人（等级 1/2，未击败） */
+    const itemTargetCards = computed(() =>
+        aliveCards.value.filter((card) => !card.isBoss),
+    );
+
+    /** 探测天线 / 月食发生器：选定目标 */
+    function resolveItemTarget(cardUid: string) {
+        const pending = pendingItemTarget.value;
+        if (!pending) return;
+        const item = inventory.value[pending.index];
+        const card = active.value.find((entry) => entry.uid === cardUid);
+        if (!item || !card) return;
+        pushHistory();
+        if (pending.kind === "setLife") {
+            if (!pool.value.length) {
+                notify("骰池里没有骰子可以支付");
+                return;
+            }
+            const paid = pool.value[0]!;
+            pool.value = pool.value.slice(1);
+            spent.value = [...spent.value, { ...paid, face: null, used: false }];
+            const value = item.effect?.kind === "setEnemyLife" ? item.effect.value : 2;
+            card.power = Math.min(card.maxPower, value);
+            say(`探测天线：消耗 1 颗骰子，「${card.name}」生命变为 ${card.power}`);
+        } else {
+            card.effectsIgnored = true;
+            say(`月食发生器：本场交战无视「${card.name}」的效果`);
+        }
+        inventory.value = inventory.value.filter((_, i) => i !== pending.index);
+        pendingItemTarget.value = null;
+        if (phase.value === "settle" && settleStep.value === 5) runSettlement();
+    }
+
+    function cancelItemTarget() {
+        pendingItemTarget.value = null;
     }
 
     /** 清理环节：从指定牌堆弃置顶部卡（任务 5 可再从另一个牌堆补 1 张） */
@@ -1557,6 +1671,24 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (!item) return;
         const effect = item.effect;
 
+        // 腐毒螳螂：在场时不可使用物品
+        if (aliveCards.value.some((card) => card.no === 22)) {
+            notify("腐毒螳螂在场：本场交战不可使用物品");
+            return;
+        }
+
+        // 月球凋零只在激活阶段、且本轮确实要激活 2 名以上时才有意义
+        if (effect?.kind === "reducePicks") {
+            if (phase.value !== "activate") {
+                notify("「月球凋零」只能在激活阶段使用");
+                return;
+            }
+            if (pendingPicks.value <= 1) {
+                notify("本轮本来只需激活 1 名敌人，无法再减少");
+                return;
+            }
+        }
+
         // 持续性物品的主动效果：未命中 → 普通命中（回溯一次两颗同色）
         if (effect?.kind === "convertMiss") {
             const used = itemUses.value[item.name] ?? 0;
@@ -1622,7 +1754,7 @@ export const useStrongGame = defineStore("strongGame", () => {
 
         pushHistory();
         say(`使用物品「${item.name}」：${item.text}`);
-        applyItemEffect(effect);
+        applyItemEffect(effect, index);
         if (item.once) {
             inventory.value = inventory.value.filter((_, i) => i !== index);
             advanceTask(3);
@@ -1655,6 +1787,23 @@ export const useStrongGame = defineStore("strongGame", () => {
         }
         if (effect.kind === "heal") {
             healHero(effect.amount);
+            return;
+        }
+        if (effect.kind === "healRecover") {
+            healHero(effect.heal);
+            const dice = spent.value.slice(0, effect.recover);
+            if (dice.length) returnToPool(dice, `即时奖励：恢复 ${dice.length} 颗骰子`);
+            return;
+        }
+        if (effect.kind === "recoverAndDiscard") {
+            const dice = spent.value.slice(0, effect.amount);
+            if (dice.length) returnToPool(dice, `即时奖励：恢复 ${dice.length} 颗骰子`);
+            discardNonForcedTop("即时奖励");
+            return;
+        }
+        if (effect.kind === "healAndDiscard") {
+            healHero(effect.amount);
+            discardNonForcedTop("即时奖励");
             return;
         }
         returnToPool(spent.value.slice(0, effect.amount), `即时奖励：恢复 ${effect.amount} 颗骰子`);
@@ -1791,7 +1940,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     }
 
     /** 自动结算物品效果（没有 effect 的物品按卡面文字人工处理） */
-    function applyItemEffect(effect?: ItemEffect) {
+    function applyItemEffect(effect?: ItemEffect, index = -1) {
         if (!effect) return;
         if (effect.kind === "heal") healHero(effect.amount);
         else if (effect.kind === "healPerEnemy") healHero(aliveCards.value.length);
@@ -1865,6 +2014,38 @@ export const useStrongGame = defineStore("strongGame", () => {
                 round: phase.value === "settle" ? round.value + 1 : round.value,
             };
             say(`本场交战${DIE_COLOR_NAME[effect.color]}命中造成 ${effect.damage} 点伤害`);
+        } else if (effect.kind === "reducePicks") {
+            const before = pendingPicks.value;
+            pendingPicks.value = Math.max(1, before - effect.amount);
+            say(
+                before > pendingPicks.value
+                    ? `月球凋零：本轮还需激活的敌人 -${before - pendingPicks.value}（现在 ${pendingPicks.value} 名）`
+                    : `月球凋零：本轮已经只需激活 ${before} 名，无法再减少`,
+            );
+        } else if (effect.kind === "rollSpentHits") {
+            // 太空寿司：投掷所有已消耗骰子，命中的收回骰池
+            if (!spent.value.length) {
+                say("消耗区没有骰子");
+                return;
+            }
+            const recovered: DieState[] = [];
+            for (const die of [...spent.value]) {
+                const faces = DIE_FACES[die.color];
+                const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                if (damageOf(face) > 0) recovered.push(die);
+            }
+            if (recovered.length) {
+                const ids = new Set(recovered.map((die) => die.id));
+                spent.value = spent.value.filter((die) => !ids.has(die.id));
+                pool.value = [...pool.value, ...recovered.map((die) => ({ ...die, face: null, used: false }))];
+            }
+            say(`太空寿司：投掷 ${recovered.length === 0 ? "全部" : ""}已消耗骰子，恢复 ${recovered.length} 颗`);
+        } else if (effect.kind === "setEnemyLife") {
+            pendingItemTarget.value = { index, kind: "setLife" };
+        } else if (effect.kind === "ignoreEnemy") {
+            pendingItemTarget.value = { index, kind: "ignoreEnemy" };
+        } else if (effect.kind === "keepHits") {
+            say("吐真剂：掷骰时会保留已有的命中结果");
         }
     }
 
@@ -2078,6 +2259,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         cleanupPending,
         pendingReturnColor,
         pendingReturnCrit,
+        pendingItemTarget,
+        itemTargetCards,
         pendingInstants,
         ignoredInstantCards,
         cleanupPicked,
@@ -2129,6 +2312,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         ignoreInstant,
         chooseReturnColor,
         confirmReturnCrit,
+        resolveItemTarget,
+        cancelItemTarget,
         useItem,
         fireLaser,
         discardItem,

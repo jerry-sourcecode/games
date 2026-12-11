@@ -146,7 +146,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         const ids = new Set(pool.map((card) => card.id));
         discard.value = discard.value.filter((card) => !ids.has(card.id));
         drawPile.value.push(...pool);
-        pushLog(`♥ 治疗：${pool.length} 张牌压到摸牌堆底部（随机）`, "info");
+        pushLog(`♥ 治疗：${pool.length} 张牌压到摸牌堆底部`, "info");
     }
 
     /* ---------- 开局 / 存档 ---------- */

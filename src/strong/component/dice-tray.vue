@@ -44,16 +44,20 @@ const emit = defineEmits<{
 }>();
 
 const small = computed(() => (props.compact ? "13.5px" : "14px"));
-const appliedCount = computed(() => props.invested.filter((die) => die.used).length);
+const appliedCount = computed(
+	() => props.invested.filter((die) => die.used).length,
+);
+
+/** 骰池按颜色分组；固定按 黄/绿/蓝/紫/红 的顺序渲染，某色全部投入后行也不会消失 */
+const DIE_COLORS: DieColor[] = ["yellow", "green", "blue", "purple", "red"];
 
 const poolByColor = computed(() => {
-	const groups = new Map<string, DieState[]>();
+	const groups = new Map<DieColor, DieState[]>();
+	for (const color of DIE_COLORS) groups.set(color, []);
 	for (const die of props.pool) {
-		const list = groups.get(die.color) ?? [];
-		list.push(die);
-		groups.set(die.color, list);
+		groups.get(die.color)?.push(die);
 	}
-	return [...groups.entries()];
+	return groups;
 });
 
 function blockedReason(die: DieState) {
@@ -67,8 +71,10 @@ function blockedReason(die: DieState) {
 
 <template>
 	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-		<p class="tracking-wide text-white/45" :style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
-			骰池（点击投入）
+		<p
+			class="tracking-wide text-white/45"
+			:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
+			骰池
 		</p>
 		<div class="mt-2 flex flex-col gap-1.5">
 			<div
@@ -78,31 +84,40 @@ function blockedReason(die: DieState) {
 				<span
 					class="w-4 text-white/40"
 					:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
-					{{ DIE_META[color as DieColor].label }}
+					{{ DIE_META[color].label }}
 				</span>
-				<div class="flex flex-wrap gap-1">
+				<div class="flex flex-wrap items-center gap-1">
 					<button
 						v-for="die in dice"
 						:key="die.id"
 						type="button"
 						class="grid h-6 w-6 place-items-center rounded border font-bold disabled:opacity-40"
-						:class="[
-							DIE_META[color as DieColor].chip,
-							DIE_META[color as DieColor].border,
-						]"
-						:style="{ fontSize: `calc(${compact ? '14px' : '14.5px'}*var(--ui-fs))` }"
+						:class="DIE_META[color].border"
+						:style="{
+							backgroundColor: DIE_META[color].bg,
+							color: DIE_META[color].fg,
+							fontSize: `calc(${compact ? '14px' : '14.5px'}*var(--ui-fs))`,
+						}"
 						:disabled="!!blockedReason(die)"
 						:title="blockedReason(die) ?? ''"
 						@click="emit('pool-click', die)">
-						{{ DIE_META[color as DieColor].hits }}
+						{{ DIE_META[color].hits }}
 					</button>
+					<span
+						v-if="!dice.length"
+						class="text-white/20"
+						:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
+						已全部投入
+					</span>
 				</div>
 			</div>
 		</div>
 	</div>
 
 	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-		<p class="tracking-wide text-white/45" :style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
+		<p
+			class="tracking-wide text-white/45"
+			:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
 			{{ investedTitle }}
 		</p>
 		<div v-if="invested.length" class="mt-2 flex flex-wrap gap-1">
@@ -110,14 +125,15 @@ function blockedReason(die: DieState) {
 				v-for="die in invested"
 				:key="die.id"
 				type="button"
-				class="grid h-7 w-7 place-items-center overflow-hidden rounded border"
+				class="relative grid h-7 w-7 place-items-center overflow-hidden rounded border"
 				:class="[
 					selected.includes(die.id)
 						? 'ring-2 ring-amber-300'
-						: 'border-white/20',
-					die.used ? 'opacity-35' : '',
+						: DIE_META[die.color].border,
+					die.used ? 'opacity-75' : '',
 				]"
 				:style="{ backgroundColor: DIE_META[die.color].bg }"
+				:title="die.used ? '已经应用过了' : DIE_META[die.color].label"
 				@click="emit('invested-click', die)">
 				<img
 					v-if="die.face && !rolling"
@@ -135,6 +151,12 @@ function blockedReason(die: DieState) {
 					class="text-white/70"
 					:style="{ fontSize: `calc(13px*var(--ui-fs))` }">
 					{{ DIE_META[die.color].label }}
+				</span>
+				<span
+					v-if="die.used && !rolling"
+					class="absolute inset-0 grid place-items-center bg-black/50 font-bold text-emerald-300"
+					:style="{ fontSize: `calc(14px*var(--ui-fs))` }">
+					✓
 				</span>
 			</button>
 		</div>

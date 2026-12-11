@@ -137,13 +137,18 @@ export function encounterKindLabel(kind: EncounterKind) {
 }
 
 /**
- * 遭遇卡美术编号不连续：解锁遭遇（9~12）与触手（1~8）在 encounter-*，
- * 独裁者遭遇（1~8）与莫尔诺遭遇（13~16）在 dictator-encounter-*。
+ * 遭遇卡美术：`dictator-encounter-*` 是正面（骰槽要求 / 遭遇内容），
+ * `encounter-*` 是背面（解锁遭遇的物品面、独裁者遭遇的触手面）。
  */
 export function encounterImageOf(card: { kind: EncounterKind; no: number }) {
-    return card.kind === "unlock" || card.kind === "tentacle"
-        ? encounterImage(card.no)
-        : dictatorEncounterImage(card.no);
+    if (card.kind === "tentacle") return encounterImage(card.no);
+    // 解锁遭遇在牌堆里 / 未解锁时显示正面
+    return dictatorEncounterImage(card.no);
+}
+
+/** 解锁遭遇：未解锁显示正面，解锁后翻到背面的物品面 */
+export function unlockEncounterImage(no: number, unlocked: boolean) {
+    return unlocked ? encounterImage(no) : dictatorEncounterImage(no);
 }
 
 /** 4 名独裁者；minDays 以卡面「最小天数」为准 */

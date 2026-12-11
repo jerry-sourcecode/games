@@ -5,9 +5,11 @@ import type { DieColor, DieState, Phase, SettleStep } from "../../core/types";
 import { rollDiceTable, type DiceRollRequest } from "../../data/diceTable";
 import {
     DICTATORS,
+    DICTATOR_ENCOUNTERS,
     ENEMIES_1PT,
     ENEMIES_5PT,
     buildEncounterDeck,
+    findEnemy,
     findTentacle,
     getDictator,
     getHero,
@@ -17,6 +19,12 @@ import {
     type TmbHero,
 } from "../data/cards";
 import { useTmbRecord } from "../data/record";
+import {
+    TMB_ITEM_EFFECTS,
+    TMB_BACKUP_EXPANSION,
+    itemNameOf,
+    type TmbItemEffect,
+} from "../data/itemEffects";
 
 /** 激活区里的一张卡（普通敌人或独裁者） */
 export interface TmbCard {
@@ -35,6 +43,15 @@ export interface TmbCard {
     isDictator: boolean;
     /** 藤壶终局里翻面的触手 */
     tentacle?: boolean;
+    /** 时间跳跃：本场交战忽略这名敌人的【特殊】/【后续】 */
+    ignoreEffect?: boolean;
+    /** 海藻飘带 / 乌木之魂：只在后续效果环节忽略这名敌人的【后续】 */
+    ignoreFollowup?: boolean;
+    /** 已应用到这张卡上的骰子 id（长剑可以收回其中 1 颗） */
+    appliedDice?: string[];
+    /** 卡面原始数值（群体加成会临时改动 damage / maxLife） */
+    baseDamage?: number;
+    baseLife?: number;
     defeated: boolean;
     colors: DieColor[];
     applied: number;
@@ -46,6 +63,8 @@ export interface TmbItem {
     kind: "reward" | "unlock";
     name: string;
     text: string;
+    /** 纳格特留存的【即时】奖励文本（使用时按即时奖励结算） */
+    instant?: string;
     /** 解锁遭遇的卡牌编号（用于取卡面图） */
     no?: number;
     /** 解锁遭遇需要的骰子数 */
@@ -54,10 +73,13 @@ export interface TmbItem {
     slotColors?: DieColor[];
     placed: DieColor[];
     unlocked?: boolean;
+    /** 机械化效果（未列出的物品按卡面手动结算） */
+    effect?: TmbItemEffect;
 }
 
 export interface BackupSlot {
-    color: DieColor;
+    /** null = 扩展出来的通用骰槽，任何颜色都能放 */
+    color: DieColor | null;
     dice: DieState[];
 }
 
@@ -66,12 +88,20 @@ export interface PendingReward {
     uid: string;
     source: string;
     text: string;
-    /** stat = 二选一属性；backup = 挑骰子放备用计划；scout = 自己选侦查哪堆 */
-    mode: "stat" | "backup" | "scout";
+    /** stat = 二选一属性；backup = 挑骰子放备用计划；scout = 自己选侦查哪堆；instant = 蒸汽机器人取舍；keep = 纳格特留存为物品 */
+    mode: "stat" | "backup" | "scout" | "instant" | "keep";
     options?: { key: "strategy" | "recover"; amount: number }[];
     from?: "spent" | "abolished";
     limit?: number;
 }
+
+/** 战斗序列来源的中文名 */
+const PILE_LABEL = {
+    one: "1Pt 原堆",
+    five: "5Pt 原堆",
+    scoutedOne: "侦查后 1Pt",
+    scoutedFive: "侦查后 5Pt",
+} as const;
 
 let uidSeed = 0; function uid(prefix: string) {
     uidSeed += 1;
@@ -142,6 +172,41 @@ interface TmbSnapshot {
     battlePtMod?: number;
     /** 待玩家选择的【即时】奖励 */
     pendingRewards?: PendingReward[];
+    /** 备用计划的三种等待选择 */
+    pendingBackupSlot?: boolean;
+    pendingIgnoreTarget?: boolean;
+    pendingBackupSword?: boolean;
+    pendingSwap?: boolean;
+    pendingItemTarget?:
+        | { itemUid: string; kind: "defeat" | "ignore" | "finishOff" | "ignoreFollowup" }
+        | { itemUid: string; kind: "recoverColor" | "toBackup" | "transfer" }
+        | null;
+    shieldArmed?: boolean;
+    copyInstantArmed?: boolean;
+    extraScouts?: number;
+    level?: number;
+    battleKills?: number;
+    scouted?: { one: TmbEnemy[]; five: TmbEnemy[]; encounter: TmbEncounter[] };
+    pendingDraw?: {
+        total: number;
+        need: number;
+        extraFive: number;
+        extraOne: number;
+        picked: TmbCard[];
+        sources: ("one" | "five" | "scoutedOne" | "scoutedFive")[];
+    } | null;
+    oxidizerPicks?: number;
+    oxidizerSkills?: string[];
+    /** 小型盔甲：待玩家决定抵扣方式的【生命】损失 */
+    pendingHpLoss?: { reason: string; amount: number }[];
+    /** 已弃置的独裁者遭遇 */
+    discardedEncounters?: { no: number; name: string }[];
+    /** 辛德：正在选「数值 -1」的骰子 */
+    xindeDie?: string | null;
+    /** 后续环节是否已经询问过「忽略【后续】」物品 */
+    followupOffered?: boolean;
+    /** 山寨乌木制品：待使用的一次免费侦查 */
+    pendingFreeScout?: boolean;
     abolished?: DieState[];
     kills: number;
     dictatorEncounters: number;
@@ -231,10 +296,34 @@ export const useTmbGame = defineStore("tmbGame", () => {
     const battlePtMod = ref(0);
     /** 待玩家选择的【即时】奖励 */
     const pendingRewards = ref<PendingReward[]>([]);
+    /** 帕奇斯「E 细胞」：多个骰槽可选，先让玩家挑颜色 */
+    const pendingBackupSlot = ref(false);
+    /** 费格姆特「时间跳跃」：交战开始时挑 1 名敌人忽略效果 */
+    const pendingIgnoreTarget = ref(false);
+    /** 纳格特「长剑」：挑 1 颗已击败敌人身上的骰子取消应用 */
+    const pendingBackupSword = ref(false);
+    /** 寻宝者「抓取」：与牌堆顶互换的等待状态 */
+    const pendingSwap = ref(false);
+    /** 物品效果需要选目标 / 选骰子的等待状态 */
+    const pendingItemTarget = ref<
+        | { itemUid: string; kind: "defeat" | "ignore" | "finishOff" | "ignoreFollowup" }
+        | { itemUid: string; kind: "recoverColor" | "toBackup" | "transfer" }
+        | null
+    >(null);
 
     const kills = ref(0);
     /** 已完成的独裁者遭遇数 */
     const dictatorEncounters = ref(0);
+    /** 小型盔甲：把「将要减少的生命」挂起，等玩家决定用哪种属性抵扣 */
+    const pendingHpLoss = ref<{ reason: string; amount: number }[]>([]);
+    /** 已弃置的独裁者遭遇（「制图师的噩梦」要用） */
+    const discardedEncounters = ref<{ no: number; name: string }[]>([]);
+    /** 辛德：正在选择「骰子数值 -1」的骰子 */
+    const xindeDie = ref<string | null>(null);
+    /** 后续环节：是否已经给过「忽略【后续】」物品的机会 */
+    const followupOffered = ref(false);
+    /** 莫尔诺「山寨乌木制品」：弃置物品后得到的一次免费侦查 */
+    const pendingFreeScout = ref(false);
     const log = ref<string[]>([]);
     const result = ref<"win" | "lose" | null>(null);
     const notice = ref<{ id: number; text: string } | null>(null);
@@ -247,15 +336,76 @@ export const useTmbGame = defineStore("tmbGame", () => {
         five: five.value[0] ?? null,
         encounter: encounters.value[0] ?? null,
     }));
+    /** 还有没有遭遇牌可抽（原堆或侦查后堆） */
+    const hasEncounters = computed(
+        () => encounters.value.length + scouted.value.encounter.length > 0,
+    );
     const endgameDue = computed(() => day.value >= dictator.value.minDays);
     const backupCharged = computed(() =>
         backup.value.reduce((sum, slot) => sum + slot.dice.length, 0),
     );
     const canFlip = computed(
-        () => !enhanced.value && backup.value.every((slot) => slot.dice.length > 0),
+        () =>
+            !enhanced.value &&
+            backup.value
+                .slice(0, hero.value.slots.length)
+                .every((slot) => slot.dice.length > 0),
     );
+    /** 备用计划扩展：库存里的扩展物品 + 小型观测镜带来的额外通用骰槽数 */
+    const backupExtraSlots = computed(() =>
+        inventory.value.reduce(
+            (sum, item) =>
+                sum +
+                (TMB_BACKUP_EXPANSION[item.name] ?? 0) +
+                (item.kind === "unlock" && item.no === 12 && item.unlocked ? 1 : 0),
+            0,
+        ),
+    );
+    /** 持续型物品的减伤（巨魔佳酿） */
+    const damageReduction = computed(() =>
+        inventory.value.reduce((sum, item) => {
+            const effect = item.effect;
+            return effect?.kind === "damageReduce" ? sum + effect.amount : sum;
+        }, 0),
+    );
+    /** 强化盾牌：本场交战免伤是否已启用 */
+    const shieldArmed = ref(false);
+    /** 高级鱼竿：本次清理还能额外侦查几次 */
+    const extraScouts = ref(0);
+    /** 难度等级 1~5（影响遭遇牌堆里保留的独裁者遭遇数） */
+    const level = ref(1);
+    /** 氧化终局：需要选择的技能数 */
+    const oxidizerPicks = ref(0);
+    /** 氧化终局：已选择的技能 */
+    const oxidizerSkills = ref<string[]>([]);
+    /** 电掣：本应用环节已应用于氧化的骰子数 */
+    const oxidizerAppliedThisStep = ref(0);
+    /** 本场战斗已击败的敌人数（胆怯的食土者要看是不是首杀） */
+    const battleKills = ref(0);
+    /** 侦查后堆：被侦查的牌移到各自的「侦查后」堆顶 */
+    const scouted = ref<{ one: TmbEnemy[]; five: TmbEnemy[]; encounter: TmbEncounter[] }>({
+        one: [],
+        five: [],
+        encounter: [],
+    });
+    /** 战斗序列：等待玩家逐张选择从哪个牌堆取敌人 */
+    const pendingDraw = ref<{
+        total: number;
+        need: number;
+        extraFive: number;
+        extraOne: number;
+        picked: TmbCard[];
+        /** 每张已取卡来自哪一堆（取消时放回去） */
+        sources: ("one" | "five" | "scoutedOne" | "scoutedFive")[];
+    } | null>(null);
+    /** 故障机械：下一个即时奖励再获得一次 */
+    const copyInstantArmed = ref(false);
     const unlockCards = computed(() =>
         inventory.value.filter((item) => item.kind === "unlock"),
+    );
+    /** 小型盔甲（解锁遭遇 9）：生命损失可以改用属性抵扣 */
+    const armorUnlocked = computed(() =>
+        unlockCards.value.some((item) => item.no === 9 && item.unlocked),
     );
     const rewards = computed(() => inventory.value.filter((item) => item.kind === "reward"));
     /** 激活区里仍存活的触手 */
@@ -263,6 +413,9 @@ export const useTmbGame = defineStore("tmbGame", () => {
     const tentacleAlive = (no: number) => aliveTentacles.value.some((card) => card.no === no);
     /** 敌人里是否有指定名字的存活者（用于卡面效果） */
     const enemyAlive = (name: string) => aliveCards.value.some((card) => card.name === name);
+    /** 同上，但被「时间跳跃」忽略的敌人不算 */
+    const specialActive = (name: string) =>
+        aliveCards.value.some((card) => card.name === name && !card.ignoreEffect);
 
     function say(text: string) {
         log.value = [...log.value, text];
@@ -275,9 +428,10 @@ export const useTmbGame = defineStore("tmbGame", () => {
     }
 
     /* ---------- 开局 ---------- */
-    function newGame(pick?: { hero?: number; dictator?: number }) {
+    function newGame(pick?: { hero?: number; dictator?: number; level?: number }) {
         if (pick?.hero) heroNo.value = pick.hero;
         if (pick?.dictator) dictatorNo.value = pick.dictator;
+        if (pick?.level) level.value = pick.level;
 
         enhanced.value = false;
         bonusStrategy.value = 0;
@@ -304,16 +458,34 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pendingShadow.value = false;
         battlePtMod.value = 0;
         pendingRewards.value = [];
+        pendingBackupSlot.value = false;
+        pendingIgnoreTarget.value = false;
+        pendingBackupSword.value = false;
+        pendingSwap.value = false;
         abolished.value = [];
         one.value = shuffle(ENEMIES_1PT).map((item) => ({ ...item }));
         five.value = shuffle(ENEMIES_5PT).map((item) => ({ ...item }));
-        encounters.value = buildEncounterDeck(1);
+        encounters.value = buildEncounterDeck(level.value);
         active.value = [];
         pool.value = createPool();
         invested.value = [];
         spent.value = [];
         inventory.value = [];
         backup.value = hero.value.slots.map((color) => ({ color, dice: [] }));
+        shieldArmed.value = false;
+        copyInstantArmed.value = false;
+        scouted.value = { one: [], five: [], encounter: [] };
+        pendingDraw.value = null;
+        pendingItemTarget.value = null;
+        extraScouts.value = 0;
+        battleKills.value = 0;
+        oxidizerPicks.value = 0;
+        oxidizerSkills.value = [];
+        pendingHpLoss.value = [];
+        discardedEncounters.value = [];
+        xindeDie.value = null;
+        followupOffered.value = false;
+        pendingFreeScout.value = false;
         kills.value = 0;
         dictatorEncounters.value = 0;
         log.value = [];
@@ -325,6 +497,18 @@ export const useTmbGame = defineStore("tmbGame", () => {
         say(
             `牌堆：1Pt ${one.value.length} 张 · 5Pt ${five.value.length} 张 · 遭遇 ${encounters.value.length} 张`,
         );
+    }
+
+    /** 备用计划扩展：库存变化时补齐通用骰槽 */
+    function syncBackupSlots() {
+        const want = hero.value.slots.length + backupExtraSlots.value;
+        if (backup.value.length >= want) return;
+        const add = want - backup.value.length;
+        backup.value = [
+            ...backup.value,
+            ...Array.from({ length: add }, () => ({ color: null, dice: [] })),
+        ];
+        say(`备用计划扩展：新增 ${add} 个通用骰槽（共 ${want} 个）`);
     }
 
     function snapshot(): TmbSnapshot {
@@ -371,6 +555,40 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ...reward,
                 options: reward.options?.map((option) => ({ ...option })),
             })),
+            pendingBackupSlot: pendingBackupSlot.value,
+            pendingIgnoreTarget: pendingIgnoreTarget.value,
+            pendingBackupSword: pendingBackupSword.value,
+            pendingSwap: pendingSwap.value,
+            pendingItemTarget: pendingItemTarget.value
+                ? { ...pendingItemTarget.value }
+                : null,
+            shieldArmed: shieldArmed.value,
+            copyInstantArmed: copyInstantArmed.value,
+            extraScouts: extraScouts.value,
+            level: level.value,
+            battleKills: battleKills.value,
+            scouted: {
+                one: scouted.value.one.map((item) => ({ ...item })),
+                five: scouted.value.five.map((item) => ({ ...item })),
+                encounter: scouted.value.encounter.map((item) => ({ ...item })),
+            },
+            pendingDraw: pendingDraw.value
+                ? {
+                      ...pendingDraw.value,
+                      sources: [...pendingDraw.value.sources],
+                      picked: pendingDraw.value.picked.map((c) => ({
+                          ...c,
+                          colors: [...c.colors],
+                      })),
+                  }
+                : null,
+            oxidizerPicks: oxidizerPicks.value,
+            oxidizerSkills: [...oxidizerSkills.value],
+            pendingHpLoss: pendingHpLoss.value.map((entry) => ({ ...entry })),
+            discardedEncounters: discardedEncounters.value.map((entry) => ({ ...entry })),
+            xindeDie: xindeDie.value,
+            followupOffered: followupOffered.value,
+            pendingFreeScout: pendingFreeScout.value,
             abolished: abolished.value.map((die) => ({ ...die })),
             kills: kills.value,
             dictatorEncounters: dictatorEncounters.value,
@@ -422,11 +640,46 @@ export const useTmbGame = defineStore("tmbGame", () => {
             ...reward,
             options: reward.options?.map((option) => ({ ...option })),
         }));
+        pendingBackupSlot.value = state.pendingBackupSlot ?? false;
+        pendingIgnoreTarget.value = state.pendingIgnoreTarget ?? false;
+        pendingBackupSword.value = state.pendingBackupSword ?? false;
+        pendingSwap.value = state.pendingSwap ?? false;
+        pendingItemTarget.value = state.pendingItemTarget ?? null;
+        shieldArmed.value = state.shieldArmed ?? false;
+        copyInstantArmed.value = state.copyInstantArmed ?? false;
+        extraScouts.value = state.extraScouts ?? 0;
+        level.value = state.level ?? 1;
+        battleKills.value = state.battleKills ?? 0;
+        scouted.value = {
+            one: (state.scouted?.one ?? []).map((item) => ({ ...item })),
+            five: (state.scouted?.five ?? []).map((item) => ({ ...item })),
+            encounter: (state.scouted?.encounter ?? []).map((item) => ({ ...item })),
+        };
+        pendingDraw.value = state.pendingDraw
+            ? {
+                  ...state.pendingDraw,
+                  sources: [...(state.pendingDraw.sources ?? [])],
+                  picked: state.pendingDraw.picked.map((c) => ({
+                      ...c,
+                      colors: [...c.colors],
+                  })),
+              }
+            : null;
+        oxidizerPicks.value = state.oxidizerPicks ?? 0;
+        oxidizerSkills.value = [...(state.oxidizerSkills ?? [])];
+        pendingHpLoss.value = (state.pendingHpLoss ?? []).map((entry) => ({ ...entry }));
+        discardedEncounters.value = (state.discardedEncounters ?? []).map((entry) => ({
+            ...entry,
+        }));
+        xindeDie.value = state.xindeDie ?? null;
+        followupOffered.value = state.followupOffered ?? false;
+        pendingFreeScout.value = state.pendingFreeScout ?? false;
         abolished.value = (state.abolished ?? []).map((die) => ({ ...die }));
         kills.value = state.kills;
         dictatorEncounters.value = state.dictatorEncounters;
         log.value = [...state.log];
         result.value = state.result;
+        syncBackupSlots();
     }
 
     /* ---------- 存档 ---------- */
@@ -531,6 +784,8 @@ export const useTmbGame = defineStore("tmbGame", () => {
             life: enemy.life,
             maxLife: enemy.life,
             damage: enemy.damage,
+            baseDamage: enemy.damage,
+            baseLife: enemy.life,
             type: enemy.type,
             effect: enemy.effect,
             reward: enemy.reward,
@@ -542,13 +797,18 @@ export const useTmbGame = defineStore("tmbGame", () => {
         };
     }
 
-    /** 按修正后的 Pt 凑出战斗序列：⌊N/5⌋ 张 5Pt + 余数张 1Pt */
+    /** 开始战斗序列：把需要多少 Pt 挂起，由玩家逐张挑来源 */
     function startBattle(
         extra: { ptDelta?: number; extraFive?: number; extraOne?: number } = {},
     ) {
         if (phase.value !== "activate" || result.value) return;
+        if (pendingDraw.value) return;
         if (restPending.value) {
             notify("先选择休息或侦查，结束这场战斗");
+            return;
+        }
+        if (pendingShadow.value) {
+            notify("先用「影袭者」选择「战斗序列 +1」或「敌人 Pt -1」");
             return;
         }
         if (endgameDue.value) {
@@ -556,40 +816,172 @@ export const useTmbGame = defineStore("tmbGame", () => {
             return;
         }
         const need = Math.max(1, day.value + (extra.ptDelta ?? 0) + battlePtMod.value);
-        const wantFive = Math.floor(need / 5);
-        const useFive = Math.min(wantFive, five.value.length);
-        const needOne = need - useFive * 5 + (extra.extraOne ?? 0);
-        if (needOne > one.value.length) {
-            notify(`牌堆不够凑出 ${need} Pt（还需要 ${needOne} 张 1Pt 敌人）`);
-            return;
-        }
-        const picked: TmbCard[] = [];
-        for (let i = 0; i < useFive; i += 1) {
-            const enemy = five.value.shift();
-            if (enemy) picked.push(spawn(enemy));
-        }
-        for (let i = 0; i < (extra.extraFive ?? 0); i += 1) {
-            const enemy = five.value.shift();
-            if (enemy) picked.push(spawn(enemy));
-        }
-        for (let i = 0; i < needOne; i += 1) {
-            const enemy = one.value.shift();
-            if (enemy) picked.push(spawn(enemy));
-        }
-        active.value = picked;
-        battleTarget.value = need;
+        pendingDraw.value = {
+            total: need,
+            need,
+            extraFive: extra.extraFive ?? 0,
+            extraOne: extra.extraOne ?? 0,
+            picked: [],
+            sources: [],
+        };
         if (battlePtMod.value !== 0) {
             say(
                 `影袭者：战斗序列修正 ${battlePtMod.value > 0 ? "+" : ""}${battlePtMod.value} Pt（本场 ${need} Pt）`,
             );
             battlePtMod.value = 0;
         }
+        say(`第 ${day.value} 天战斗序列 ${need} Pt`);
+        autoAdvanceDraw();
+    }
+
+    /** 战斗序列可取的四堆（原堆 / 侦查后） */
+    const drawPiles = computed(() => {
+        const draw = pendingDraw.value;
+        const list = [
+            { key: "one" as const, label: "1Pt 原堆", pt: 1, top: one.value[0] ?? null },
+            { key: "five" as const, label: "5Pt 原堆", pt: 5, top: five.value[0] ?? null },
+            {
+                key: "scoutedOne" as const,
+                label: "侦查后 1Pt",
+                pt: 1,
+                top: scouted.value.one[0] ?? null,
+            },
+            {
+                key: "scoutedFive" as const,
+                label: "侦查后 5Pt",
+                pt: 5,
+                top: scouted.value.five[0] ?? null,
+            },
+        ];
+        if (!draw) return list.map((item) => ({ ...item, disabled: !item.top }));
+        return list.map((item) => ({
+            ...item,
+            disabled: !item.top || item.top.pt > draw.need,
+        }));
+    });
+
+    /** 取一张敌人进战斗序列 */
+    function drawBattleCard(source: "one" | "five" | "scoutedOne" | "scoutedFive") {
+        const draw = pendingDraw.value;
+        if (!draw) return;
+        const enemy =
+            source === "one"
+                ? one.value[0]
+                : source === "five"
+                    ? five.value[0]
+                    : source === "scoutedOne"
+                        ? scouted.value.one[0]
+                        : scouted.value.five[0];
+        if (!enemy) {
+            notify("这一堆已经空了");
+            return;
+        }
+        if (enemy.pt > draw.need) {
+            notify(`战斗序列还需要 ${draw.need} Pt，这张是 ${enemy.pt} Pt，会超出`);
+            return;
+        }
+        if (source === "one") one.value = one.value.slice(1);
+        else if (source === "five") five.value = five.value.slice(1);
+        else if (source === "scoutedOne") scouted.value.one = scouted.value.one.slice(1);
+        else scouted.value.five = scouted.value.five.slice(1);
+        const card = spawn(enemy);
+        draw.picked = [...draw.picked, card];
+        draw.sources = [...draw.sources, source];
+        draw.need -= enemy.pt;
+        say(`从「${PILE_LABEL[source]}」取 ${enemy.pt}Pt「${enemy.name}」`);
+        if (draw.need <= 0) finishDraw();
+        else autoAdvanceDraw();
+    }
+
+    /** 只有唯一可取的牌堆时没有真正的选择，自动取牌直到出现二选一或凑齐为止 */
+    let autoAdvancingDraw = false;
+    function autoAdvanceDraw() {
+        if (autoAdvancingDraw) return;
+        autoAdvancingDraw = true;
+        try {
+            let guard = 0;
+            let announced = false;
+            while (pendingDraw.value && pendingDraw.value.need > 0 && guard < 60) {
+                guard += 1;
+                const options = drawPiles.value.filter((item) => !item.disabled);
+                if (options.length !== 1) return;
+                if (!announced) {
+                    say("没有其他可取的牌堆，自动取牌");
+                    announced = true;
+                }
+                drawBattleCard(options[0]!.key);
+            }
+        } finally {
+            autoAdvancingDraw = false;
+        }
+    }
+
+    /** 自动补齐：优先 5Pt，原堆优先于侦查后堆 */
+    function autoDrawRest() {
+        const draw = pendingDraw.value;
+        if (!draw) return;
+        let guard = 0;
+        while (pendingDraw.value && pendingDraw.value.need > 0 && guard < 40) {
+            guard += 1;
+            const options = drawPiles.value.filter((item) => !item.disabled);
+            const pick = options.find((item) => item.pt === 5) ?? options[0];
+            if (!pick) break;
+            drawBattleCard(pick.key);
+        }
+        if (pendingDraw.value && pendingDraw.value.need > 0) {
+            notify(`牌堆凑不出剩余的 ${pendingDraw.value.need} Pt，请手动选择或点「取消」`);
+        }
+    }
+
+    /** 取消战斗序列：把已取出的敌人放回原来那一堆的顶端 */
+    function cancelDraw() {
+        const draw = pendingDraw.value;
+        if (!draw) return;
+        for (let i = draw.picked.length - 1; i >= 0; i -= 1) {
+            const card = draw.picked[i]!;
+            const source = draw.sources[i] ?? (card.pt === 5 ? "five" : "one");
+            const def = findEnemy(card.pt, card.no);
+            if (!def) continue;
+            if (source === "one") one.value = [def, ...one.value];
+            else if (source === "five") five.value = [def, ...five.value];
+            else if (source === "scoutedOne") scouted.value.one = [def, ...scouted.value.one];
+            else scouted.value.five = [def, ...scouted.value.five];
+        }
+        pendingDraw.value = null;
+        say("取消战斗序列，敌人放回牌堆");
+    }
+
+    /** 战斗序列凑齐：结算额外敌人并进入策略阶段 */
+    function finishDraw() {
+        const draw = pendingDraw.value;
+        if (!draw) return;
+        const picked = [...draw.picked];
+        for (let i = 0; i < draw.extraFive; i += 1) {
+            const enemy = five.value.shift() ?? scouted.value.five.shift();
+            if (enemy) picked.push(spawn(enemy));
+        }
+        for (let i = 0; i < draw.extraOne; i += 1) {
+            const enemy = one.value.shift() ?? scouted.value.one.shift();
+            if (enemy) picked.push(spawn(enemy));
+        }
+        pendingDraw.value = null;
+        active.value = picked;
+        battleTarget.value = draw.total;
+        battleKills.value = 0;
         combatNo.value = 1;
         const fives = picked.filter((card) => card.pt === 5).length;
         const ones = picked.filter((card) => card.pt === 1).length;
-        say(`第 ${day.value} 天战斗序列 ${need} Pt：${fives} 名 5Pt + ${ones} 名 1Pt`);
+        say(`第 ${day.value} 天战斗序列 ${draw.total} Pt：${fives} 名 5Pt + ${ones} 名 1Pt`);
         for (const card of picked) {
             say(`激活 ${card.name}（${card.pt}Pt · 【生命】${card.life} · 【攻击】${card.damage} · ${card.type}）`);
+        }
+        // 盖斯特「抓取 / 索取」：战斗开始时可以与牌堆顶互换 1 名敌人
+        if (hero.value.no === 3 && swapCandidates.value.length) {
+            pendingSwap.value = true;
+            notify(
+                `${enhanced.value ? "索取" : "抓取"}：可以选择 1 名敌人与牌堆顶互换`,
+            );
+            return;
         }
         startStrategy();
     }
@@ -639,7 +1031,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             if (fiveCard) picked.push(spawn(fiveCard));
             say(`终局：独裁者「${boss.name}」+${bonus}【敌人生命】（剩余 ${remaining} 张独裁者遭遇）`);
         } else {
-            // 氧化：消耗等量骰子，再激活氧化 + 1 名 5Pt + 1 名 1Pt
+            // 氧化：消耗等量骰子，再激活氧化 + 1 名 5Pt + 1 名 1Pt，并选择启用的技能
             const consumed = Math.min(remaining, pool.value.length);
             if (consumed > 0) {
                 const dice = pool.value.slice(0, consumed);
@@ -650,8 +1042,10 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ];
                 say(`终局：从骰池消耗 ${consumed} 颗骰子`);
             }
-            const skills = Math.max(1, Math.min(5, remaining));
-            say(`终局：氧化启用 ${skills} 项技能（电触 / 电掣 / 电击 / 自我修复 / 生物技术），按卡面人工结算`);
+            oxidizerPicks.value = Math.max(1, Math.min(5, remaining));
+            say(
+                `终局：氧化可启用 ${oxidizerPicks.value} 项技能，请在下方面板选择（电触 / 电掣 / 电击 / 自我修复 / 生物技术）`,
+            );
             const fiveCard = five.value.shift();
             if (fiveCard) picked.push(spawn(fiveCard));
             const oneCard = one.value.shift();
@@ -662,7 +1056,55 @@ export const useTmbGame = defineStore("tmbGame", () => {
         active.value = picked;
         battleTarget.value = 0;
         combatNo.value = 1;
+        battleKills.value = 0;
         say(`终局：独裁者「${boss.name}」登场（生命 ${boss.life} / 攻击 ${boss.damage}）`);
+        // 氧化：先选技能，选完再开战
+        if (oxidizerPicks.value > 0) {
+            phase.value = "strategy";
+            return;
+        }
+        startStrategy();
+    }
+
+    /** 盖斯特「抓取 / 索取」：等待选择要与牌堆顶互换的敌人；纳格特「寻宝者」可把【即时】奖励当作一次性物品留存 */
+
+    /** 盖斯特的天赋：可互换的敌人（抓取只限 1Pt，索取 1Pt/5Pt 都可） */
+    const swapCandidates = computed(() =>
+        active.value.filter((card) => {
+            if (card.defeated || card.isDictator || card.tentacle) return false;
+            if (enhanced.value) return card.pt === 1 || card.pt === 5;
+            return card.pt === 1;
+        }),
+    );
+
+    /** 盖斯特：把这张敌人与对应牌堆顶部互换 */
+    function swapWithPile(cardUid: string) {
+        if (!pendingSwap.value) return;
+        const card = active.value.find((entry) => entry.uid === cardUid);
+        if (!card) return;
+        const pile = card.pt === 5 ? five : one;
+        const top = pile.value[0];
+        if (!top) {
+            notify(`${card.pt}Pt 牌堆已经空了，无法互换`);
+            return;
+        }
+        pile.value = pile.value.slice(1);
+        const incoming = spawn(top);
+        const def = findEnemy(card.pt, card.no);
+        if (def) pile.value = [def, ...pile.value];
+        active.value = active.value.map((entry) => (entry.uid === cardUid ? incoming : entry));
+        say(
+            `${enhanced.value ? "索取" : "抓取"}：「${card.name}」与 ${card.pt}Pt 牌堆顶部「${incoming.name}」互换`,
+        );
+        pendingSwap.value = false;
+        recalcGroupEffects();
+        startStrategy();
+    }
+
+    /** 放弃抓取 */
+    function skipSwap() {
+        if (!pendingSwap.value) return;
+        pendingSwap.value = false;
         startStrategy();
     }
 
@@ -677,16 +1119,48 @@ export const useTmbGame = defineStore("tmbGame", () => {
         }
         active.value.forEach((card) => {
             card.applied = 0;
+            card.ignoreFollowup = false;
         });
+        oxidizerAppliedThisStep.value = 0;
+        // 帕奇斯「回复 / 大回复」：每场战斗开始时 +1 生命（大回复还会恢复 1 颗骰子）
+        if (hero.value.no === 5 && combatNo.value === 1) {
+            hp.value = Math.min(HP_CAP, hp.value + 1);
+            say(`回复：战斗开始 +1【生命】（❤ ${hp.value}）`);
+            if (enhanced.value) {
+                const die = spent.value[0];
+                if (die) {
+                    spent.value = spent.value.slice(1);
+                    pool.value = [...pool.value, { ...die, face: null, used: false }];
+                    say("大回复：恢复 1 颗骰子");
+                }
+            }
+        }
         say(`交战 ${combatNo.value}：策略阶段，可投掷 ${strategyRate.value} 次`);
+        // 时间跳跃：交战开始时先问要不要忽略某名敌人的效果
+        if (hero.value.no === 2 && backupCharged.value > 0 && ignoreTargets.value.length) {
+            pendingIgnoreTarget.value = true;
+            say("时间跳跃：可以消耗 1 颗备用计划骰，忽略 1 名敌人的【特殊】/【后续】");
+            return;
+        }
         // 交战开始时的敌人效果（自动结算）
         combatStartEffects();
+        // 电触：每场交战至多投入 5 颗骰子（放在敌人效果之后，避免被尼姆覆盖）
+        if (hasOxidizerSkill("shock")) {
+            investCap.value = Math.min(investCap.value ?? 99, 5);
+            say(`电触：本场交战至多投入 ${investCap.value} 颗骰子`);
+        }
     }
 
-    /** 抽一张遭遇，按类型处理 */
-    function drawEncounter() {
+    /** 抽一张遭遇，按类型处理；可以从原遭遇堆或「侦查后遭遇」堆取 */
+    function drawEncounter(fromScouted = false) {
         if (phase.value !== "activate" || result.value || restPending.value) return;
-        const card = encounters.value.shift();
+        if (pendingDraw.value) {
+            notify("先完成战斗序列的取牌");
+            return;
+        }
+        const card = fromScouted
+            ? scouted.value.encounter.shift()
+            : encounters.value.shift();
         if (!card) {
             notify("遭遇牌堆已经空了");
             return;
@@ -722,6 +1196,10 @@ export const useTmbGame = defineStore("tmbGame", () => {
         }
         // 独裁者遭遇：应用修正后进入战斗
         dictatorEncounters.value += 1;
+        discardedEncounters.value = [
+            ...discardedEncounters.value,
+            { no: card.no, name: card.name },
+        ];
         bannedColors.value = [...(card.banColors ?? [])];
         banFirstCombat.value = Boolean(card.banFirstCombat);
         if (card.banColors?.length) {
@@ -821,16 +1299,31 @@ export const useTmbGame = defineStore("tmbGame", () => {
             } else {
                 say("　没有可弃置的物品");
             }
+            // 然后进行侦查：给一次免费侦查
+            pendingEncounter.value = null;
+            pendingFreeScout.value = true;
+            notify("山寨乌木制品：进行 1 次侦查");
+            return;
         } else if (card.no === 15) {
             pendingDart.value = true;
             pendingEncounter.value = null;
             return;
-        } else {
-            const back = encounters.value[0];
-            if (back) {
-                encounters.value = [...encounters.value.slice(1), card];
-                say("　把这张独裁者遭遇放回遭遇牌堆底部");
+        } else if (card.no === 16) {
+            // 制图师的噩梦：把 1 张已弃置的独裁者遭遇放回牌堆底部，然后 +1【恢复】
+            const discarded = discardedEncounters.value;
+            if (!discarded.length) {
+                say("　没有已弃置的独裁者遭遇");
+            } else {
+                const index = Math.floor(Math.random() * discarded.length);
+                const picked = discarded[index]!;
+                discardedEncounters.value = discarded.filter((_, i) => i !== index);
+                const origin = DICTATOR_ENCOUNTERS.find((entry) => entry.no === picked.no);
+                if (origin) {
+                    encounters.value = [...encounters.value, origin];
+                    say(`　把「${origin.name}」放回遭遇牌堆底部`);
+                }
             }
+            applyAttr("recover", 1);
         }
         pendingEncounter.value = null;
         if (!result.value) nextDay();
@@ -879,6 +1372,43 @@ export const useTmbGame = defineStore("tmbGame", () => {
         }
         bonusRecover.value += delta;
         say(`【恢复】${delta > 0 ? "+" : ""}${delta}（现在 ${recoverRate.value}）`);
+    }
+
+    /** 减少【生命】的统一入口：小型盔甲解锁后先挂起，等玩家决定用哪种属性抵扣 */
+    function loseHp(amount: number, reason: string) {
+        if (amount <= 0) return;
+        if (armorUnlocked.value) {
+            pendingHpLoss.value = [...pendingHpLoss.value, { reason, amount }];
+            say(`${reason}：将要减少 ${amount} 点【生命】（小型盔甲可改用【策略】/【恢复】）`);
+            return;
+        }
+        applyAttr("hp", -amount);
+    }
+
+    /** 界面点选：这次生命损失用哪一种属性抵扣 1 点 */
+    function payHpLoss(kind: "hp" | "strategy" | "recover") {
+        const pending = pendingHpLoss.value[0];
+        if (!pending) return;
+        if (kind !== "hp") {
+            const current = kind === "strategy" ? strategyRate.value : recoverRate.value;
+            if (current - 1 < 1) {
+                notify(`${kind === "strategy" ? "【策略】" : "【恢复】"}无法再减少`);
+                return;
+            }
+        }
+        applyAttr(kind, -1);
+        pending.amount -= 1;
+        if (pending.amount <= 0) pendingHpLoss.value = pendingHpLoss.value.slice(1);
+        if (!pendingHpLoss.value.length && phase.value === "settle" && !result.value) {
+            if (!pendingAttr.value) runSettlement();
+        }
+    }
+
+    /** 生命损失还没结清时，先别让玩家推进流程 */
+    function hpLossBlocked() {
+        if (!pendingHpLoss.value.length) return false;
+        notify("先结算「小型盔甲」的【生命】损失");
+        return true;
     }
 
     /** 需要玩家选属性的效果先挂起，等界面点选 */
@@ -936,22 +1466,24 @@ export const useTmbGame = defineStore("tmbGame", () => {
 
     /** 每场交战开始时的敌人效果 */
     function combatStartEffects() {
-        const melee = aliveCards.value.filter((card) => card.type === "类人").length;
-        if (enemyAlive("穴居疾行者") && melee >= 2) {
+        const melee = aliveCards.value.filter(
+            (card) => card.type === "类人" && !card.ignoreEffect,
+        ).length;
+        if (specialActive("穴居疾行者") && melee >= 2) {
             say("穴居疾行者：有其他【类人】在场");
             applyAttr("recover", -1);
         }
-        if (enemyAlive("手足缝合者") && melee >= 2) {
+        if (specialActive("手足缝合者") && melee >= 2) {
             say("手足缝合者：有其他【类人】在场");
             applyAttr("recover", -1);
         }
-        if (enemyAlive("毁灭实验")) {
+        if (specialActive("毁灭实验")) {
             const charged = backupCharged.value;
             if (charged) {
                 for (const slot of backup.value) slot.dice = [];
                 say(`毁灭实验：消耗备用计划中的 ${charged} 颗骰子`);
             }
-        } else if (enemyAlive("逃脱的实验品")) {
+        } else if (specialActive("逃脱的实验品")) {
             for (const slot of backup.value) {
                 if (!slot.dice.length) continue;
                 slot.dice = slot.dice.slice(1);
@@ -959,7 +1491,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 break;
             }
         }
-        if (enemyAlive("哥布林发明家") && pool.value.length) {
+        if (specialActive("哥布林发明家") && pool.value.length) {
             const die = pool.value[0]!;
             const faces = DIE_FACES[die.color];
             const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
@@ -967,9 +1499,52 @@ export const useTmbGame = defineStore("tmbGame", () => {
             spent.value = [...spent.value, { ...die, face: null, used: false }];
             if (face === "miss") {
                 say("哥布林发明家：投出未命中");
-                applyAttr("hp", -1);
+                loseHp(1, "哥布林发明家");
             } else {
                 say("哥布林发明家：投出命中，无事发生");
+            }
+        }
+        // 巨魔隐士：战斗开始时其他任意 1 名敌人 -2【敌人生命】（至多减至 1）
+        if (specialActive("巨魔隐士")) {
+            const target = aliveCards.value
+                .filter((card) => card.name !== "巨魔隐士")
+                .sort((a, b) => a.life - b.life)[0];
+            if (target) {
+                const before = target.life;
+                target.life = Math.max(1, target.life - 2);
+                target.maxLife = Math.max(target.maxLife, target.life);
+                say(`巨魔隐士：「${target.name}」-${before - target.life}【敌人生命】`);
+            }
+        }
+        // 哥布林广播员 / 哥布林工兵：顶部是 5Pt 哥布林就激活它，否则激活 1 名 1Pt
+        for (const name of ["哥布林广播员", "哥布林工兵"]) {
+            if (!specialActive(name)) continue;
+            const topFive = five.value[0];
+            if (topFive && topFive.type === "哥布林") {
+                const enemy = five.value.shift()!;
+                const card = spawn(enemy);
+                active.value = [...active.value, card];
+                say(`${name}：牌堆顶部是 5Pt【哥布林】，激活「${card.name}」`);
+            } else if (one.value.length) {
+                const enemy = one.value.shift()!;
+                const card = spawn(enemy);
+                active.value = [...active.value, card];
+                say(`${name}：从 1Pt 牌堆激活「${card.name}」`);
+            }
+        }
+        // 逃跑兽人：没有其他【兽人】时，激活 1 名 1Pt 敌人或 -1 生命（自动选激活）
+        if (specialActive("逃跑兽人")) {
+            const others = aliveCards.value.filter(
+                (card) => card.name !== "逃跑兽人" && card.type === "兽人",
+            ).length;
+            if (!others && one.value.length) {
+                const enemy = one.value.shift()!;
+                const card = spawn(enemy);
+                active.value = [...active.value, card];
+                say(`逃跑兽人：没有其他【兽人】，激活「${card.name}」`);
+            } else if (!others) {
+                say("逃跑兽人：没有其他【兽人】且 1Pt 牌堆已空 ⇒ -1【生命】");
+                loseHp(1, "逃跑兽人");
             }
         }
         // 尼姆：每场交战开始时投 1 颗骰子并消耗；未命中则该场交战投入上限 = 【策略】
@@ -996,6 +1571,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         ) {
             requestAttrLoss("藤壶【特殊】", 1, { allowItem: true, times: 3 });
         }
+        recalcGroupEffects();
     }
 
     /** 危险的飞镖：投掷指定数量的骰子 */
@@ -1041,8 +1617,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             bonusStrategy.value += 1;
             say(`成功：+1【策略】（现在 ${strategyRate.value}）`);
         } else {
-            hp.value -= 1;
-            say(`失败：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
+            loseHp(1, "危险的飞镖");
             if (hp.value < 1) {
                 pendingDart.value = false;
                 finish("lose");
@@ -1058,8 +1633,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         const card = pendingScout.value;
         if (!card) return;
         if (kind === "lose") {
-            hp.value -= 1;
-            say(`侦查惩罚：-1【生命】（❤ ${Math.max(0, hp.value)}）`);
+            loseHp(1, "侦查惩罚");
             if (hp.value < 1) {
                 pendingScout.value = null;
                 finish("lose");
@@ -1079,11 +1653,32 @@ export const useTmbGame = defineStore("tmbGame", () => {
             say(`侦查惩罚：从骰池消耗 ${n} 颗骰子`);
         }
         pendingScout.value = null;
+        if (extraScouts.value > 1) {
+            extraScouts.value -= 1;
+            say(`高级鱼竿：还能额外侦查 ${extraScouts.value} 次`);
+            return;
+        }
+        extraScouts.value = 0;
         nextDay();
+    }
+
+    /** 山寨乌木制品：弃置物品后进行一次免费侦查（侦查完照常进入下一天） */
+    function freeScout(which: "one" | "five" | "encounter") {
+        if (!pendingFreeScout.value) return;
+        const pile = which === "one" ? one.value : which === "five" ? five.value : encounters.value;
+        if (!pile.length) {
+            notify("这个牌堆已经是空的");
+            return;
+        }
+        pendingFreeScout.value = false;
+        restPending.value = true;
+        extraScouts.value = 0;
+        scout(which);
     }
 
     /* ---------- 策略阶段 ---------- */
     function toggleInvest(dieId: string) {
+        if (hpLossBlocked()) return;
         if (phase.value !== "strategy") return;
         if (pendingAttr.value) {
             notify("先结算卡面带来的属性变化");
@@ -1118,8 +1713,21 @@ export const useTmbGame = defineStore("tmbGame", () => {
 
     /** 掷出激活区里尚未应用的骰子（占用 1 次投掷，走 3D 骰盘） */
     async function rollInvested() {
+        if (hpLossBlocked()) return;
         if (phase.value !== "strategy") return;
         if (pendingAttr.value) return;
+        if (pendingIgnoreTarget.value) {
+            notify("先处理「时间跳跃」的选择");
+            return;
+        }
+        if (oxidizerPicks.value > 0) {
+            notify("先选择氧化本次启用的技能");
+            return;
+        }
+        if (pendingSwap.value) {
+            notify("先处理「抓取 / 索取」的互换选择");
+            return;
+        }
         if (throwsLeft.value <= 0) return;
         const dice = invested.value.filter((die) => !die.used);
         if (!dice.length) {
@@ -1151,6 +1759,93 @@ export const useTmbGame = defineStore("tmbGame", () => {
         }
         const hits = dice.filter((die) => damageOf(die.face) > 0).length;
         say(`第 ${throwsUsed.value} 次投掷：${hits} 个命中`);
+        // 暗涌诱捕者：每场交战的首个掷骰环节废除 1 颗已投掷的骰子
+        if (throwsUsed.value === 1 && specialActive("暗涌诱捕者")) {
+            const victim = invested.value.filter((die) => !die.used)[0];
+            if (victim) {
+                invested.value = invested.value.filter((die) => die.id !== victim.id);
+                abolished.value = [
+                    ...abolished.value,
+                    { ...victim, face: null, used: false },
+                ];
+                say("　暗涌诱捕者：废除 1 颗已投掷的骰子");
+            }
+        }
+        // 改良农用设备：每个未命中把 1 个未应用命中改为未命中
+        if (specialActive("改良农用设备")) {
+            const misses = invested.value.filter(
+                (die) => !die.used && die.face === "miss",
+            ).length;
+            let converted = 0;
+            for (const die of invested.value) {
+                if (converted >= misses) break;
+                if (die.used || die.face !== "hit") continue;
+                die.face = "miss";
+                converted += 1;
+            }
+            if (converted) say(`　改良农用设备：${converted} 个命中被改为未命中`);
+        }
+        // 机械北极熊：按未命中数量，拿取等量未应用的命中重掷
+        if (specialActive("机械北极熊")) {
+            const misses = invested.value.filter(
+                (die) => !die.used && die.face === "miss",
+            ).length;
+            const targets = invested.value
+                .filter((die) => !die.used && damageOf(die.face) > 0)
+                .slice(0, misses);
+            for (const die of targets) {
+                const faces = DIE_FACES[die.color];
+                die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+            }
+            if (targets.length) say(`　机械北极熊：重掷 ${targets.length} 颗命中骰子`);
+        }
+        // 氧化 · 自我修复：每投出 1 个未命中，就把 1 个已投入的命中改为未命中
+        if (hasOxidizerSkill("repair")) {
+            const misses = invested.value.filter(
+                (die) => !die.used && die.face === "miss",
+            ).length;
+            let converted = 0;
+            for (const die of invested.value) {
+                if (converted >= misses) break;
+                if (die.used || damageOf(die.face) <= 0) continue;
+                die.face = "miss";
+                converted += 1;
+            }
+            if (converted) say(`自我修复：${converted} 个命中被改为未命中`);
+        }
+        // 氧化 · 电击：每个掷骰环节结束时废除你最强的未应用骰子
+        if (hasOxidizerSkill("strike")) {
+            const order: DieColor[] = ["red", "purple", "blue", "green", "yellow"];
+            const target = [...invested.value]
+                .filter((die) => !die.used)
+                .sort((a, b) => order.indexOf(a.color) - order.indexOf(b.color))[0];
+            if (target) {
+                invested.value = invested.value.filter((die) => die.id !== target.id);
+                abolished.value = [
+                    ...abolished.value,
+                    { ...target, face: null, used: false },
+                ];
+                say(`电击：废除最强的未应用骰子（${COLOR_CN[target.color]}骰）`);
+            }
+        }
+        // 微醺巨魔：投出至少 1 个未命中时，可把 1 颗应用于未击败敌人的骰子归还骰池
+        if (specialActive("微醺巨魔")) {
+            const hasMiss = invested.value.some((die) => !die.used && die.face === "miss");
+            const applied = invested.value.find((die) => die.used);
+            if (hasMiss && applied) {
+                applied.used = false;
+                const owner = active.value.find((card) =>
+                    (card.appliedDice ?? []).includes(applied.id),
+                );
+                if (owner) {
+                    owner.appliedDice = (owner.appliedDice ?? []).filter(
+                        (id) => id !== applied.id,
+                    );
+                    owner.applied = Math.max(0, owner.applied - 1);
+                }
+                say(`　微醺巨魔：归还 1 颗已应用的${COLOR_CN[applied.color]}骰`);
+            }
+        }
         // 触手 3：每个掷骰环节中废除 1 颗已投掷的骰子
         if (tentacleAlive(3)) {
             const victims = invested.value.filter((die) => !die.used);
@@ -1168,6 +1863,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
 
     /** 把一批骰子应用到某张卡上 */
     function applyDice(dieIds: string[], targetUid: string) {
+        if (hpLossBlocked()) return;
         if (phase.value !== "strategy") return 0;
         if (pendingAttr.value) return 0;
         const target = active.value.find((card) => card.uid === targetUid);
@@ -1185,7 +1881,48 @@ export const useTmbGame = defineStore("tmbGame", () => {
         for (const id of dieIds) {
             const die = invested.value.find((item) => item.id === id);
             if (!die || die.used) continue;
-            // 触手 8：骰子只能应用于它
+            // 电掣：每个应用环节至多 2 颗骰子应用于氧化
+            if (
+                target.isDictator &&
+                endgame.value &&
+                dictator.value.no === 4 &&
+                hasOxidizerSkill("jolt") &&
+                oxidizerAppliedThisStep.value >= 2
+            ) {
+                notify("电掣：每个应用环节至多把 2 颗骰子应用于氧化");
+                break;
+            }
+            // 巨魔学者：骰子不可应用于其他敌人
+            const scholar = aliveCards.value.find((card) => card.name === "巨魔学者");
+            if (scholar && target.uid !== scholar.uid) {
+                notify("巨魔学者：骰子不可应用于其他敌人");
+                return 0;
+            }
+            // 粪狗头人 / 狗头人学徒 / 狗头人精英：每种颜色的骰子至多应用 1 颗
+            const colorLimited =
+                target.name === "狗头人学徒" ||
+                target.name === "狗头人精英" ||
+                (specialActive("粪狗头人") &&
+                    (target.type === "类人" || target.type === "鳞族"));
+            if (colorLimited && target.colors.includes(die.color)) {
+                notify("每种颜色的骰子只能应用 1 颗到这个敌人");
+                continue;
+            }
+            // 豹鱼：【普通命中】不可应用于此敌人
+            if (target.name === "豹鱼" && !target.ignoreEffect && die.face === "hit") {
+                notify("豹鱼：普通命中不可应用于此敌人");
+                continue;
+            }
+            // 迷你良工者：其他非独裁者敌人全部被击败前不可应用
+            if (target.name === "迷你良工者" && !target.ignoreEffect) {
+                const others = aliveCards.value.filter(
+                    (card) => card.uid !== target.uid && !card.isDictator,
+                );
+                if (others.length) {
+                    notify("迷你良工者：先击败其他所有敌人");
+                    continue;
+                }
+            }
             const mustTarget = aliveCards.value.find(
                 (card) => card.tentacle && card.no === 8,
             );
@@ -1202,9 +1939,13 @@ export const useTmbGame = defineStore("tmbGame", () => {
             if (damage <= 0) continue;
             die.used = true;
             target.applied += 1;
+            target.appliedDice = [...(target.appliedDice ?? []), die.id];
             if (!target.colors.includes(die.color)) target.colors.push(die.color);
             target.life = Math.max(0, target.life - damage);
             say(`命中 → ${target.name} 受到 ${damage} 点伤害（剩余 ${target.life}）`);
+            if (target.isDictator && endgame.value && dictator.value.no === 4) {
+                oxidizerAppliedThisStep.value += 1;
+            }
             applied += 1;
             if (target.life <= 0 && !target.defeated) defeat(target);
         }
@@ -1214,6 +1955,47 @@ export const useTmbGame = defineStore("tmbGame", () => {
     /** 击败后立即结算的【即时】奖励：机械可判的自动结算，需要取舍的挂起等玩家选 */
     function applyInstantReward(card: TmbCard) {
         const body = (card.reward ?? "").replace(/^【即时】\s*[:：]?\s*/, "").trim();
+        // 盖斯特「蒸汽机器人」：可以放弃这条奖励换 +1 生命
+        if (hero.value.no === 3 && backupCharged.value > 0) {
+            pendingRewards.value = [
+                ...pendingRewards.value,
+                {
+                    uid: uid("rewardPick"),
+                    source: card.name,
+                    text: body,
+                    mode: "instant",
+                },
+            ];
+            say(
+                `即时奖励（${card.name}）：${body} → 蒸汽机器人：放弃它 +1 生命，或照常获得`,
+            );
+            return;
+        }
+        grantInstant(body, card.name);
+    }
+
+    /** 真正发放一条【即时】奖励 */
+    function grantInstant(body: string, source: string, allowKeep = true) {
+        // 纳格特「寻宝者」：可以把【即时】奖励留作一次性物品
+        if (allowKeep && hero.value.no === 4) {
+            pendingRewards.value = [
+                ...pendingRewards.value,
+                {
+                    uid: uid("rewardPick"),
+                    source,
+                    text: body,
+                    mode: "keep",
+                },
+            ];
+            say(`即时奖励（${source}）：${body} → 可以立即结算，或留作一次性物品`);
+            return;
+        }
+        // 故障机械：这条奖励再获得一次
+        if (copyInstantArmed.value) {
+            copyInstantArmed.value = false;
+            say("故障机械：这条【即时】奖励再获得一次");
+            grantInstant(body, source);
+        }
         // 「+1【策略】或 +1【恢复】」这类二选一交给玩家
         const statOptions = [...body.matchAll(/\+(\d+)【(策略|恢复)】/g)].map((match) => ({
             key: (match[2] === "策略" ? "strategy" : "recover") as "strategy" | "recover",
@@ -1224,23 +2006,23 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ...pendingRewards.value,
                 {
                     uid: uid("rewardPick"),
-                    source: card.name,
+                    source,
                     text: body,
                     mode: "stat",
                     options: statOptions,
                 },
             ];
-            say(`即时奖励（${card.name}）：${body} → 请选择其中一项`);
+            say(`即时奖励（${source}）：${body} → 请选择其中一项`);
             return;
         }
         const option = body.split("或")[0]!.trim();
-        say(`即时奖励（${card.name}）：${option}`);
+        say(`即时奖励（${source}）：${option}`);
         if (option.includes("侦查")) {
             pendingRewards.value = [
                 ...pendingRewards.value,
                 {
                     uid: uid("rewardPick"),
-                    source: card.name,
+                    source,
                     text: body,
                     mode: "scout",
                 },
@@ -1306,7 +2088,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ...pendingRewards.value,
                 {
                     uid: uid("rewardPick"),
-                    source: card.name,
+                    source,
                     text: body,
                     mode: "backup",
                     from: toBackup[2] === "消耗" ? "spent" : "abolished",
@@ -1317,6 +2099,54 @@ export const useTmbGame = defineStore("tmbGame", () => {
             return;
         }
         say("　这条即时奖励请按卡面手动结算");
+    }
+
+    /** 待选即时奖励：照常获得这条奖励（蒸汽机器人选择「获得」时） */
+    function gainRewardInstant(rewardUid: string) {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        grantInstant(reward.text, reward.source, false);
+    }
+
+    /** 纳格特「寻宝者」：把这条【即时】奖励留作一次性物品 */
+    function keepRewardAsItem(rewardUid: string) {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        if (inventory.value.length >= inventoryCap.value) {
+            notify("库存已满，无法留存这条奖励");
+            return;
+        }
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        inventory.value = [
+            ...inventory.value,
+            {
+                uid: uid("item"),
+                kind: "reward",
+                name: `留存：${reward.source}`,
+                text: `【一次性】${reward.text}`,
+                placed: [],
+                instant: reward.text,
+            },
+        ];
+        say(`寻宝者：把「${reward.source}」的【即时】奖励留作一次性物品`);
+    }
+
+    /** 蒸汽机器人：放弃这条【即时】奖励，消耗 1 颗备用计划骰并 +1 生命 */
+    function steamRobot(rewardUid: string) {
+        const reward = pendingRewards.value.find((item) => item.uid === rewardUid);
+        if (!reward) return;
+        const slot = chargedSlots.value[0];
+        if (!slot) {
+            notify("备用计划里没有骰子");
+            return;
+        }
+        pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
+        slot.slot.dice = slot.slot.dice.slice(1);
+        hp.value = Math.min(HP_CAP, hp.value + 1);
+        say(
+            `蒸汽机器人：放弃「${reward.source}」的【即时】奖励，+1【生命】（❤ ${hp.value}）`,
+        );
     }
 
     /** 待选即时奖励：+1 策略 / +1 恢复 二选一 */
@@ -1346,19 +2176,23 @@ export const useTmbGame = defineStore("tmbGame", () => {
         for (const die of source) {
             if (moved.size >= limit) break;
             if (!wanted.has(die.id)) continue;
-            const slot = backup.value.find((entry) => entry.color === die.color);
+            const slot = backup.value.find(
+                (entry) => entry.color === die.color && !entry.dice.length,
+            );
             if (!slot) continue;
             slot.dice = [...slot.dice, { ...die, face: null, used: false }];
             moved.add(die.id);
         }
         if (!moved.size) {
-            notify("选中的骰子没有匹配的备用计划骰槽");
+            notify("没有同色的空骰槽可用");
             return;
         }
         if (fromAbolished) abolished.value = abolished.value.filter((die) => !moved.has(die.id));
         else spent.value = spent.value.filter((die) => !moved.has(die.id));
         pendingRewards.value = pendingRewards.value.filter((item) => item.uid !== rewardUid);
-        say(`即时奖励：${moved.size} 颗骰子放入备用计划（${backupCharged.value}/4）`);
+        say(
+            `即时奖励：${moved.size} 颗骰子放入备用计划（${backupCharged.value}/${backup.value.length}）`,
+        );
     }
 
     /** 待选即时奖励：玩家自己选择侦查哪一堆 */
@@ -1387,13 +2221,25 @@ export const useTmbGame = defineStore("tmbGame", () => {
             finish("win");
             return;
         }
+        const isFirstKill = battleKills.value === 0;
+        battleKills.value += 1;
+        // 胆怯的食土者：若不是本场战斗的首杀，则弃置它并从骰池废除 1 颗骰子
+        if (target.name === "胆怯的食土者" && !isFirstKill) {
+            active.value = active.value.filter((card) => card.uid !== target.uid);
+            say("　胆怯的食土者：不是本场首杀，弃置它并从骰池废除 1 颗骰子");
+            abolishDice(1);
+        }
         // 【即时】奖励立刻结算，不进库存；【持续】/【一次性】才是物品
         if (target.reward && !target.item) applyInstantReward(target);
+        recalcGroupEffects();
     }
+
+    /** 故障机械：下一个【即时】奖励再获得一次 */
 
     /* ---------- 备用计划 ---------- */
     /** 把激活区里一颗未应用的未命中骰放进对应颜色的骰槽 */
     function chargeBackup(slotIndex: number, dieId: string) {
+        if (hpLossBlocked()) return;
         const slot = backup.value[slotIndex];
         if (!slot) return;
         const die = invested.value.find((item) => item.id === dieId);
@@ -1402,17 +2248,22 @@ export const useTmbGame = defineStore("tmbGame", () => {
             notify("只有未命中的骰子能放进备用计划");
             return;
         }
-        if (die.color !== slot.color) {
+        if (slot.dice.length) {
+            notify("每个骰槽只能放 1 颗骰子");
+            return;
+        }
+        if (slot.color && die.color !== slot.color) {
             notify(`这个骰槽只能放${COLOR_CN[slot.color]}色骰子`);
             return;
         }
         invested.value = invested.value.filter((item) => item.id !== dieId);
         slot.dice = [...slot.dice, { ...die, face: null, used: false }];
-        say(`备用计划：${COLOR_CN[die.color]}骰放入骰槽（${backupCharged.value}/4）`);
+        say(
+            `备用计划：${COLOR_CN[die.color]}骰放入${slot.color ? "" : "通用"}骰槽（${backupCharged.value}/${backup.value.length}）`,
+        );
         // 邪恶蘑菇：每往备用计划槽放入 1 颗骰子，-1 生命
         if (enemyAlive("邪恶蘑菇")) {
-            hp.value -= 1;
-            say("　邪恶蘑菇：-1【生命】");
+            loseHp(1, "邪恶蘑菇");
             if (hp.value < 1) finish("lose");
         }
     }
@@ -1429,39 +2280,317 @@ export const useTmbGame = defineStore("tmbGame", () => {
         notify("已翻到强化天赋面");
     }
 
-    /** 使用备用计划技能：消耗 1 颗已放入的骰子 */
-    function useBackup() {
-        const slot = backup.value.find((item) => item.dice.length > 0);
-        if (!slot) {
+    /* ---------- 后续效果 ---------- */
+    /** 结算第 2 步：按卡面落地每张卡的【后续】 */
+    function resolveFollowup(card: TmbCard) {
+        const name = card.name;
+        // 哥布林破坏者：有未应用命中，或某敌人的命中数超过其生命 ⇒ -1 生命
+        if (name === "哥布林破坏者") {
+            const unusedHits = invested.value.filter((die) => !die.used && damageOf(die.face) > 0);
+            const overkill = active.value.some(
+                (entry) => entry.applied > entry.maxLife,
+            );
+            if (unusedHits.length || overkill) {
+                say("　哥布林破坏者：触发 -1【生命】");
+                loseHp(1, "哥布林破坏者");
+            }
+            return;
+        }
+        // 哥布林投弹手：激活区有未命中 ⇒ 废除其中 1 颗
+        if (name === "哥布林投弹手") {
+            const miss = invested.value.find((die) => !die.used && die.face === "miss");
+            if (!miss) {
+                say("　激活区没有未命中的骰子");
+                return;
+            }
+            invested.value = invested.value.filter((die) => die.id !== miss.id);
+            abolished.value = [...abolished.value, { ...miss, face: null, used: false }];
+            say(`　废除 1 颗未命中（${COLOR_CN[miss.color]}骰）`);
+            return;
+        }
+        // 原型憎恶：激活区每有 1 个未命中 ⇒ -1 生命
+        if (name === "原型憎恶") {
+            const misses = invested.value.filter((die) => !die.used && die.face === "miss").length;
+            if (!misses) {
+                say("　激活区没有未命中的骰子");
+                return;
+            }
+            say(`　原型憎恶：${misses} 个未命中 ⇒ -${misses}【生命】`);
+            loseHp(misses, "原型憎恶");
+            return;
+        }
+        // 粘土巨像 / 岩石巨像：废除所有应用于此敌人的骰子
+        if (name === "粘土巨像" || name === "岩石巨像") {
+            const ids = new Set(card.appliedDice ?? []);
+            if (!ids.size) {
+                say("　没有应用于它的骰子");
+                return;
+            }
+            const victims = invested.value.filter((die) => ids.has(die.id));
+            invested.value = invested.value.filter((die) => !ids.has(die.id));
+            abolished.value = [
+                ...abolished.value,
+                ...victims.map((die) => ({ ...die, face: null, used: false })),
+            ];
+            card.appliedDice = [];
+            card.applied = 0;
+            say(`　废除应用于它的 ${victims.length} 颗骰子`);
+            return;
+        }
+        // 狗头人中尉：交战结束时若只击败了它 ⇒ -1 生命（在清理环节处理）
+    }
+
+    /* ---------- 群体加成（兽人 / 野兽） ---------- */
+    /** 兽人博士 / 咕噜兽人 / 兽人巫师 / 嗔怒的兽人 / 枭熊幼崽 的实时数值 */
+    function recalcGroupEffects() {
+        const alive = active.value.filter((card) => !card.defeated && !card.ignoreEffect);
+        for (const card of active.value) {
+            const baseDamage = card.baseDamage ?? card.damage;
+            const baseLife = card.baseLife ?? card.maxLife;
+            card.damage = baseDamage;
+            card.maxLife = baseLife;
+            if (card.defeated) card.life = Math.min(card.life, baseLife);
+        }
+        for (const card of active.value) {
+            if (card.defeated || card.ignoreEffect) continue;
+            const others = alive.filter((entry) => entry.uid !== card.uid);
+            const otherOrcs = others.filter((entry) => entry.type === "兽人").length;
+            const otherBeasts = others.filter((entry) => entry.type === "野兽").length;
+            if (card.name === "兽人博士" || card.name === "咕噜兽人") {
+                card.damage += otherOrcs;
+            } else if (card.name === "兽人巫师") {
+                card.damage += otherOrcs * 2;
+                if (!otherOrcs) card.maxLife += 2;
+            } else if (card.name === "嗔怒的兽人") {
+                card.damage += otherOrcs;
+                if (!otherOrcs) card.maxLife += 1;
+            } else if (card.name === "枭熊幼崽") {
+                card.maxLife += otherBeasts;
+                const highest = alive.reduce((max, entry) => Math.max(max, entry.damage), 0);
+                card.damage = highest;
+            }
+        }
+        for (const card of active.value) {
+            if (card.defeated) continue;
+            card.life = Math.min(card.life, card.maxLife);
+        }
+    }
+
+    /** 氧化终局的技能列表 */
+    const OXIDIZER_SKILLS = [
+        { key: "shock", name: "电触", text: "每场交战至多投入 5 颗骰子" },
+        { key: "jolt", name: "电掣", text: "每个应用环节至多将 2 颗骰子应用于氧化" },
+        { key: "strike", name: "电击", text: "每个掷骰环节结束时废除你最强的未应用骰子" },
+        { key: "repair", name: "自我修复", text: "每个掷骰环节每投出 1 个未命中，就把 1 个已投入的命中改为未命中" },
+        { key: "bio", name: "生物技术", text: "战斗开始时激活 1 名 5Pt 和 1 名 1Pt 敌人" },
+    ];
+
+    function hasOxidizerSkill(key: string) {
+        return oxidizerSkills.value.includes(key);
+    }
+
+    /** 氧化：选定一项技能（选满即开始交战） */
+    function pickOxidizerSkill(key: string) {
+        if (oxidizerPicks.value <= 0) return;
+        if (oxidizerSkills.value.includes(key)) return;
+        oxidizerSkills.value = [...oxidizerSkills.value, key];
+        const skill = OXIDIZER_SKILLS.find((entry) => entry.key === key);
+        say(`氧化启用技能：${skill?.name ?? key}（${skill?.text ?? ""}）`);
+        if (oxidizerSkills.value.length >= oxidizerPicks.value) {
+            oxidizerPicks.value = 0;
+            // 生物技术：开战时额外激活 1 名 5Pt + 1 名 1Pt
+            if (hasOxidizerSkill("bio")) {
+                const extra: TmbCard[] = [];
+                const fiveCard = five.value.shift();
+                if (fiveCard) extra.push(spawn(fiveCard));
+                const oneCard = one.value.shift();
+                if (oneCard) extra.push(spawn(oneCard));
+                active.value = [...active.value, ...extra];
+                if (extra.length) {
+                    say(`生物技术：额外激活 ${extra.map((card) => card.name).join("、")}`);
+                }
+            }
+            startStrategy();
+        }
+    }
+
+    /** 备用计划里已放入骰子的骰槽 */
+    const chargedSlots = computed(() =>
+        backup.value
+            .map((slot, index) => ({ slot, index }))
+            .filter((entry) => entry.slot.dice.length > 0),
+    );
+
+    /** 长剑可收回的骰子：已击败敌人身上的已应用骰子 */
+    const swordDice = computed(() => {
+        const list: {
+            cardUid: string;
+            cardName: string;
+            dieId: string;
+            color: DieColor;
+        }[] = [];
+        for (const card of active.value) {
+            if (!card.defeated) continue;
+            for (const dieId of card.appliedDice ?? []) {
+                const die = invested.value.find((item) => item.id === dieId);
+                if (!die || !die.used) continue;
+                list.push({
+                    cardUid: card.uid,
+                    cardName: card.name,
+                    dieId,
+                    color: die.color,
+                });
+            }
+        }
+        return list;
+    });
+
+    /** 时间跳跃可选的敌人：有【特殊】或【后续】文本的在场敌人 */
+    const ignoreTargets = computed(() =>
+        aliveCards.value.filter(
+            (card) => !card.ignoreEffect && /【(特殊|后续)】/.test(card.effect ?? ""),
+        ),
+    );
+
+    /** 使用备用计划：先校验时机，再扣掉 1 颗骰子并结算该英雄的效果 */
+    function useBackup(slotIndex?: number) {
+        if (hpLossBlocked()) return;
+        const heroNo = hero.value.no;
+        if (heroNo === 1) {
+            if (phase.value !== "activate") {
+                notify("「影袭者」只能在激活阶段（开战前）使用");
+                return;
+            }
+        } else if (phase.value !== "strategy") {
+            notify(`「${hero.value.backup}」只能在策略阶段使用`);
+            return;
+        }
+        if (heroNo === 3) {
+            notify("「蒸汽机器人」是被动的：获得【即时】奖励时可以选择放弃它并 +1 生命");
+            return;
+        }
+        if (heroNo === 2) {
+            notify("「时间跳跃」会在每场交战开始时自动询问，无需手动使用");
+            return;
+        }
+        if (heroNo === 4 && !swordDice.value.length) {
+            notify("没有可收回的骰子（需要已击败的敌人身上有已应用骰子）");
+            return;
+        }
+        const charged = chargedSlots.value;
+        if (!charged.length) {
             notify("备用计划里没有骰子");
             return;
         }
-        // 达兹特「影袭者」只在激活阶段可用
-        if (hero.value.no === 1 && phase.value !== "activate") {
-            notify("「影袭者」只能在激活阶段（开战前）使用");
+        // E 细胞看骰子颜色，多槽时先让玩家挑
+        if (slotIndex === undefined && heroNo === 5 && charged.length > 1) {
+            pendingBackupSlot.value = true;
+            notify("E 细胞：选择要消耗哪个骰槽的骰子（决定转化哪种颜色）");
             return;
         }
+        const picked =
+            (slotIndex === undefined
+                ? undefined
+                : charged.find((entry) => entry.index === slotIndex)) ?? charged[0]!;
+        useBackupDie(picked.index);
+    }
+
+    /** 真正消耗某颗备用计划骰并结算效果 */
+    function useBackupDie(slotIndex: number) {
+        const slot = backup.value[slotIndex];
+        if (!slot?.dice.length) return;
+        const die = slot.dice[0]!;
         slot.dice = slot.dice.slice(1);
+        pendingBackupSlot.value = false;
         say(`使用备用计划「${hero.value.backup}」：${hero.value.backupText}`);
-        // 在场敌人的「使用备用计划」惩罚
+        // 在场敌人的「使用备用计划时」惩罚
         let penalty = 0;
         if (enemyAlive("沼泽呱呱")) penalty += 1;
         if (enemyAlive("巨蝎")) penalty += 2;
         if (tentacleAlive(2)) penalty += 1;
         if (penalty > 0) {
-            hp.value -= penalty;
-            say(`敌人效果：-${penalty}【生命】（❤ ${Math.max(0, hp.value)}）`);
+            loseHp(penalty, "敌人效果（使用备用计划）");
             if (hp.value < 1) {
                 finish("lose");
                 return;
             }
         }
-        if (hero.value.no === 1) {
+        const heroNo = hero.value.no;
+        if (heroNo === 1) {
             pendingShadow.value = true;
             notify("影袭者：选择「战斗序列 +1」或「敌人 Pt -1」");
             return;
         }
+        if (heroNo === 2) return;
+        if (heroNo === 4) {
+            pendingBackupSword.value = true;
+            notify("长剑：选择要取消应用的那颗骰子");
+            return;
+        }
+        if (heroNo === 5) {
+            let converted = 0;
+            invested.value = invested.value.map((item) => {
+                if (item.color !== die.color || item.used || item.face !== "hit") return item;
+                converted += 1;
+                return { ...item, face: "crit" as const };
+            });
+            say(
+                converted
+                    ? `　E 细胞：${converted} 颗未应用的${COLOR_CN[die.color]}色【普通命中】改为【暴击】`
+                    : `　E 细胞：没有可转化的${COLOR_CN[die.color]}色未应用命中`,
+            );
+            notify(
+                converted
+                    ? `E 细胞：${converted} 颗${COLOR_CN[die.color]}色命中转为暴击`
+                    : "E 细胞：没有可转化的骰子",
+            );
+            return;
+        }
         notify(`按卡面执行：${hero.value.backup}`);
+    }
+
+    /** 长剑：把某颗已应用在已击败敌人身上的骰子收回为未应用 */
+    function useSword(dieId: string) {
+        if (hpLossBlocked()) return;
+        if (!pendingBackupSword.value) return;
+        const owner = active.value.find((card) => (card.appliedDice ?? []).includes(dieId));
+        const die = invested.value.find((item) => item.id === dieId);
+        if (!owner || !die) return;
+        owner.appliedDice = (owner.appliedDice ?? []).filter((id) => id !== dieId);
+        owner.applied = Math.max(0, owner.applied - 1);
+        die.used = false;
+        pendingBackupSword.value = false;
+        say(
+            `　长剑：收回应用于「${owner.name}」的${COLOR_CN[die.color]}骰（可重新应用）`,
+        );
+    }
+
+    /** 时间跳跃：忽略 1 名敌人的【特殊】/【后续】 */
+    function chooseIgnoreEffect(cardUid: string) {
+        if (!pendingIgnoreTarget.value) return;
+        if (!chargedSlots.value.length) {
+            notify("备用计划里没有骰子");
+            skipIgnoreEffect();
+            return;
+        }
+        const card = active.value.find((entry) => entry.uid === cardUid);
+        if (!card) return;
+        // 消耗 1 颗备用计划骰 + 使用备用计划的敌人惩罚
+        useBackupDie(chargedSlots.value[0]?.index ?? 0);
+        pendingIgnoreTarget.value = false;
+        if (result.value) return;
+        if (!card.ignoreEffect) {
+            card.ignoreEffect = true;
+            say(`　时间跳跃：本场交战忽略「${card.name}」的【特殊】/【后续】效果`);
+        }
+        combatStartEffects();
+    }
+
+    /** 时间跳跃：不使用，直接开始结算交战开始效果 */
+    function skipIgnoreEffect() {
+        if (!pendingIgnoreTarget.value) return;
+        pendingIgnoreTarget.value = false;
+        combatStartEffects();
     }
 
     /** 达兹特「影袭者」：+1 战斗序列 / -1 敌人 Pt，开战时生效 */
@@ -1476,67 +2605,381 @@ export const useTmbGame = defineStore("tmbGame", () => {
         );
     }
 
-    /** 使用背包里的物品：能自动判断的效果自动结算，一次性物品用完弃置 */
+    /** 一次性物品？ */
+    function isOnceItem(item: TmbItem) {
+        return /【一次性】/.test(item.text);
+    }
+
+    /** 消耗掉一件一次性物品（有「可回收物品」时改弃它） */
+    function consumeItem(item: TmbItem) {
+        if (!isOnceItem(item)) return;
+        const recycler = unlockCards.value.find((entry) => entry.no === 11 && entry.unlocked);
+        if (recycler && recycler.uid !== item.uid) {
+            inventory.value = inventory.value.filter((entry) => entry.uid !== recycler.uid);
+            say(`　「可回收物品」被弃置，替代了「${item.name}」`);
+            return;
+        }
+        inventory.value = inventory.value.filter((entry) => entry.uid !== item.uid);
+        say(`　「${item.name}」是一次性物品，已弃置`);
+    }
+
+    /** 使用背包里的物品：机械可判的自动结算，需要选目标的挂起等玩家点 */
     function useItem(itemUid: string) {
+        if (hpLossBlocked()) return;
         const item = inventory.value.find((entry) => entry.uid === itemUid);
         if (!item || item.kind !== "reward") return;
-        const body = item.text;
-        say(`使用物品「${item.name}」：${body}`);
-        let handled = false;
-        const heal = body.match(/\+(\d+)【生命】/);
-        if (heal) {
-            hp.value = Math.min(HP_CAP, hp.value + Number(heal[1]));
-            say(`生命 +${heal[1]}（❤ ${hp.value}）`);
-            handled = true;
+        const effect = item.effect;
+        say(`使用物品「${item.name}」：${item.text}`);
+        // 纳格特留存的【即时】奖励：使用时按即时奖励结算
+        if (item.instant) {
+            grantInstant(item.instant, item.name, false);
+            consumeItem(item);
+            return;
         }
-        if (!handled) {
-            const restore = body.match(/恢复(?:至多)?\s*(\d+)\s*颗骰子/);
-            if (restore) {
-                const dice = spent.value.slice(0, Number(restore[1]));
-                if (dice.length) {
-                    const ids = new Set(dice.map((die) => die.id));
-                    spent.value = spent.value.filter((die) => !ids.has(die.id));
-                    pool.value = [
-                        ...pool.value,
-                        ...dice.map((die) => ({ ...die, face: null, used: false })),
-                    ];
-                    say(`${dice.length} 颗骰子回到骰池`);
-                } else say("　消耗区没有骰子");
-                handled = true;
+        if (!effect) {
+            say("　这条效果请按卡面手动结算");
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "heal") {
+            hp.value = Math.min(HP_CAP, hp.value + effect.amount);
+            say(`　生命 +${effect.amount}（❤ ${hp.value}）`);
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "recoverUpTo") {
+            const dice = spent.value.slice(0, effect.amount);
+            if (!dice.length) {
+                say("　消耗区没有骰子");
+            } else {
+                const ids = new Set(dice.map((die) => die.id));
+                spent.value = spent.value.filter((die) => !ids.has(die.id));
+                pool.value = [
+                    ...pool.value,
+                    ...dice.map((die) => ({ ...die, face: null, used: false })),
+                ];
+                say(`　${dice.length} 颗骰子回到骰池`);
             }
+            consumeItem(item);
+            return;
         }
-        if (!handled) {
-            const toBackup = body.match(
-                /往备用计划槽放入(?:至多)?\s*(\d+)?\s*颗已(?:废除或已)?(消耗|废除)的骰子/,
+        if (effect.kind === "recoverAbolished") {
+            const dice = abolished.value.slice(0, effect.amount);
+            if (!dice.length) {
+                say("　没有已废除的骰子");
+            } else {
+                const ids = new Set(dice.map((die) => die.id));
+                abolished.value = abolished.value.filter((die) => !ids.has(die.id));
+                pool.value = [
+                    ...pool.value,
+                    ...dice.map((die) => ({ ...die, face: null, used: false })),
+                ];
+                say(`　${dice.length} 颗已废除的骰子回到骰池`);
+            }
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "shield") {
+            shieldArmed.value = true;
+            say("　本场交战的承受伤害环节不再受到伤害");
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "copyInstant") {
+            copyInstantArmed.value = true;
+            say("　故障机械：下一次【即时】奖励会再获得一次");
+            return;
+        }
+        if (effect.kind === "unlockStock") {
+            const target = inventory.value.find(
+                (entry) => entry.kind === "unlock" && !entry.unlocked,
             );
-            if (toBackup) {
-                const want = Number(toBackup[1] ?? 1);
-                const source = toBackup[2] === "消耗" ? spent.value : abolished.value;
-                const moved = new Set<string>();
-                for (const die of [...source]) {
-                    if (moved.size >= want) break;
-                    const slot = backup.value.find((entry) => entry.color === die.color);
-                    if (!slot) continue;
-                    slot.dice = [...slot.dice, { ...die, face: null, used: false }];
-                    moved.add(die.id);
+            if (!target) {
+                notify("库存里没有可解锁的解锁遭遇");
+                return;
+            }
+            target.unlocked = true;
+            say(`　解锁「${target.name}」`);
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "finishOff") {
+            const target = aliveCards.value.find(
+                (card) => card.life <= effect.threshold && !card.isDictator,
+            );
+            if (!target) {
+                notify(`没有生命 ≤ ${effect.threshold} 的敌人`);
+                return;
+            }
+            pendingItemTarget.value = { itemUid, kind: "finishOff" };
+            notify(`选择要击败的敌人（生命 ≤ ${effect.threshold}）`);
+            return;
+        }
+        if (effect.kind === "defeatEnemy") {
+            pendingItemTarget.value = { itemUid, kind: "defeat" };
+            notify("选择要击败并弃置的非独裁者敌人");
+            return;
+        }
+        if (effect.kind === "ignoreEffect") {
+            if (effect.scope === "followup") {
+                if (phase.value !== "settle" || settleStep.value !== 2) {
+                    notify("「海藻飘带 / 乌木之魂」只能在后续效果环节使用");
+                    return;
                 }
-                if (moved.size) {
-                    if (toBackup[2] === "消耗") {
-                        spent.value = spent.value.filter((die) => !moved.has(die.id));
-                    } else {
-                        abolished.value = abolished.value.filter((die) => !moved.has(die.id));
-                    }
-                    say(`${moved.size} 颗骰子放入备用计划（${backupCharged.value}/4）`);
-                } else say("　没有可放入备用计划的骰子");
-                handled = true;
+                pendingItemTarget.value = { itemUid, kind: "ignoreFollowup" };
+                notify("选择要忽略【后续】的敌人");
+                return;
+            }
+            pendingItemTarget.value = { itemUid, kind: "ignore" };
+            notify("选择要忽略效果的敌人");
+            return;
+        }
+        if (effect.kind === "recoverColor") {
+            pendingItemTarget.value = { itemUid, kind: "recoverColor" };
+            notify("选择要恢复的颜色");
+            return;
+        }
+        if (effect.kind === "toBackup") {
+            pendingItemTarget.value = { itemUid, kind: "toBackup" };
+            notify("选择要放进备用计划的骰子");
+            return;
+        }
+        if (effect.kind === "backupExpand" || effect.kind === "damageReduce") {
+            say("　这件物品是持续生效的，放在背包里就会一直起作用");
+            return;
+        }
+        if (effect.kind === "scout") {
+            if (!restPending.value) {
+                notify("「高级鱼竿」只能在清理环节（选择休息 / 侦查时）使用");
+                return;
+            }
+            extraScouts.value += day.value;
+            say(`　高级鱼竿：本次清理可以额外侦查 ${extraScouts.value} 次`);
+            consumeItem(item);
+            return;
+        }
+        if (effect.kind === "transferDamage") {
+            pendingItemTarget.value = { itemUid, kind: "transfer" };
+            notify("香蕉薰：选择要转移的伤害（来源 → 目标）");
+            return;
+        }
+        say("　这条效果请按卡面手动结算");
+        consumeItem(item);
+    }
+
+    /** 闪电手杖（解锁遭遇 10）：可把某颜色所有未命中改成【普通命中】的颜色 */
+    const staffColors = computed(() => {
+        if (!unlockCards.value.some((item) => item.no === 10 && item.unlocked)) return [];
+        const poolColors = new Set(pool.value.map((die) => die.color));
+        return [...new Set(
+            invested.value
+                .filter((die) => die.face === "miss" && !die.used && poolColors.has(die.color))
+                .map((die) => die.color),
+        )];
+    });
+
+    /** 闪电手杖：消耗骰池里 1 颗该颜色的骰子，把该颜色所有未命中改成【普通命中】 */
+    function useStaff(color: DieColor) {
+        if (!unlockCards.value.some((item) => item.no === 10 && item.unlocked)) {
+            notify("还没有解锁「闪电手杖」");
+            return;
+        }
+        const die = pool.value.find((entry) => entry.color === color);
+        if (!die) {
+            notify("骰池里没有这个颜色的骰子");
+            return;
+        }
+        const misses = invested.value.filter(
+            (entry) => entry.color === color && entry.face === "miss" && !entry.used,
+        );
+        if (!misses.length) {
+            notify("激活区没有这个颜色的未命中");
+            return;
+        }
+        const ids = new Set(misses.map((entry) => entry.id));
+        pool.value = pool.value.filter((entry) => entry.id !== die.id);
+        spent.value = [...spent.value, { ...die, face: null, used: false }];
+        invested.value = invested.value.map((entry) =>
+            ids.has(entry.id) ? { ...entry, face: "hit" } : entry,
+        );
+        say(
+            `闪电手杖：消耗 1 颗${COLOR_CN[color]}骰，把 ${misses.length} 个未命中改为【普通命中】`,
+        );
+    }
+
+    /** 辛德（独裁者 2）：可以把骰子的数值 -1，换任意一种属性 +1 */
+    const xindeCandidates = computed(() =>
+        endgame.value && dictator.value.no === 2
+            ? invested.value.filter((die) => !die.used && damageOf(die.face) > 0)
+            : [],
+    );
+
+    function xindePick(dieId: string) {
+        if (!xindeCandidates.value.some((die) => die.id === dieId)) return;
+        xindeDie.value = xindeDie.value === dieId ? null : dieId;
+    }
+
+    function xindeGain(kind: "hp" | "strategy" | "recover") {
+        const die = invested.value.find((entry) => entry.id === xindeDie.value);
+        if (!die) return;
+        const before = damageOf(die.face);
+        die.face = before >= 2 ? "hit" : "miss";
+        xindeDie.value = null;
+        applyAttr(kind, 1);
+        say(
+            `辛德：${COLOR_CN[die.color]}骰数值 ${before} → ${damageOf(die.face)}，${kind === "hp" ? "【生命】" : kind === "strategy" ? "【策略】" : "【恢复】"} +1`,
+        );
+    }
+
+    /** 香蕉薰：可选的「来源 → 目标」组合 */
+    const transferOptions = computed(() => {
+        if (pendingItemTarget.value?.kind !== "transfer") return [];
+        const list: {
+            sourceUid: string;
+            victimUid: string;
+            sourceName: string;
+            victimName: string;
+            amount: number;
+        }[] = [];
+        const alive = aliveCards.value;
+        for (const source of alive) {
+            if (source.applied <= 0) continue;
+            for (const victim of alive) {
+                if (victim.uid === source.uid) continue;
+                if (victim.life > source.applied) continue;
+                list.push({
+                    sourceUid: source.uid,
+                    victimUid: victim.uid,
+                    sourceName: source.name,
+                    victimName: victim.name,
+                    amount: source.applied,
+                });
             }
         }
-        if (!handled) say("　这条效果请按卡面手动结算");
-        if (/【一次性】/.test(body)) {
-            inventory.value = inventory.value.filter((entry) => entry.uid !== itemUid);
-            say(`「${item.name}」是一次性物品，已弃置`);
+        return list;
+    });
+
+    /** 香蕉薰：执行一笔转移 */
+    function resolveTransfer(sourceUid: string, victimUid: string) {
+        const pending = pendingItemTarget.value;
+        if (!pending || pending.kind !== "transfer") return;
+        const item = inventory.value.find((entry) => entry.uid === pending.itemUid);
+        const source = active.value.find((card) => card.uid === sourceUid);
+        const victim = active.value.find((card) => card.uid === victimUid);
+        if (!item || !source || !victim) return;
+        const amount = source.applied;
+        victim.life = Math.max(0, victim.life - amount);
+        say(`　香蕉薰：把「${source.name}」身上的 ${amount} 点伤害转给「${victim.name}」`);
+        if (victim.life <= 0) defeat(victim);
+        pendingItemTarget.value = null;
+        consumeItem(item);
+    }
+
+    /** 物品需要选目标的等待中：可选目标 */
+    const pendingItemCards = computed(() => {
+        const pending = pendingItemTarget.value;
+        if (!pending) return [];
+        if (pending.kind === "defeat") {
+            return active.value.filter((card) => !card.defeated && !card.isDictator);
+        }
+        if (pending.kind === "finishOff") {
+            return active.value.filter((card) => !card.defeated && !card.isDictator && card.life <= 1);
+        }
+        if (pending.kind === "ignore") {
+            return aliveCards.value.filter((card) => !card.ignoreEffect);
+        }
+        if (pending.kind === "ignoreFollowup") {
+            return aliveCards.value.filter(
+                (card) => card.effect?.includes("【后续】") && !card.ignoreFollowup,
+            );
+        }
+        return [];
+    });
+
+    /** 物品需要选目标：点某张卡完成结算 */
+    function resolveItemTarget(cardUid: string) {
+        const pending = pendingItemTarget.value;
+        if (!pending) return;
+        const item = inventory.value.find((entry) => entry.uid === pending.itemUid);
+        const card = active.value.find((entry) => entry.uid === cardUid);
+        if (!item || !card) return;
+        if (pending.kind === "defeat" || pending.kind === "finishOff") {
+            card.life = 0;
+            defeat(card);
+            say(`　「${item.name}」击败了「${card.name}」`);
+        } else if (pending.kind === "ignore") {
+            card.ignoreEffect = true;
+            say(`　「${item.name}」：本场交战忽略「${card.name}」的效果`);
+        } else if (pending.kind === "ignoreFollowup") {
+            card.ignoreFollowup = true;
+            say(`　「${item.name}」：本次后续环节忽略「${card.name}」的【后续】`);
+        }
+        pendingItemTarget.value = null;
+        consumeItem(item);
+        if (phase.value === "settle" && settleStep.value === 2 && !result.value) {
+            runSettlement();
         }
     }
+
+    /** 物品需要选颜色：恢复该颜色所有已消耗骰子 */
+    function resolveItemColor(color: DieColor) {
+        const pending = pendingItemTarget.value;
+        if (!pending || pending.kind !== "recoverColor") return;
+        const item = inventory.value.find((entry) => entry.uid === pending.itemUid);
+        const dice = spent.value.filter((die) => die.color === color);
+        if (!dice.length) {
+            notify(`消耗区没有${COLOR_CN[color]}色骰子`);
+            return;
+        }
+        const ids = new Set(dice.map((die) => die.id));
+        spent.value = spent.value.filter((die) => !ids.has(die.id));
+        pool.value = [
+            ...pool.value,
+            ...dice.map((die) => ({ ...die, face: null, used: false })),
+        ];
+        say(`　特瓦伦宝石：恢复 ${dice.length} 颗${COLOR_CN[color]}色骰子`);
+        pendingItemTarget.value = null;
+        if (item) consumeItem(item);
+    }
+
+    /** 物品需要选骰子：放进备用计划（听觉传感器） */
+    function resolveItemBackup(dieId: string) {
+        const pending = pendingItemTarget.value;
+        if (!pending || pending.kind !== "toBackup") return;
+        const item = inventory.value.find((entry) => entry.uid === pending.itemUid);
+        const fromAbolished = abolished.value.find((die) => die.id === dieId);
+        const fromSpent = spent.value.find((die) => die.id === dieId);
+        const die = fromAbolished ?? fromSpent;
+        if (!die) return;
+        const slot =
+            backup.value.find((entry) => entry.color === die.color && !entry.dice.length) ??
+            backup.value.find((entry) => entry.color === null && !entry.dice.length);
+        if (!slot) {
+            notify("没有可用的骰槽（同色槽已被占用或颜色不匹配）");
+            return;
+        }
+        slot.dice = [...slot.dice, { ...die, face: null, used: false }];
+        if (fromAbolished) abolished.value = abolished.value.filter((item2) => item2.id !== dieId);
+        else spent.value = spent.value.filter((item2) => item2.id !== dieId);
+        say(`　${COLOR_CN[die.color]}骰放入备用计划（${backupCharged.value}/${backup.value.length}）`);
+        pendingItemTarget.value = null;
+        if (item) consumeItem(item);
+    }
+
+    /** 取消物品的目标选择 */
+    function cancelItemTarget() {
+        pendingItemTarget.value = null;
+    }
+
+    /** 后续环节：不打出「忽略【后续】」物品，直接继续结算 */
+    function skipFollowupItem() {
+        if (phase.value !== "settle" || settleStep.value !== 2) return;
+        if (!followupOffered.value) return;
+        runSettlement();
+    }
+
+    /** 可放进备用计划的骰子（听觉传感器用） */
+    const itemBackupDice = computed(() => [...abolished.value, ...spent.value]);
 
     /** 丢弃背包里的物品 */
     function discardItem(itemUid: string) {
@@ -1584,6 +3027,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         say(`解锁遭遇「${item.name}」：放置 ${item.placed.length}/${need} 颗骰子`);
         if (item.placed.length >= need) {
             item.unlocked = true;
+            syncBackupSlots();
             say(`「${item.name}」已解锁：${item.text}`);
             notify(`解锁成功：${item.name}`);
         }
@@ -1591,46 +3035,108 @@ export const useTmbGame = defineStore("tmbGame", () => {
 
     /* ---------- 结算 ---------- */
     function toSettlement() {
+        if (hpLossBlocked()) return;
         if (phase.value !== "strategy" || result.value) return;
         if (pendingAttr.value) return;
+        if (pendingIgnoreTarget.value) {
+            notify("先处理「时间跳跃」的选择");
+            return;
+        }
+        if (oxidizerPicks.value > 0) {
+            notify("先选择氧化本次启用的技能");
+            return;
+        }
+        if (pendingSwap.value) {
+            notify("先处理「抓取 / 索取」的互换选择");
+            return;
+        }
         phase.value = "settle";
         settleStep.value = 1;
         runSettlement();
     }
 
     function damageHero(amount: number, why: string) {
-        hp.value -= amount;
-        say(`${why}：承受 ${amount} 点伤害（❤ ${Math.max(0, hp.value)}）`);
+        say(`${why}：承受 ${amount} 点伤害`);
+        loseHp(amount, why);
         if (hp.value < 1) finish("lose");
     }
 
     function runSettlement() {
         while (phase.value === "settle" && !result.value) {
+            if (pendingHpLoss.value.length) return;
             const step = settleStep.value;
             if (step === 1) {
                 // 首个应用骰子环节结束时的敌人效果
                 if (combatNo.value === 1) {
                     if (enemyAlive("怨恨幼崽")) {
                         say("怨恨幼崽：首个应用骰子环节结束");
-                        applyAttr("hp", -1);
+                        loseHp(1, "怨恨幼崽");
                         if (result.value) return;
                     }
                     if (enemyAlive("恐狼")) {
                         say("恐狼：首个应用骰子环节结束");
-                        applyAttr("hp", -2);
+                        loseHp(2, "恐狼");
                         if (result.value) return;
                     }
                 }
                 // 触手 5：所有【深海生物】的【敌人伤害】+1
                 const deepSeaBuff = tentacleAlive(5) ? 1 : 0;
-                const total = aliveCards.value.reduce(
-                    (sum, card) =>
-                        sum + card.damage + (deepSeaBuff && card.type === "深海生物" ? 1 : 0),
-                    0,
-                );
+                let total =
+                    aliveCards.value.reduce(
+                        (sum, card) =>
+                            sum + card.damage + (deepSeaBuff && card.type === "深海生物" ? 1 : 0),
+                        0,
+                    ) - damageReduction.value;
+                total = Math.max(0, total);
+                if (shieldArmed.value) {
+                    say("强化盾牌：本场交战的承受伤害被完全忽略");
+                    shieldArmed.value = false;
+                    total = 0;
+                }
+                // 达兹特「阿尔法狼」：有 2 名及以上激活的敌人（含已被击败）则伤害 -1
+                if (hero.value.no === 1 && active.value.length >= 2 && total > 0) {
+                    total = Math.max(0, total - 1);
+                    say("阿尔法狼：激活敌人 ≥ 2，承受的伤害 -1");
+                }
                 if (total > 0) damageHero(total, "承受伤害环节");
                 else say("承受伤害环节：没有未击败的卡");
+                // 达兹特「恐狼」：若等量伤害足以击败 1 名敌人，则对其造成该等量伤害
+                if (hero.value.no === 1 && enhanced.value && total > 0 && !result.value) {
+                    const victim = aliveCards.value
+                        .filter((card) => card.life <= total)
+                        .sort((a, b) => a.life - b.life)[0];
+                    if (victim) {
+                        victim.life = Math.max(0, victim.life - total);
+                        say(`恐狼：把 ${total} 点伤害反射给「${victim.name}」`);
+                        if (victim.life <= 0) defeat(victim);
+                    }
+                }
+                // 帕奇斯「回复」：承受伤害环节掉血后可以恢复最弱的骰子
+                if (hero.value.no === 5 && total > 0 && !result.value) {
+                    const order: DieColor[] = ["yellow", "green", "blue", "purple", "red"];
+                    const weakest = [...spent.value].sort(
+                        (a, b) => order.indexOf(a.color) - order.indexOf(b.color),
+                    )[0];
+                    if (weakest) {
+                        spent.value = spent.value.filter((die) => die.id !== weakest.id);
+                        pool.value = [
+                            ...pool.value,
+                            { ...weakest, face: null, used: false },
+                        ];
+                        say(`回复：掉血后恢复最弱的骰子（${COLOR_CN[weakest.color]}骰）`);
+                    }
+                }
                 if (result.value) return;
+                // G-800：承受伤害环节结束时，若已被击败但还有其他未击败的敌人则复活
+                const g800 = active.value.find(
+                    (card) => card.name === "G-800" && card.defeated && !card.ignoreEffect,
+                );
+                if (g800 && aliveCards.value.length > 0) {
+                    g800.defeated = false;
+                    g800.life = g800.maxLife;
+                    kills.value = Math.max(0, kills.value - 1);
+                    say("　G-800：还有其他未被击败的敌人，重新站了起来");
+                }
                 // 触手 4：承受伤害环节后被击败
                 for (const card of aliveCards.value.filter(
                     (item) => item.tentacle && item.no === 4,
@@ -1650,8 +3156,29 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 continue;
             }
             if (step === 2) {
-                const followups = active.value.filter((card) => card.effect?.includes("【后续】"));
-                for (const card of followups) say(`后续效果 · ${card.name}：${card.effect}`);
+                const followups = active.value.filter(
+                    (card) =>
+                        card.effect?.includes("【后续】") &&
+                        !card.ignoreEffect &&
+                        !card.ignoreFollowup,
+                );
+                // 手上若有「忽略【后续】」的物品，先停下来问一次
+                const canIgnore = inventory.value.some(
+                    (item) =>
+                        item.effect?.kind === "ignoreEffect" &&
+                        item.effect.scope === "followup",
+                );
+                if (!followupOffered.value && canIgnore && followups.length) {
+                    followupOffered.value = true;
+                    say("后续效果环节：可以先打出「海藻飘带」忽略 1 名敌人的【后续】");
+                    return;
+                }
+                followupOffered.value = false;
+                for (const card of followups) {
+                    say(`后续效果 · ${card.name}：${card.effect}`);
+                    resolveFollowup(card);
+                    if (result.value) return;
+                }
                 if (!followups.length) say("后续效果：无");
                 settleStep.value = 3;
                 continue;
@@ -1684,6 +3211,14 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 ];
                 say(`消耗 ${invested.value.length} 颗骰子`);
                 invested.value = [];
+                const skipRecover = aliveCards.value.some(
+                    (card) => /跳过恢复/.test(card.effect ?? "") && !card.ignoreEffect,
+                );
+                if (skipRecover) {
+                    say("有敌人的效果要求跳过恢复骰子环节");
+                    settleStep.value = 5;
+                    continue;
+                }
                 if (!spent.value.length || recoverRate.value <= 0) {
                     settleStep.value = 5;
                     continue;
@@ -1700,18 +3235,21 @@ export const useTmbGame = defineStore("tmbGame", () => {
             if (step === 5) {
                 // 只有物品奖励（【持续】/【一次性】）才进库存；【即时】奖励在击败时已经结算
                 for (const card of active.value.filter((c) => c.defeated && c.reward && c.item)) {
+                    const name = itemNameOf(card.reward!);
                     inventory.value = [
                         ...inventory.value,
                         {
                             uid: uid("reward"),
                             kind: "reward",
-                            name: card.name,
+                            name,
                             text: card.reward!,
                             placed: [],
+                            effect: TMB_ITEM_EFFECTS[name],
                         },
                     ];
                     say(`收下物品奖励：${card.reward}`);
                 }
+                syncBackupSlots();
                 settleStep.value = 6;
                 continue;
             }
@@ -1732,7 +3270,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 aliveCards.value.some((card) => card.uid !== lieutenant.uid && !card.defeated)
             ) {
                 say("狗头人中尉：已击败它但战斗未结束");
-                applyAttr("hp", -1);
+                loseHp(1, "狗头人中尉");
                 if (result.value) return;
             }
             active.value = active.value.filter((card) => !card.defeated || card.isDictator);
@@ -1751,6 +3289,11 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 bannedColors.value = [];
                 banFirstCombat.value = false;
                 phase.value = "activate";
+                // 费格慕特「时间巧手」：清理环节可侦查至多 3 次
+                if (hero.value.no === 2) {
+                    extraScouts.value += 3;
+                    say("时间巧手：本次清理可以侦查至多 3 次");
+                }
                 say("所有敌人已被击败：请选择休息或侦查（本场战斗结束）");
                 return;
             }
@@ -1762,6 +3305,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
     }
 
     function recoverPick(dieId: string) {
+        if (hpLossBlocked()) return;
         if (phase.value !== "settle" || settleStep.value !== 4) return;
         if (recoveredThisStep.value >= recoverRate.value) return;
         const die = spent.value.find((item) => item.id === dieId);
@@ -1783,6 +3327,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
     }
 
     function settleNext() {
+        if (hpLossBlocked()) return;
         if (phase.value !== "settle" || result.value) return;
         if (settleStep.value === 4) {
             settleStep.value = 5;
@@ -1792,6 +3337,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
 
     /* ---------- 休息 / 侦查 / 下一天 ---------- */
     function rest() {
+        if (hpLossBlocked()) return;
         if (!restPending.value) return;
         const before = hp.value;
         hp.value = Math.min(HP_CAP, hp.value + 1);
@@ -1800,39 +3346,35 @@ export const useTmbGame = defineStore("tmbGame", () => {
     }
 
     function scout(which: "one" | "five" | "encounter") {
+        if (hpLossBlocked()) return;
         if (!restPending.value) return;
+        // 高级鱼竿 / 时间巧手：本次清理可以额外侦查
+        const fromExtra = extraScouts.value > 0;
         if (which === "one") {
             const card = one.value.shift();
             if (!card) {
-                notify("1Pt 牌堆已经空了");
+                notify("1Pt 堆已经空了");
                 return;
             }
-            say(`侦查：弃置 1Pt 堆顶部「${card.name}」`);
-            const moved = five.value.shift() ?? null;
-            if (moved) {
-                one.value.unshift(moved);
-                say(`把 5Pt 堆顶部「${moved.name}」移过来补位`);
-            }
+            scouted.value.one = [card, ...scouted.value.one];
+            say(`侦查：把 1Pt 堆顶部「${card.name}」移到「侦查后 1Pt」堆顶`);
         } else if (which === "five") {
             const card = five.value.shift();
             if (!card) {
-                notify("5Pt 牌堆已经空了");
+                notify("5Pt 堆已经空了");
                 return;
             }
-            say(`侦查：弃置 5Pt 堆顶部「${card.name}」`);
-            const moved = one.value.shift() ?? null;
-            if (moved) {
-                five.value.unshift(moved);
-                say(`把 1Pt 堆顶部「${moved.name}」移过来补位`);
-            }
+            scouted.value.five = [card, ...scouted.value.five];
+            say(`侦查：把 5Pt 堆顶部「${card.name}」移到「侦查后 5Pt」堆顶`);
         } else {
             const card = encounters.value.shift();
             if (!card) {
                 notify("遭遇牌堆已经空了");
                 return;
             }
-            say(`侦查：弃置遭遇堆顶部「${card.name}」`);
+            scouted.value.encounter = [card, ...scouted.value.encounter];
             lastEncounter.value = card;
+            say(`侦查：把遭遇堆顶部「${card.name}」移到「侦查后遭遇」堆顶`);
             // 侦查莫尔诺遭遇要结算惩罚；小型观测镜 / 时间领主可以免疫
             const immune =
                 unlockCards.value.some((item) => item.no === 12 && item.unlocked) ||
@@ -1846,6 +3388,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
                 say("　小型观测镜 / 时间领主：忽略莫尔诺遭遇的侦查惩罚");
             }
         }
+        if (fromExtra && extraScouts.value > 1) {
+            extraScouts.value -= 1;
+            say(`还能额外侦查 ${extraScouts.value} 次`);
+            return;
+        }
+        extraScouts.value = 0;
         nextDay();
     }
 
@@ -1867,9 +3415,16 @@ export const useTmbGame = defineStore("tmbGame", () => {
         active.value = [];
         throwsUsed.value = 0;
         phase.value = "activate";
+        battleKills.value = 0;
+        pendingDraw.value = null;
         say(
             `第 ${day.value} 天：请选择遭遇或战斗${endgameDue.value ? "（已达独裁者最小天数，必须开战）" : ""}`,
         );
+        // 遭遇牌堆空了就没有「遭遇」这个选项，直接进入战斗
+        if (!hasEncounters.value) {
+            say("遭遇牌堆已空，跳过选择，直接进入战斗");
+            startBattle();
+        }
     }
 
     function finish(outcome: "win" | "lose") {
@@ -1877,6 +3432,12 @@ export const useTmbGame = defineStore("tmbGame", () => {
         result.value = outcome;
         phase.value = "over";
         say(outcome === "win" ? "击败独裁者，胜利！" : "❤ 低于 1，失败");
+        // 难度等级：赢一局升一级、输一局降一级（1~5）
+        const before = level.value;
+        level.value = Math.max(1, Math.min(5, level.value + (outcome === "win" ? 1 : -1)));
+        if (level.value !== before) {
+            say(`难度等级：${before} → ${level.value}`);
+        }
         clearSave();
         useTmbRecord().add({
             time: Date.now(),
@@ -1886,6 +3447,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             kills: kills.value,
             win: outcome === "win",
             dictatorEncounters: dictatorEncounters.value,
+            level: before,
         });
     }
 
@@ -1929,6 +3491,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
         notice,
         aliveCards,
         pileTops,
+        hasEncounters,
         endgameDue,
         backupCharged,
         canFlip,
@@ -1942,6 +3505,51 @@ export const useTmbGame = defineStore("tmbGame", () => {
         pendingShadow,
         battlePtMod,
         pendingRewards,
+        pendingBackupSlot,
+        pendingIgnoreTarget,
+        pendingBackupSword,
+        pendingSwap,
+        swapCandidates,
+        swapWithPile,
+        skipSwap,
+        pendingHpLoss,
+        payHpLoss,
+        staffColors,
+        useStaff,
+        xindeCandidates,
+        xindeDie,
+        xindePick,
+        xindeGain,
+        followupOffered,
+        skipFollowupItem,
+        pendingFreeScout,
+        freeScout,
+        discardedEncounters,
+        keepRewardAsItem,
+        pendingItemTarget,
+        pendingItemCards,
+        itemBackupDice,
+        transferOptions,
+        resolveTransfer,
+        OXIDIZER_SKILLS,
+        pickOxidizerSkill,
+        shieldArmed,
+        damageReduction,
+        backupExtraSlots,
+        extraScouts,
+        level,
+        scouted,
+        pendingDraw,
+        drawPiles,
+        drawBattleCard,
+        autoDrawRest,
+        cancelDraw,
+        finishDraw,
+        oxidizerPicks,
+        oxidizerSkills,
+        chargedSlots,
+        swordDice,
+        ignoreTargets,
         bonusStrategy,
         bonusRecover,
         savedInfo,
@@ -1957,7 +3565,16 @@ export const useTmbGame = defineStore("tmbGame", () => {
         useBackup,
         useItem,
         discardItem,
+        resolveItemTarget,
+        resolveItemColor,
+        resolveItemBackup,
+        cancelItemTarget,
         chooseShadow,
+        chooseIgnoreEffect,
+        skipIgnoreEffect,
+        useSword,
+        gainRewardInstant,
+        steamRobot,
         gainRewardStat,
         gainRewardBackup,
         scoutReward,

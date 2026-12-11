@@ -26,42 +26,42 @@ export const DICE_POOL: DieColor[] = [
 
 export const DIE_META: Record<
 	DieColor,
-	{ label: string; hits: number; chip: string; border: string; bg: string }
+	{ label: string; hits: number; border: string; bg: string; fg: string }
 > = {
 	yellow: {
 		label: "黄",
 		hits: 2,
-		chip: "bg-yellow-400 text-yellow-950",
 		border: "border-yellow-300/60",
 		bg: "#ead138",
+		fg: "#3a2f00",
 	},
 	green: {
 		label: "绿",
 		hits: 3,
-		chip: "bg-green-400 text-green-950",
 		border: "border-green-300/60",
 		bg: "#5d9335",
+		fg: "#ffffff",
 	},
 	blue: {
 		label: "蓝",
 		hits: 4,
-		chip: "bg-sky-400 text-sky-950",
 		border: "border-sky-300/60",
 		bg: "#397ce9",
+		fg: "#ffffff",
 	},
 	purple: {
 		label: "紫",
 		hits: 5,
-		chip: "bg-fuchsia-400 text-fuchsia-950",
-		border: "border-fuchsia-300/60",
+		border: "border-violet-300/60",
 		bg: "#7745d1",
+		fg: "#ffffff",
 	},
 	red: {
 		label: "红",
 		hits: 6,
-		chip: "bg-rose-500 text-white",
 		border: "border-rose-300/70",
 		bg: "#c11256",
+		fg: "#ffffff",
 	},
 };
 

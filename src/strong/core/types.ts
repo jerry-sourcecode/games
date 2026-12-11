@@ -51,7 +51,17 @@ export type ItemEffect =
 	/** 复制器：获得即时奖励时再获得一次 */
 	| { kind: "copyInstant" }
 	/** 血腥长鞭：本场交战红色命中造成指定伤害 */
-	| { kind: "combatHitBonus"; color: DieColor; damage: number };
+	| { kind: "combatHitBonus"; color: DieColor; damage: number }
+	/** 月球凋零：本轮需要激活的敌人数 -N（至少 1 名） */
+	| { kind: "reducePicks"; amount: number }
+	/** 太空寿司：投掷所有已消耗骰子，命中的收回骰池 */
+	| { kind: "rollSpentHits" }
+	/** 吐真剂：掷骰时保留先前已有的命中（持续） */
+	| { kind: "keepHits" }
+	/** 探测天线：把 1 名敌人的生命变为 N（使用时选目标） */
+	| { kind: "setEnemyLife"; value: number }
+	/** 月食发生器：无视 1 名敌人的效果（使用时选目标） */
+	| { kind: "ignoreEnemy" };
 
 /** 物品（▼）：击败敌人后取得，一次性用完弃置 / 持续生效 */
 export interface ItemDef {
@@ -67,4 +77,10 @@ export type InstantEffect =
 	| { kind: "strategy"; amount: number }
 	| { kind: "recoverStat"; amount: number }
 	| { kind: "heal"; amount: number }
+	/** 莫图厄斯：+N 生命 和 / 或 恢复 N 颗骰子（两者都拿） */
+	| { kind: "healRecover"; heal: number; recover: number }
+	/** 月球哨兵：恢复至多 N 颗骰子 和 / 或 弃置 1 张非强制牌堆顶卡 */
+	| { kind: "recoverAndDiscard"; amount: number }
+	/** 仆从虫群：+N 生命 和 / 或 弃置 1 张非强制牌堆顶卡 */
+	| { kind: "healAndDiscard"; amount: number }
 	| { kind: "recoverDice"; amount: number };

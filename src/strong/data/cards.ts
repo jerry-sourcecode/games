@@ -187,6 +187,7 @@ export const ENEMIES: EnemyDef[] = [
             name: "太空寿司",
             text: "投掷所有已消耗的骰子，并恢复所有结果为命中的骰子。",
             once: true,
+            effect: { kind: "rollSpentHits" },
         },
     },
     {
@@ -357,6 +358,7 @@ export const ENEMIES: EnemyDef[] = [
             name: "探测天线",
             text: "从你的骰池中消耗 1 颗骰子，使 1 名等级 1 或等级 2 敌人的生命变为 2。",
             once: true,
+            effect: { kind: "setEnemyLife", value: 2 },
         },
     },
     {
@@ -401,6 +403,7 @@ export const ENEMIES: EnemyDef[] = [
             name: "月食发生器",
             text: "无视 1 名等级 1 或等级 2 敌人的效果。",
             once: true,
+            effect: { kind: "ignoreEnemy" },
         },
     },
     {
@@ -540,7 +543,7 @@ export const ENEMIES: EnemyDef[] = [
         counter: 3,
         skulls: 0,
         instant: "+2 生命和 / 或恢复 2 颗骰子。",
-        instantEffect: { kind: "heal", amount: 2 },
+        instantEffect: { kind: "healRecover", heal: 2, recover: 2 },
     },
     {
         no: 28,
@@ -623,7 +626,7 @@ export const ENEMIES: EnemyDef[] = [
         counter: 2,
         skulls: 0,
         instant: "恢复至多 5 颗骰子和 / 或从任意一个牌堆的顶部弃置 1 张非强制敌人卡牌。",
-        instantEffect: { kind: "recoverDice", amount: 5 },
+        instantEffect: { kind: "recoverAndDiscard", amount: 5 },
     },
     {
         no: 34,
@@ -634,7 +637,7 @@ export const ENEMIES: EnemyDef[] = [
         skulls: 0,
         ongoing: "跳过恢复骰子的环节。",
         instant: "+2 生命和 / 或从任意一个牌堆的顶部弃置 1 张非强制敌人卡牌。",
-        instantEffect: { kind: "heal", amount: 2 },
+        instantEffect: { kind: "healAndDiscard", amount: 2 },
     },
     {
         no: 35,
@@ -722,6 +725,7 @@ export const ENEMIES: EnemyDef[] = [
             name: "吐真剂",
             text: "在掷骰环节中，你可以选择不重掷先前策略阶段中未应用的命中结果。",
             once: false,
+            effect: { kind: "keepHits" },
         },
     },
     {
