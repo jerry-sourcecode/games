@@ -2,6 +2,7 @@
 import { computed, h, ref, watch } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
+import GameRules from "@/components/GameRules.vue";
 import { NDataTable } from "naive-ui";
 import StrongIndex from "@/strong/strong-index.vue";
 import TmbIndex from "@/strong/tmb/tmb-index.vue";
@@ -172,6 +173,9 @@ void cloud.ready();
 watch(moduleId, () => {
 	playing.value = false;
 });
+
+/** 局内规则默认跳到当前模组对应的章节 */
+const rulesSection = computed(() => moduleId.value ?? "general");
 </script>
 
 <template>
@@ -268,5 +272,11 @@ watch(moduleId, () => {
 				</section>
 			</main>
 		</div>
+
+		<GameRules
+			v-if="started"
+			:title="strongGame.name"
+			:sections="strongGame.gameplaySections"
+			:default-section-id="rulesSection" />
 	</div>
 </template>

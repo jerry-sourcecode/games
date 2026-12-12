@@ -5,6 +5,7 @@ import ChromaGrid from "@/components/ChromaGrid.vue";
 import CloudPanel from "@/cloud/cloud-panel.vue";
 import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
+import { mintworksGame } from "@/mintworks/data/mintworksGame";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
 import { sprawlGame } from "@/sprawl/data/sprawlGame";
@@ -69,6 +70,17 @@ const games: GameItem[] = [
 		borderColor: sprawlGame.accent,
 		gradient: sprawlGame.gradient,
 		url: "/sprawl",
+	},
+	{
+		image: mintworksGame.cover,
+		title: mintworksGame.name,
+		subtitle: mintworksGame.tagline,
+		tags: mintworksGame.tags,
+		status: mintworksGame.status,
+		cta: "开始游戏",
+		borderColor: mintworksGame.accent,
+		gradient: mintworksGame.gradient,
+		url: "/mintworks",
 	},
 	{
 		image: strongGame.cover,

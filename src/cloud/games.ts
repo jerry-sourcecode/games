@@ -1,4 +1,6 @@
 import { useHabitsRecord } from "@/habits/data/gameRecord";
+import { useMintRecord } from "@/mintworks/data/record";
+import { MINT_SAVE_KEY, useMintGame } from "@/mintworks/game/store";
 import {
     DEFAULT_SETTINGS,
     PALM_SAVE_KEY,
@@ -223,6 +225,52 @@ function readLocalJson(key: string): unknown {
     }
 }
 
+interface MintCloud {
+    save: unknown;
+    records: ReturnType<typeof useMintRecord>["records"];
+}
+
+const mintworksCloudGame: CloudGame = {
+    key: "mintworks",
+    label: "薄荷工厂",
+    collect(): MintCloud {
+        return {
+            save: readLocalJson(MINT_SAVE_KEY),
+            records: useMintRecord().records,
+        };
+    },
+    apply(data) {
+        if (!data || typeof data !== "object") return;
+        const payload = data as Partial<MintCloud>;
+        try {
+            if (payload.save) {
+                localStorage.setItem(
+                    MINT_SAVE_KEY,
+                    JSON.stringify(payload.save),
+                );
+            } else {
+                localStorage.removeItem(MINT_SAVE_KEY);
+            }
+        } catch {
+            // 忽略写入失败
+        }
+        useMintRecord().$patch({
+            records: Array.isArray(payload.records) ? payload.records : [],
+        });
+        useMintGame().refreshSave();
+    },
+    stamp() {
+        const save = readLocalJson(MINT_SAVE_KEY) as {
+            savedAt?: number;
+        } | null;
+        const times = [
+            save?.savedAt ?? 0,
+            ...useMintRecord().records.map((item) => item.time ?? 0),
+        ];
+        return times.reduce((max, time) => (time > max ? time : max), 0);
+    },
+};
+
 const strongCloudGame: CloudGame = {
     key: "strong",
     label: "20 强",
@@ -283,5 +331,6 @@ export const CLOUD_GAMES: CloudGame[] = [
     palmGame,
     habitsGame,
     sprawlCloudGame,
+    mintworksCloudGame,
     strongCloudGame,
 ];

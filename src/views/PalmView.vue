@@ -2,6 +2,7 @@
 import { computed, h, onMounted, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
+import GameRules from "@/components/GameRules.vue";
 import PalmCardArea from "@/palm/component/palm-card-area.vue";
 import PalmModal from "@/palm/component/palm-modal.vue";
 import PalmResources from "@/palm/component/palm-resources.vue";
@@ -217,6 +218,11 @@ const columns: DataTableColumns<PalmRecord> = [
 				</section>
 			</main>
 		</div>
+
+		<GameRules
+			v-if="started"
+			:title="palmGame.name"
+			:markdown="palmGame.gameplay" />
 
 		<!-- 复盘 -->
 		<PalmModal

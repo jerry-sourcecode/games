@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
+import GameRules from "@/components/GameRules.vue";
 import { habitGame } from "@/habits/data/habitData";
 import HabitsIndex from "@/habits/habits-index.vue";
 import { useHabitsRecord } from "@/habits/data/gameRecord";
@@ -160,5 +161,10 @@ void cloud.ready();
 				</section>
 			</main>
 		</div>
+
+		<GameRules
+			v-if="started"
+			:title="habitGame.name"
+			:markdown="habitGame.gameplay" />
 	</div>
 </template>

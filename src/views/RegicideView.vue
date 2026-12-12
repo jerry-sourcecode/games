@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
+import GameRules from "@/components/GameRules.vue";
 import BattleLog from "@/regicide/component/BattleLog.vue";
 import GameModal from "@/regicide/component/GameModal.vue";
 import { regicideGame } from "@/regicide/data/regicideGame";
@@ -189,6 +190,11 @@ const logSubtitle = computed(() => {
 				</section>
 			</main>
 		</div>
+
+		<GameRules
+			v-if="started"
+			:title="regicideGame.name"
+			:markdown="regicideGame.gameplay" />
 
 		<GameModal
 			v-model:show="logShow"

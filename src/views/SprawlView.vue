@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
+import GameRules from "@/components/GameRules.vue";
 import SprawlScoreDetail from "@/sprawl/component/SprawlScoreDetail.vue";
 import {
 	detailOfRecord,
@@ -217,6 +218,11 @@ function exit() {
 				</section>
 			</main>
 		</div>
+
+		<GameRules
+			v-if="started"
+			:title="sprawlGame.name"
+			:sections="sprawlGame.gameplaySections" />
 
 		<!-- 开局模式选择 -->
 		<Teleport to="body">

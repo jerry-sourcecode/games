@@ -1,0 +1,1358 @@
+<script setup lang="ts">
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	watch,
+} from "vue";
+import { useMessage } from "naive-ui";
+import { wait } from "@/utils/utils";
+import BackHome from "@/components/BackHome.vue";
+import ZoomBadge from "@/strong/component/zoom-badge.vue";
+import {
+	ADVANCED_LOCATION_CHOICES,
+	AI_PERSONAS,
+	PLAN_TYPE_META,
+	aiDef,
+	aiPriorityText,
+	locationDef,
+	planDef,
+	type AiId,
+} from "./data/cards";
+import {
+	WIN_SCORE,
+	builderCost,
+	cardPoints,
+	recycleGain,
+	supplierCost,
+} from "./game/rules";
+import { useMintGame } from "./game/store";
+import type { CardInstance, PlaceChoices } from "./game/types";
+import { closeZoom, openZoom, zoomImage } from "./game/zoom";
+import MintAiPanel from "./component/MintAiPanel.vue";
+import MintLocationCard from "./component/MintLocationCard.vue";
+import MintLog from "./component/MintLog.vue";
+import MintModal from "./component/MintModal.vue";
+import MintPlanCard from "./component/MintPlanCard.vue";
+import MintPlayerPanel from "./component/MintPlayerPanel.vue";
+
+const emit = defineEmits<{ exit: [] }>();
+
+const game = useMintGame();
+const message = useMessage();
+
+type SetupPersona = AiId | "random";
+type SetupAdvanced = number | null | "random";
+
+const setupPersona = ref<SetupPersona>("rachael");
+const setupAdvanced = ref<SetupAdvanced>(null);
+const advancedOptions = ADVANCED_LOCATION_CHOICES.map((no) => locationDef(no));
+const canResume = ref(false);
+
+onMounted(() => {
+	canResume.value = game.hasSave();
+});
+
+const actionNo = ref<number | null>(null);
+const actionShow = computed({
+	get: () => actionNo.value !== null,
+	set: (value: boolean) => {
+		if (!value) actionNo.value = null;
+	},
+});
+const pickCard = ref<string | null>(null);
+const pickOwn = ref<string | null>(null);
+const pickSupply = ref<string | null>(null);
+const pickTarget = ref<number | null>(null);
+const tempCard = ref<string | null>(null);
+const tempOwn = ref<string | null>(null);
+const tempSupply = ref<string | null>(null);
+
+const logShow = ref(false);
+const restartShow = ref(false);
+const inspect = ref<{
+	card: CardInstance;
+	owner: "player" | "ai";
+} | null>(null);
+const inspectShow = computed({
+	get: () => inspect.value !== null,
+	set: (value: boolean) => {
+		if (!value) inspect.value = null;
+	},
+});
+const aiThinking = ref(false);
+
+const actionLoc = computed(() =>
+	actionNo.value === null
+		? null
+		: (game.findLocation(actionNo.value) ?? null),
+);
+const actionDef = computed(() =>
+	actionLoc.value ? locationDef(actionLoc.value.no) : null,
+);
+
+const choices = computed<PlaceChoices>(() => {
+	const no = actionNo.value;
+	if (no === 3 || no === 4 || no === 10) {
+		return { cardUid: pickCard.value ?? undefined };
+	}
+	if (no === 9) {
+		return {
+			ownUid: pickOwn.value ?? undefined,
+			supplyUid: pickSupply.value ?? undefined,
+		};
+	}
+	if (no === 8) {
+		return {
+			target: pickTarget.value ?? undefined,
+			tempCardUid: tempCard.value ?? undefined,
+			tempOwnUid: tempOwn.value ?? undefined,
+			tempSupplyUid: tempSupply.value ?? undefined,
+		};
+	}
+	return {};
+});
+
+const actionCheck = computed(() =>
+	actionNo.value === null
+		? null
+		: game.checkPlace(actionNo.value, choices.value),
+);
+const quote = computed(() =>
+	actionNo.value === null ? null : game.quote(actionNo.value, choices.value),
+);
+const canConfirm = computed(() => quote.value !== null && !aiThinking.value);
+
+const supplyCards = computed(() => game.state.supply);
+const playerCards = computed(() => game.state.player.cards);
+const playerPlans = computed(() => game.playerPlans);
+const playerBuilt = computed(() =>
+	game.state.player.cards.filter((card) => card.built),
+);
+const tempTargets = computed(() => game.occupiedTargets);
+const tempTargetDef = computed(() =>
+	pickTarget.value === null ? null : locationDef(pickTarget.value),
+);
+const tempNeedsCard = computed(
+	() =>
+		pickTarget.value === 3 ||
+		pickTarget.value === 4 ||
+		pickTarget.value === 10,
+);
+const tempNeedsSwap = computed(() => pickTarget.value === 9);
+const tempCardOptions = computed(() =>
+	pickTarget.value === 3 ? supplyCards.value : playerPlans.value,
+);
+
+const inspectCards = computed(() =>
+	inspect.value?.owner === "ai"
+		? game.state.ai.cards
+		: game.state.player.cards,
+);
+const inspectPoints = computed(() =>
+	inspect.value ? cardPoints(inspect.value.card, inspectCards.value) : 0,
+);
+const inspectScoreText = computed(() => {
+	if (!inspect.value) return "";
+	const def = planDef(inspect.value.card.no);
+	const current = inspect.value.card.built
+		? `（当前 ${inspectPoints.value} 分）`
+		: "";
+	switch (def.scoreKind) {
+		case "buildings":
+			return `每有一栋自己的建筑 1 分${current}`;
+		case "plans":
+			return `玩家区域中每张计划卡 2 分${current}`;
+		case "culture":
+			return `每有一栋【文化】建筑 1 分${current}`;
+		case "gallery":
+			return `等于此卡上的薄荷数${current}`;
+		case "landfill":
+			return `基础 ${def.points} 分 + 最低【文化】建筑分数${current}`;
+		default:
+			return def.points > 0 ? `${def.points} 分` : "无得分";
+	}
+});
+
+const statusText = computed(() => {
+	if (game.state.phase === "ended") return "对局已经结束";
+	if (game.state.phase === "setup") return "选择对手后开始";
+	if (aiThinking.value) return `${game.persona.name} 正在行动…`;
+	if (game.state.playerPassed) return "你已经跳过本轮，等待 AI 完成";
+	if (game.state.turn === "ai") return `${game.persona.name} 的回合`;
+	return "轮到你：选择地点放置工人，或跳过";
+});
+
+function resetChoices() {
+	pickCard.value = null;
+	pickOwn.value = null;
+	pickSupply.value = null;
+	pickTarget.value = null;
+	tempCard.value = null;
+	tempOwn.value = null;
+	tempSupply.value = null;
+}
+
+function openAction(no: number) {
+	if (aiThinking.value) return;
+	if (game.state.phase === "ended") return;
+	resetChoices();
+	actionNo.value = no;
+}
+
+function confirmAction() {
+	if (actionNo.value === null) return;
+	const result = game.place(actionNo.value, choices.value);
+	if (!result.ok) {
+		message.error(result.error ?? "无法在该地点放置");
+		return;
+	}
+	actionNo.value = null;
+}
+
+function doPass() {
+	if (!game.canAct) return;
+	game.pass();
+}
+
+function doRestart() {
+	closeZoom();
+	game.restart();
+	restartShow.value = false;
+	actionNo.value = null;
+}
+
+function pickRandom<T>(items: readonly T[]): T {
+	return items[Math.floor(Math.random() * items.length)] ?? items[0]!;
+}
+
+function startNewGame() {
+	const rolledAi =
+		setupPersona.value === "random" ? pickRandom(AI_PERSONAS) : null;
+	const rolledAdvanced =
+		setupAdvanced.value === "random"
+			? pickRandom(ADVANCED_LOCATION_CHOICES)
+			: null;
+	const personaId = rolledAi?.id ?? (setupPersona.value as AiId);
+	const advancedNo =
+		rolledAdvanced ?? (setupAdvanced.value as number | null);
+
+	closeZoom();
+	game.newGame(personaId, advancedNo);
+
+	const parts: string[] = [];
+	if (rolledAi) parts.push(`对手 ${aiDef(personaId).name}`);
+	if (rolledAdvanced !== null) {
+		parts.push(`高级地点 ${locationDef(rolledAdvanced).name}`);
+	}
+	if (parts.length) message.success(`随机结果：${parts.join(" · ")}`);
+}
+
+function resumeGame() {
+	closeZoom();
+	canResume.value = game.load();
+}
+
+function openInspect(card: CardInstance) {
+	const owner = game.state.player.cards.some((item) => item.uid === card.uid)
+		? "player"
+		: "ai";
+	inspect.value = { card, owner };
+}
+
+function supplierCostOf(card: CardInstance) {
+	return supplierCost(card.no, game.state.player.cards);
+}
+
+function recycleGainOf(card: CardInstance) {
+	return recycleGain(card);
+}
+
+function cardPointsOf(card: CardInstance, cards: CardInstance[]) {
+	return cardPoints(card, cards);
+}
+
+let aiToken = 0;
+async function runAiLoop() {
+	if (aiThinking.value) return;
+	if (
+		game.state.phase !== "development" ||
+		game.state.turn !== "ai" ||
+		game.state.aiPassed
+	) {
+		return;
+	}
+	const token = ++aiToken;
+	aiThinking.value = true;
+	try {
+		while (
+			token === aiToken &&
+			game.state.phase === "development" &&
+			game.state.turn === "ai" &&
+			!game.state.aiPassed
+		) {
+			await wait(440);
+			if (token !== aiToken) break;
+			game.aiTakeTurn();
+			await nextTick();
+		}
+	} finally {
+		if (token === aiToken) aiThinking.value = false;
+	}
+}
+
+watch(
+	() => [
+		game.state.phase,
+		game.state.turn,
+		game.state.aiPassed,
+		game.state.round,
+		game.state.startedAt,
+	],
+	() => {
+		void runAiLoop();
+	},
+	{ immediate: true },
+);
+
+watch(
+	() => game.state.phase,
+	(phase) => {
+		if (phase === "ended") {
+			actionNo.value = null;
+			aiThinking.value = false;
+			aiToken += 1;
+		}
+	},
+);
+
+onBeforeUnmount(() => {
+	aiToken += 1;
+	aiThinking.value = false;
+	closeZoom();
+});
+</script>
+
+<template>
+	<div class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
+		<div class="pointer-events-none absolute inset-0">
+			<div
+				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-500/12 blur-[130px]" />
+			<div class="absolute inset-0 bg-grid-fade" />
+		</div>
+
+		<!-- 开局设置 -->
+		<div
+			v-if="game.state.phase === 'setup'"
+			class="relative mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
+			<header class="flex items-center justify-between gap-3">
+				<BackHome />
+				<span
+					class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
+					单人模式
+				</span>
+			</header>
+
+			<section>
+				<h1
+					class="text-[calc(23.5px*var(--ui-fs))] font-semibold tracking-tight text-white">
+					薄荷工厂
+				</h1>
+				<p
+					class="mt-1 max-w-2xl text-[calc(14px*var(--ui-fs))] leading-6 text-white/45">
+					选择一位 AI 对手。
+				</p>
+			</section>
+
+			<section>
+				<div class="flex items-end justify-between gap-2">
+					<div>
+						<p
+							class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/80">
+							选择对手
+						</p>
+						<p
+							class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+							AI 会按地点线从左到右选择第一个可用的地点。
+						</p>
+					</div>
+					<button
+						type="button"
+						class="shrink-0 rounded-full border px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupPersona === 'random'
+								? 'border-emerald-300/70 bg-emerald-400/12 text-emerald-200'
+								: 'border-white/12 bg-white/5 text-white/45 hover:border-white/30 hover:text-white'
+						"
+						@click="setupPersona = 'random'">
+						🎲 随机对手
+					</button>
+				</div>
+
+				<div class="mt-2 grid gap-2.5 sm:grid-cols-2">
+					<button
+						v-for="ai in AI_PERSONAS"
+						:key="ai.id"
+						type="button"
+						class="overflow-hidden rounded-2xl border bg-white/[0.02] p-2 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupPersona === ai.id
+								? 'border-emerald-300/70 bg-emerald-400/10'
+								: 'border-white/10 hover:border-white/25'
+						"
+						@click="setupPersona = ai.id">
+						<div class="flex gap-2">
+							<div class="relative h-20 w-14 shrink-0">
+								<img
+									:alt="ai.name"
+									class="h-full w-full rounded-lg border border-white/15 object-cover"
+									:src="`/MintWorks/ai-${ai.no}.webp`"
+									loading="lazy"
+									draggable="false" />
+								<ZoomBadge
+									compact
+									@zoom="
+										openZoom(`/MintWorks/ai-${ai.no}.webp`)
+									" />
+							</div>
+							<div class="min-w-0 flex-1">
+								<div
+									class="flex items-start justify-between gap-2">
+									<div>
+										<p
+											class="text-[calc(15.5px*var(--ui-fs))] font-semibold text-white/90">
+											{{ ai.name }}
+										</p>
+										<p
+											class="text-[calc(12px*var(--ui-fs))] text-white/35">
+											{{ ai.title }}
+										</p>
+									</div>
+									<span
+										class="shrink-0 rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
+										薄荷
+										{{ ai.mints === null ? "∞" : ai.mints }}
+									</span>
+								</div>
+								<p
+									class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
+									{{ aiPriorityText(ai) }}
+								</p>
+								<ul class="mt-1 space-y-0.5">
+									<li
+										v-for="trait in ai.traits"
+										:key="trait"
+										class="text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
+										· {{ trait }}
+									</li>
+								</ul>
+							</div>
+						</div>
+					</button>
+				</div>
+			</section>
+
+			<section>
+				<p
+					class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/80">
+					高级地点（可选）
+				</p>
+				<p
+					class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+					放在大乐透之后，双方都可以使用；随机会从下列高级地点中抽取一张。
+				</p>
+				<div class="mt-2 flex flex-wrap items-stretch gap-2">
+					<button
+						type="button"
+						class="flex w-36 items-center justify-center self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupAdvanced === null
+								? 'border-emerald-300/60 bg-emerald-400/10 text-emerald-200'
+								: 'border-white/15 text-white/40 hover:border-white/30'
+						"
+						@click="setupAdvanced = null">
+						不加入高级地点
+					</button>
+					<button
+						type="button"
+						class="flex w-36 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupAdvanced === 'random'
+								? 'border-emerald-300/60 bg-emerald-400/10 text-emerald-200'
+								: 'border-white/15 text-white/40 hover:border-white/30'
+						"
+						@click="setupAdvanced = 'random'">
+						<span
+							class="text-[calc(18px*var(--ui-fs))] leading-none"
+							aria-hidden="true">
+							🎲
+						</span>
+						<span>随机高级地点</span>
+					</button>
+					<button
+						v-for="loc in advancedOptions"
+						:key="loc.no"
+						type="button"
+						class="w-36 overflow-hidden rounded-xl border bg-white/[0.02] text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupAdvanced === loc.no
+								? 'border-emerald-300/70 ring-1 ring-emerald-300/40'
+								: 'border-white/10 hover:border-white/25'
+						"
+						@click="setupAdvanced = loc.no">
+						<div class="relative">
+							<img
+								:src="`/MintWorks/location-${loc.no}.webp`"
+								:alt="loc.name"
+								class="block aspect-[1024/736] w-full object-cover"
+								loading="lazy"
+								draggable="false" />
+							<ZoomBadge
+								compact
+								@zoom="
+									openZoom(
+										`/MintWorks/location-${loc.no}.webp`,
+									)
+								" />
+						</div>
+						<div class="p-1.5">
+							<p
+								class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/80">
+								{{ loc.name }}
+							</p>
+							<p
+								class="mt-0.5 line-clamp-2 text-[calc(10.5px*var(--ui-fs))] leading-4 text-white/35">
+								{{ loc.effect }}
+							</p>
+						</div>
+					</button>
+				</div>
+			</section>
+
+			<div class="flex flex-wrap items-center gap-2 pb-14">
+				<button
+					v-if="canResume"
+					type="button"
+					class="rounded-full border border-emerald-300/45 bg-emerald-400/12 px-5 py-2 text-[calc(15px*var(--ui-fs))] font-semibold text-emerald-200 transition-colors hover:border-emerald-300/70 hover:bg-emerald-400/20 focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+					@click="resumeGame">
+					继续游戏
+				</button>
+				<button
+					type="button"
+					class="rounded-full bg-emerald-300 px-5 py-2 text-[calc(15.5px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					@click="startNewGame">
+					开始游戏
+				</button>
+			</div>
+		</div>
+
+		<!-- 对局 -->
+		<div
+			v-else
+			class="relative mx-auto flex w-full max-w-[1280px] min-h-0 flex-1 flex-col gap-2.5 px-3 py-3 sm:px-5 sm:py-4">
+			<header class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-2">
+					<BackHome />
+					<div class="hidden sm:block">
+						<p
+							class="text-[calc(15.5px*var(--ui-fs))] font-semibold text-white/90">
+							薄荷工厂
+						</p>
+						<p
+							class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+							单人 · 对战 {{ game.persona.name }}
+						</p>
+					</div>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-1.5">
+					<span
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/55 tabular-nums">
+						第 {{ game.state.round }} 轮
+					</span>
+					<span
+						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-emerald-200/80">
+						{{
+							game.state.phase === "development"
+								? game.state.turn === "player"
+									? "你的回合"
+									: `${game.persona.name} 回合`
+								: game.state.phase === "maintenance"
+									? "维护阶段"
+									: "已结束"
+						}}
+					</span>
+					<span
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
+						title="薄荷供应堆">
+						银行 {{ game.bank }}
+					</span>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						@click="logShow = true">
+						记录
+					</button>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						@click="restartShow = true">
+						重开
+					</button>
+				</div>
+			</header>
+
+			<div
+				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+				<section class="flex min-h-0 flex-col gap-2.5">
+					<div
+						class="rounded-2xl border border-white/10 bg-white/[0.025] p-2">
+						<div
+							class="flex items-center justify-between gap-2 px-1 pb-1.5">
+							<p
+								class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-white/30 uppercase">
+								地点线
+							</p>
+							<p
+								class="hidden text-[calc(11.5px*var(--ui-fs))] text-white/25 sm:block">
+								AI 从最左端开始选择第一个可用地点
+							</p>
+						</div>
+						<div
+							class="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 lg:grid-cols-4">
+							<MintLocationCard
+								v-for="loc in game.state.locations"
+								:key="loc.no"
+								:loc="loc"
+								:ai-name="game.persona.name"
+								:status="game.canPlace(loc.no)"
+								:disabled="aiThinking"
+								@pick="openAction(loc.no)" />
+						</div>
+					</div>
+
+					<div
+						class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3 py-2"
+						:class="
+							aiThinking
+								? 'border-amber-300/20 bg-amber-400/[0.05]'
+								: 'border-white/10 bg-white/[0.025]'
+						">
+						<div class="min-w-0">
+							<p
+								class="truncate text-[calc(14.5px*var(--ui-fs))] font-medium"
+								:class="
+									aiThinking
+										? 'text-amber-200/90'
+										: 'text-white/75'
+								">
+								{{ statusText }}
+							</p>
+						</div>
+
+						<div class="flex shrink-0 items-center gap-1.5">
+							<button
+								type="button"
+								class="rounded-full px-3.5 py-1.5 text-[calc(14px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+								:class="
+									game.canAct && !aiThinking
+										? 'bg-emerald-300 text-[#04120c] hover:-translate-y-0.5'
+										: 'cursor-not-allowed bg-white/10 text-white/30'
+								"
+								:disabled="!game.canAct || aiThinking"
+								@click="doPass">
+								跳过
+							</button>
+						</div>
+					</div>
+				</section>
+
+				<aside class="flex min-h-0 flex-col gap-2.5 lg:overflow-hidden">
+					<div
+						class="flex min-h-0 flex-col gap-2.5 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+						<MintAiPanel
+							:persona="game.persona"
+							:mints-text="game.aiMintsText"
+							:score="game.aiScore"
+							:buildings="game.aiBuildings"
+							:cards="game.state.ai.cards"
+							:first-player="game.state.firstPlayer === 'ai'"
+							:pending-first-player="
+								game.state.pendingFirstPlayer === 'ai'
+							"
+							@inspect="openInspect" />
+
+						<MintPlayerPanel
+							:mints="game.state.player.mints"
+							:score="game.playerScore"
+							:buildings="game.playerBuildings"
+							:cards="game.state.player.cards"
+							:first-player="game.state.firstPlayer === 'player'"
+							:pending-first-player="
+								game.state.pendingFirstPlayer === 'player'
+							"
+							@inspect="openInspect" />
+
+						<section
+							class="rounded-2xl border border-white/10 bg-white/[0.02] p-2.5">
+							<div
+								class="flex items-center justify-between gap-2">
+								<p
+									class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.18em] text-white/30 uppercase">
+									计划供应堆
+								</p>
+								<span
+									class="text-[calc(11px*var(--ui-fs))] text-white/25 tabular-nums">
+									牌堆 {{ game.state.deck.length }}
+								</span>
+							</div>
+							<div class="mt-1.5 flex flex-wrap gap-1.5">
+								<div
+									v-for="card in supplyCards"
+									:key="card.uid"
+									class="w-12">
+									<MintPlanCard
+										:card="card"
+										size="sm"
+										interactive
+										@pick="openInspect(card)" />
+								</div>
+								<p
+									v-if="!supplyCards.length"
+									class="py-2 text-[calc(12px*var(--ui-fs))] text-white/25">
+									供应堆已空
+								</p>
+							</div>
+						</section>
+					</div>
+
+					<div
+						class="hidden shrink-0 lg:block lg:basis-[30%] lg:min-h-0">
+						<MintLog class="h-full" :entries="game.state.log" />
+					</div>
+				</aside>
+			</div>
+		</div>
+
+		<!-- 地点行动 -->
+		<MintModal
+			v-model:show="actionShow"
+			:title="actionDef?.name ?? '地点'"
+			:subtitle="actionDef?.effect"
+			max-width="660px">
+			<div v-if="actionLoc && actionDef" class="space-y-3">
+				<div class="flex flex-wrap items-center gap-1.5">
+					<span
+						class="rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60">
+						费用 {{ actionCheck?.costText ?? "—" }}
+					</span>
+					<span
+						class="rounded-md bg-white/[0.04] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						空位
+						{{ actionLoc.slots.filter(Boolean).length }}/{{
+							actionDef.slots
+						}}
+					</span>
+					<span
+						v-if="actionLoc.owner"
+						class="rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
+						业主：{{
+							actionLoc.owner === "player"
+								? "你"
+								: game.persona.name
+						}}
+					</span>
+					<span
+						v-if="!actionLoc.open"
+						class="rounded-md bg-rose-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200/80">
+						契约未开启
+					</span>
+				</div>
+
+				<!-- 供应商 -->
+				<div v-if="actionLoc.no === 3">
+					<p
+						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						选择一张计划；购买后立即从牌堆补 1 张。
+					</p>
+					<div class="flex flex-wrap gap-2">
+						<div
+							v-for="card in supplyCards"
+							:key="card.uid"
+							role="button"
+							tabindex="0"
+							class="rounded-xl border p-1 text-left transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+							:class="[
+								pickCard === card.uid
+									? 'border-emerald-300 bg-emerald-400/10'
+									: 'border-white/10 hover:border-white/30',
+								supplierCostOf(card) > game.state.player.mints
+									? 'cursor-not-allowed opacity-40'
+									: 'cursor-pointer',
+							]"
+							@click="
+								supplierCostOf(card) <=
+									game.state.player.mints &&
+								(pickCard = card.uid)
+							"
+							@keydown.enter="
+								supplierCostOf(card) <=
+									game.state.player.mints &&
+								(pickCard = card.uid)
+							"
+							@keydown.space.prevent="
+								supplierCostOf(card) <=
+									game.state.player.mints &&
+								(pickCard = card.uid)
+							">
+							<MintPlanCard
+								:card="card"
+								size="md"
+								:selected="pickCard === card.uid"
+								:interactive="true" />
+							<p
+								class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
+								支付 {{ supplierCostOf(card) }}
+							</p>
+						</div>
+					</div>
+					<p
+						v-if="!supplyCards.length"
+						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						供应堆没有计划。
+					</p>
+				</div>
+
+				<!-- 建筑工 -->
+				<div v-else-if="actionLoc.no === 4">
+					<p
+						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						选择一张未建成的计划，支付
+						{{ builderCost(game.state.player.cards) }} 薄荷后翻面。
+					</p>
+					<div class="flex flex-wrap gap-2">
+						<div
+							v-for="card in playerPlans"
+							:key="card.uid"
+							role="button"
+							tabindex="0"
+							class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+							:class="
+								pickCard === card.uid
+									? 'border-emerald-300 bg-emerald-400/10'
+									: 'border-white/10 hover:border-white/30'
+							"
+							@click="pickCard = card.uid"
+							@keydown.enter="pickCard = card.uid"
+							@keydown.space.prevent="pickCard = card.uid">
+							<MintPlanCard
+								:card="card"
+								size="md"
+								:selected="pickCard === card.uid"
+								:interactive="true" />
+						</div>
+					</div>
+					<p
+						v-if="!playerPlans.length"
+						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						你没有未建成的计划，先去供应商买一张。
+					</p>
+				</div>
+
+				<!-- 回收站 -->
+				<div v-else-if="actionLoc.no === 10">
+					<p
+						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						选择一张未建成计划回收，获得「费用 + 卡面分数」薄荷。
+					</p>
+					<div class="flex flex-wrap gap-2">
+						<div
+							v-for="card in playerPlans"
+							:key="card.uid"
+							role="button"
+							tabindex="0"
+							class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+							:class="
+								pickCard === card.uid
+									? 'border-emerald-300 bg-emerald-400/10'
+									: 'border-white/10 hover:border-white/30'
+							"
+							@click="pickCard = card.uid"
+							@keydown.enter="pickCard = card.uid"
+							@keydown.space.prevent="pickCard = card.uid">
+							<MintPlanCard
+								:card="card"
+								size="md"
+								:selected="pickCard === card.uid"
+								:interactive="true" />
+							<p
+								class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
+								+{{ recycleGainOf(card) }} 薄荷
+							</p>
+						</div>
+					</div>
+					<p
+						v-if="!playerPlans.length"
+						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						没有可回收的计划。
+					</p>
+				</div>
+
+				<!-- 跳蚤市场 -->
+				<div v-else-if="actionLoc.no === 9" class="space-y-2.5">
+					<div>
+						<p
+							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							你的计划 / 建筑
+						</p>
+						<div class="flex flex-wrap gap-2">
+							<div
+								v-for="card in playerCards"
+								:key="card.uid"
+								role="button"
+								tabindex="0"
+								class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+								:class="
+									pickOwn === card.uid
+										? 'border-emerald-300 bg-emerald-400/10'
+										: 'border-white/10 hover:border-white/30'
+								"
+								@click="pickOwn = card.uid"
+								@keydown.enter="pickOwn = card.uid"
+								@keydown.space.prevent="pickOwn = card.uid">
+								<MintPlanCard
+									:card="card"
+									size="sm"
+									:selected="pickOwn === card.uid"
+									:interactive="true"
+									:points="
+										card.built
+											? cardPointsOf(card, playerCards)
+											: null
+									" />
+							</div>
+						</div>
+					</div>
+					<div>
+						<p
+							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							计划供应堆
+						</p>
+						<div class="flex flex-wrap gap-2">
+							<div
+								v-for="card in supplyCards"
+								:key="card.uid"
+								role="button"
+								tabindex="0"
+								class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+								:class="
+									pickSupply === card.uid
+										? 'border-emerald-300 bg-emerald-400/10'
+										: 'border-white/10 hover:border-white/30'
+								"
+								@click="pickSupply = card.uid"
+								@keydown.enter="pickSupply = card.uid"
+								@keydown.space.prevent="pickSupply = card.uid">
+								<MintPlanCard
+									:card="card"
+									size="sm"
+									:selected="pickSupply === card.uid"
+									:interactive="true" />
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 团队力量 -->
+				<div v-else-if="actionLoc.no === 8" class="space-y-2.5">
+					<div>
+						<p
+							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							选择要复制的已用地点
+						</p>
+						<div class="flex flex-wrap gap-1.5">
+							<button
+								v-for="target in tempTargets"
+								:key="target.no"
+								type="button"
+								class="rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+								:class="
+									pickTarget === target.no
+										? 'border-emerald-300 bg-emerald-400/10 text-emerald-100'
+										: 'border-white/10 text-white/60 hover:border-white/25'
+								"
+								@click="
+									pickTarget = target.no;
+									tempCard = null;
+									tempOwn = null;
+									tempSupply = null;
+								">
+								{{ target.name }}
+								<span
+									class="ml-1 text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
+									{{ target.cost }} 薄荷
+								</span>
+							</button>
+						</div>
+						<p
+							v-if="!tempTargets.length"
+							class="py-2 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
+							还没有被占用的地点。
+						</p>
+					</div>
+
+					<div v-if="tempNeedsCard && tempTargetDef">
+						<p
+							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							复制「{{ tempTargetDef.name }}」：选择计划
+						</p>
+						<div class="flex flex-wrap gap-2">
+							<div
+								v-for="card in tempCardOptions"
+								:key="card.uid"
+								role="button"
+								tabindex="0"
+								class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+								:class="
+									tempCard === card.uid
+										? 'border-emerald-300 bg-emerald-400/10'
+										: 'border-white/10 hover:border-white/30'
+								"
+								@click="tempCard = card.uid"
+								@keydown.enter="tempCard = card.uid"
+								@keydown.space.prevent="tempCard = card.uid">
+								<MintPlanCard
+									:card="card"
+									size="sm"
+									:selected="tempCard === card.uid"
+									:interactive="true" />
+							</div>
+						</div>
+					</div>
+
+					<div v-if="tempNeedsSwap" class="space-y-2.5">
+						<div>
+							<p
+								class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+								复制跳蚤市场：你的卡
+							</p>
+							<div class="flex flex-wrap gap-2">
+								<div
+									v-for="card in playerCards"
+									:key="card.uid"
+									role="button"
+									tabindex="0"
+									class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+									:class="
+										tempOwn === card.uid
+											? 'border-emerald-300 bg-emerald-400/10'
+											: 'border-white/10 hover:border-white/30'
+									"
+									@click="tempOwn = card.uid"
+									@keydown.enter="tempOwn = card.uid"
+									@keydown.space.prevent="tempOwn = card.uid">
+									<MintPlanCard
+										:card="card"
+										size="sm"
+										:selected="tempOwn === card.uid"
+										:interactive="true"
+										:points="
+											card.built
+												? cardPointsOf(
+														card,
+														playerCards,
+													)
+												: null
+										" />
+								</div>
+							</div>
+						</div>
+						<div>
+							<p
+								class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+								复制跳蚤市场：供应堆
+							</p>
+							<div class="flex flex-wrap gap-2">
+								<div
+									v-for="card in supplyCards"
+									:key="card.uid"
+									role="button"
+									tabindex="0"
+									class="cursor-pointer rounded-xl border p-1 transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+									:class="
+										tempSupply === card.uid
+											? 'border-emerald-300 bg-emerald-400/10'
+											: 'border-white/10 hover:border-white/30'
+									"
+									@click="tempSupply = card.uid"
+									@keydown.enter="tempSupply = card.uid"
+									@keydown.space.prevent="
+										tempSupply = card.uid
+									">
+									<MintPlanCard
+										:card="card"
+										size="sm"
+										:selected="tempSupply === card.uid"
+										:interactive="true" />
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- 其他地点 -->
+				<div
+					v-else
+					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
+					<p
+						v-if="actionLoc.no === 1"
+						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
+						获得牌堆顶的 1 张计划（牌堆剩余
+						{{ game.state.deck.length }} 张）。
+					</p>
+					<p
+						v-else-if="actionLoc.no === 7"
+						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
+						拿取起始玩家标记（下轮先手），并获得 1 薄荷。
+					</p>
+					<p
+						v-else-if="actionLoc.no === 6"
+						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
+						获得 3 薄荷；{{ game.persona.name }}获得 1 薄荷。
+					</p>
+					<p
+						v-else-if="actionLoc.no === 5 || actionLoc.no === 2"
+						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
+						获得 2 薄荷。
+					</p>
+					<p
+						v-else
+						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
+						{{ actionDef.effect }}
+					</p>
+				</div>
+
+				<div
+					v-if="actionCheck && !actionCheck.ok"
+					class="rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-[calc(13px*var(--ui-fs))] text-amber-100/75">
+					{{ actionCheck.reason }}
+				</div>
+
+				<div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						@click="actionNo = null">
+						取消
+					</button>
+					<button
+						type="button"
+						class="rounded-full px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						:class="
+							canConfirm
+								? 'bg-emerald-300 text-[#04120c] hover:-translate-y-0.5'
+								: 'cursor-not-allowed bg-white/15 text-white/40'
+						"
+						:disabled="!canConfirm"
+						@click="confirmAction">
+						确认放置{{ quote !== null ? ` · ${quote} 薄荷` : "" }}
+					</button>
+				</div>
+			</div>
+		</MintModal>
+
+		<!-- 行动记录 -->
+		<MintModal v-model:show="logShow" title="行动记录" max-width="560px">
+			<MintLog class="max-h-[64vh]" :entries="game.state.log" />
+		</MintModal>
+
+		<!-- 卡牌详情 -->
+		<MintModal
+			v-model:show="inspectShow"
+			title="卡牌详情"
+			:subtitle="
+				inspect
+					? `${PLAN_TYPE_META[planDef(inspect.card.no).type].label} · 费用 ${
+							planDef(inspect.card.no).cost
+						} · ${inspect.card.built ? '建筑' : '计划'}`
+					: ''
+			"
+			max-width="540px">
+			<div v-if="inspect" class="flex gap-3.5">
+				<div class="w-28 shrink-0">
+					<MintPlanCard
+						:card="inspect.card"
+						size="lg"
+						interactive
+						:points="inspectPoints" />
+				</div>
+				<div class="min-w-0 flex-1 space-y-1">
+					<div>
+						<p
+							class="text-[calc(16.5px*var(--ui-fs))] leading-6 font-semibold text-white/85">
+							{{ planDef(inspect.card.no).name }}
+						</p>
+					</div>
+					<div v-if="planDef(inspect.card.no).quote">
+						<p
+							class="text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45 italic">
+							{{ planDef(inspect.card.no).quote }}
+						</p>
+					</div>
+					<div>
+						<p class="mint-inspect-label">效果</p>
+						<p
+							class="text-[calc(14px*var(--ui-fs))] leading-6 text-white/65">
+							{{ planDef(inspect.card.no).effect }}
+						</p>
+					</div>
+					<div>
+						<p class="mint-inspect-label">得分</p>
+						<p
+							class="text-[calc(14px*var(--ui-fs))] leading-6 text-amber-100/85 tabular-nums">
+							{{ inspectScoreText }}
+						</p>
+					</div>
+					<div class="flex flex-wrap gap-1.5">
+						<span
+							v-if="inspect.card.mints > 0"
+							class="rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
+							卡上 {{ inspect.card.mints }} 薄荷
+						</span>
+					</div>
+				</div>
+			</div>
+		</MintModal>
+
+		<!-- 重开 -->
+		<MintModal
+			v-model:show="restartShow"
+			title="重新开始"
+			subtitle="当前进度会被丢弃，使用同一对手重新开始。"
+			max-width="420px">
+			<div class="flex flex-wrap items-center justify-end gap-2">
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="restartShow = false">
+					取消
+				</button>
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="emit('exit')">
+					返回介绍
+				</button>
+				<button
+					type="button"
+					class="rounded-full bg-rose-400 px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					@click="doRestart">
+					重新开始
+				</button>
+			</div>
+		</MintModal>
+
+		<!-- 结算 -->
+		<MintModal
+			:show="game.finished"
+			:closable="false"
+			:title="
+				game.state.result === 'win'
+					? '你赢了'
+					: game.state.result === 'lose'
+						? `${game.persona.name}赢了`
+						: '平局'
+			"
+			:subtitle="game.state.endReason ?? ''"
+			max-width="500px">
+			<div class="grid grid-cols-2 gap-2">
+				<div
+					class="rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] px-3 py-2.5">
+					<p
+						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.16em] text-emerald-200/50">
+						你
+					</p>
+					<p
+						class="mt-1 text-2xl font-semibold text-emerald-100 tabular-nums">
+						{{ game.playerScore }} <span class="text-sm">★</span>
+					</p>
+					<p
+						class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.playerBuildings }} · 薄荷
+						{{ game.playerMintTotal }}
+					</p>
+				</div>
+				<div
+					class="rounded-2xl border border-rose-300/20 bg-rose-400/[0.05] px-3 py-2.5">
+					<p
+						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.16em] text-rose-200/50">
+						{{ game.persona.name }}
+					</p>
+					<p
+						class="mt-1 text-2xl font-semibold text-rose-100 tabular-nums">
+						{{ game.aiScore }} <span class="text-sm">★</span>
+					</p>
+					<p
+						class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.aiBuildings }} · 薄荷
+						{{ game.aiInfinite ? "∞" : game.aiMintTotal }}
+					</p>
+				</div>
+			</div>
+
+			<p
+				v-if="game.state.forcedWinner"
+				class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
+				共 {{ game.state.round }} 轮。本局由特殊胜利条件直接判定。
+			</p>
+			<p
+				v-else
+				class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
+				共
+				{{ game.state.round }}
+				轮。同分时依次比较建筑数量（少者胜）与薄荷数量（多者胜）。
+			</p>
+
+			<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="emit('exit')">
+					返回介绍
+				</button>
+				<button
+					type="button"
+					class="rounded-full bg-emerald-300 px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					@click="doRestart">
+					再来一局
+				</button>
+			</div>
+		</MintModal>
+
+		<!-- 卡图放大 -->
+		<Teleport to="body">
+			<div
+				v-if="zoomImage"
+				class="fixed inset-0 z-[90] grid cursor-zoom-out place-items-center bg-black/85 p-6"
+				@click="closeZoom">
+				<img
+					:src="zoomImage"
+					alt="放大图片"
+					class="max-h-[86vh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl"
+					draggable="false" />
+			</div>
+		</Teleport>
+	</div>
+</template>
+
+<style scoped>
+.mint-inspect-label {
+	margin-bottom: 0.1em;
+	font-size: calc(12px * var(--ui-fs));
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: rgb(255 255 255 / 0.3);
+}
+</style>
