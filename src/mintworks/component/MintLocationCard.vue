@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import ZoomBadge from "@/strong/component/zoom-badge.vue";
+import MintText from "./MintText.vue";
 import {
 	LOCATION_KIND_META,
 	locationDef,
@@ -28,11 +29,6 @@ const contractName = computed(() =>
 		? planDef(def.value.contractPlan ?? 1).name
 		: "",
 );
-const costText = computed(() => {
-	if (def.value.cost === "plan") return "计划费用";
-	if (def.value.cost === "copy") return "1 + 目标";
-	return `${def.value.cost}`;
-});
 const ownerText = computed(() => {
 	if (props.loc.owner === "player") return "业主：你";
 	if (props.loc.owner === "ai") return `业主：${props.aiName}`;
@@ -72,12 +68,7 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 				draggable="false" />
 
 			<span
-				class="absolute top-1.5 left-1.5 rounded-full border border-white/20 bg-black/65 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-semibold text-white/85 backdrop-blur">
-				{{ costText }}
-			</span>
-
-			<span
-				class="absolute top-1.5 right-8 rounded-full px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-[#08110e]"
+				class="absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-[#08110e]"
 				:style="{ background: kind.color }">
 				{{ kind.label }}
 			</span>
@@ -125,7 +116,7 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 
 			<p
 				class="line-clamp-2 min-h-[2.4em] text-[calc(12px*var(--ui-fs))] leading-5 text-white/45">
-				{{ def.effect }}
+				<MintText :text="def.effect" :size="12" />
 			</p>
 
 			<div class="flex items-center gap-1">
@@ -154,12 +145,6 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 									: "·"
 							: ""
 					}}
-				</span>
-
-				<span
-					v-if="!status.ok && !disabled"
-					class="ml-auto truncate text-[calc(10.5px*var(--ui-fs))] text-white/25">
-					{{ status.reason }}
 				</span>
 			</div>
 		</div>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from "vue";
 import type { LogEntry, LogTone } from "../game/types";
+import MintText from "./MintText.vue";
 
 const props = defineProps<{ entries: LogEntry[] }>();
 
@@ -47,7 +48,7 @@ const TONE: Record<LogTone, string> = {
 						{{ entry.round }}
 					</span>
 					<span class="min-w-0 break-words" :class="TONE[entry.tone]">
-						{{ entry.text }}
+						<MintText :text="entry.text" :size="13" />
 					</span>
 				</li>
 			</ol>

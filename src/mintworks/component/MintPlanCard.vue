@@ -108,9 +108,8 @@ function onClick() {
 			</span>
 
 			<span
-				v-if="size !== 'xs'"
-				class="absolute grid h-4 min-w-4 place-items-center rounded-full border border-white/50 bg-white/90 px-1 text-[calc(10.5px*var(--ui-fs))] font-bold text-[#0a2a23]"
-				:class="size === 'sm' ? 'top-1 left-1' : 'top-6 right-1'">
+				v-if="size === 'sm'"
+				class="absolute top-1 left-1 grid h-4 min-w-4 place-items-center rounded-full border border-white/50 bg-white/90 px-1 text-[calc(10.5px*var(--ui-fs))] font-bold text-[#0a2a23]">
 				{{ def.cost }}
 			</span>
 

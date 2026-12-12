@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MintText from "./MintText.vue";
+
 withDefaults(
 	defineProps<{
 		title: string;
@@ -33,7 +35,7 @@ const show = defineModel<boolean>("show", { default: false });
 							<p
 								v-if="subtitle"
 								class="mt-1 text-[calc(14px*var(--ui-fs))] leading-6 text-white/40">
-								{{ subtitle }}
+								<MintText :text="subtitle" />
 							</p>
 						</div>
 						<button

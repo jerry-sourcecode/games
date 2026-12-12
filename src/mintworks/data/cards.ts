@@ -70,7 +70,7 @@ export const PLANS: PlanDef[] = [
         cost: 4,
         points: 0,
         effect: "维护阶段：获得 3 薄荷。",
-        quote: "Must... Keep... Digging...",
+        quote: "挖……还得……继续挖……",
     },
     {
         no: 2,
@@ -80,7 +80,7 @@ export const PLANS: PlanDef[] = [
         points: 0,
         scoreKind: "buildings",
         effect: "每有一座自己的建筑，获得 1 分。",
-        quote: "A tribute to mints!",
+        quote: "献给薄荷的纪念碑！",
     },
     {
         no: 3,
@@ -89,7 +89,7 @@ export const PLANS: PlanDef[] = [
         cost: 4,
         points: 2,
         effect: "现在，你是大乐透的业主（开启该契约地点）。",
-        quote: "Are you feeling lucky?",
+        quote: "今天，你走运吗？",
     },
     {
         no: 4,
@@ -98,7 +98,7 @@ export const PLANS: PlanDef[] = [
         cost: 2,
         points: 1,
         effect: "使用供应商时少支付 1 薄荷（至少支付 1）。",
-        quote: "Hauling for great savings!",
+        quote: "拉货拉出大优惠！",
     },
     {
         no: 5,
@@ -108,7 +108,7 @@ export const PLANS: PlanDef[] = [
         points: 0,
         scoreKind: "plans",
         effect: "你玩家区域中的每张计划卡提供 2 分。",
-        quote: "I'll just keep that...",
+        quote: "这个嘛……我先替你收着。",
     },
     {
         no: 6,
@@ -116,8 +116,8 @@ export const PLANS: PlanDef[] = [
         type: "utility",
         cost: 5,
         points: 1,
-        effect: "从供应商获得的计划卡自动完成建筑（直接翻面）。",
-        quote: "Now that's handy.",
+        effect: "从供应商获得的计划卡自动完成建筑。",
+        quote: "这可太顺手了。",
     },
     {
         no: 7,
@@ -127,7 +127,7 @@ export const PLANS: PlanDef[] = [
         points: 3,
         scoreKind: "landfill",
         effect: "基础 3 分，再加上你所有【文化】建筑中最低的分数（没有文化建筑则加 0）。",
-        quote: "It's a dirty job.",
+        quote: "脏活总得有人干。",
     },
     {
         no: 8,
@@ -136,7 +136,7 @@ export const PLANS: PlanDef[] = [
         cost: 2,
         points: 1,
         effect: "使用建筑工时少支付 1 薄荷。",
-        quote: "Assembly required? No problem!",
+        quote: "要组装？小菜一碟！",
     },
     {
         no: 9,
@@ -145,7 +145,7 @@ export const PLANS: PlanDef[] = [
         cost: 1,
         points: 1,
         effect: "现在，你是批发商的业主（开启该契约地点）。",
-        quote: "Will these help?",
+        quote: "这些能帮上忙吗？",
     },
     {
         no: 10,
@@ -154,7 +154,7 @@ export const PLANS: PlanDef[] = [
         cost: 5,
         points: 2,
         effect: "维护阶段：获得 2 薄荷。",
-        quote: "Time to get back to work.",
+        quote: "该回去干活了。",
     },
     {
         no: 11,
@@ -163,7 +163,7 @@ export const PLANS: PlanDef[] = [
         cost: 3,
         points: 2,
         effect: "维护阶段：获得 1 薄荷。",
-        quote: "Tinker. Tinker. Tinker.",
+        quote: "敲敲……打打……修修……",
     },
     {
         no: 12,
@@ -173,7 +173,7 @@ export const PLANS: PlanDef[] = [
         points: 0,
         scoreKind: "culture",
         effect: "每有一栋自己的【文化】建筑，获得 1 分。",
-        quote: "Look at this wonderful piece.",
+        quote: "瞧瞧这件绝妙的作品。",
     },
     {
         no: 13,
@@ -182,7 +182,7 @@ export const PLANS: PlanDef[] = [
         cost: 1,
         points: 1,
         effect: "维护阶段：获得 1 薄荷，并选择一名其他玩家获得 1 薄荷。",
-        quote: "One for me. One for you.",
+        quote: "一份给我，一份给你。",
     },
     {
         no: 14,
@@ -191,7 +191,7 @@ export const PLANS: PlanDef[] = [
         cost: 4,
         points: 3,
         effect: "维护阶段：获得 1 薄荷。",
-        quote: "Conveyor belts, everywhere.",
+        quote: "传送带，到处都是传送带。",
     },
     {
         no: 15,
@@ -201,7 +201,7 @@ export const PLANS: PlanDef[] = [
         points: 0,
         scoreKind: "gallery",
         effect: "维护阶段：从薄荷供应堆拿取 1 薄荷放在此卡上。此卡的分数等于其上的薄荷数。",
-        quote: "Mints! Mints! Galore!",
+        quote: "薄荷！薄荷！管够！",
     },
     {
         no: 16,
@@ -210,7 +210,7 @@ export const PLANS: PlanDef[] = [
         cost: 3,
         points: 0,
         effect: "维护阶段：获得等同于你玩家区域建筑数量的薄荷。",
-        quote: "Capitalize on abundance.",
+        quote: "让每一份富余都变成资本。",
     },
     {
         no: 17,
@@ -219,7 +219,7 @@ export const PLANS: PlanDef[] = [
         cost: 2,
         points: 1,
         effect: "维护阶段：获得 1 薄荷。",
-        quote: "Dig 'em up.",
+        quote: "把它们挖出来！",
     },
     {
         no: 18,
@@ -228,7 +228,7 @@ export const PLANS: PlanDef[] = [
         cost: 1,
         points: 1,
         effect: "无额外效果。",
-        quote: "Hey, it even works.",
+        quote: "嘿，它居然真能转！",
     },
     {
         no: 19,
@@ -237,7 +237,7 @@ export const PLANS: PlanDef[] = [
         cost: 3,
         points: 3,
         effect: "无额外效果。",
-        quote: "Aren't they beautiful?",
+        quote: "看，多漂亮啊。",
     },
     {
         no: 20,
@@ -246,7 +246,7 @@ export const PLANS: PlanDef[] = [
         cost: 2,
         points: 2,
         effect: "无额外效果。",
-        quote: "Wow, that is nice!",
+        quote: "哇，这尊真不错！",
     },
     {
         no: 21,
@@ -256,7 +256,7 @@ export const PLANS: PlanDef[] = [
         points: 0,
         cultureCount: 2,
         effect: "计数时算作 2 栋【文化】建筑。",
-        quote: "Woah, déjà vu...",
+        quote: "哇哦，这感觉似曾相识……",
     },
 ];
 
@@ -303,8 +303,8 @@ export const LOCATIONS: LocationDef[] = [
         slots: 1,
         income: 2,
         contractPlan: 3,
-        effect: "获得计划卡堆顶的计划卡（不必立即翻面）。",
-        quote: "Are you feeling lucky?",
+        effect: "获得计划卡堆顶的计划卡。",
+        quote: "今天，你走运吗？",
     },
     {
         no: 2,
@@ -316,7 +316,7 @@ export const LOCATIONS: LocationDef[] = [
         income: 1,
         contractPlan: 9,
         effect: "获得 2 薄荷。",
-        quote: "Will these help?",
+        quote: "这些能帮上忙吗？",
     },
     {
         no: 3,
@@ -326,7 +326,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 0,
         slots: 3,
         effect: "从计划供应堆中获取一个计划，支付该计划的费用。",
-        quote: "Come, get your buildings here!",
+        quote: "来呀，要盖的这儿都有！",
     },
     {
         no: 4,
@@ -336,7 +336,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 2,
         slots: 3,
         effect: "建设一张自己的计划卡。",
-        quote: "You bring 'em in, we put 'em up.",
+        quote: "你出图纸，我们包盖。",
     },
     {
         no: 5,
@@ -346,7 +346,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 1,
         slots: 3,
         effect: "获得 2 薄荷。",
-        quote: "There's never enough to go around.",
+        quote: "总是不够分啊。",
     },
     {
         no: 6,
@@ -356,7 +356,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 1,
         slots: 1,
         effect: "获得 3 薄荷，每位其他玩家获得 1 薄荷。",
-        quote: "We can all gain from this!",
+        quote: "大家都能分一杯羹！",
     },
     {
         no: 7,
@@ -366,7 +366,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 1,
         slots: 1,
         effect: "拿取起始玩家标记，并获得 1 薄荷。",
-        quote: "Hey! Listen!",
+        quote: "嘿！听我说！",
     },
     {
         no: 8,
@@ -376,7 +376,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 1,
         slots: 1,
         effect: "使用一个已经被使用的地区能力。费用为 1 + 目标地区的费用。",
-        quote: "A little help here?",
+        quote: "能来搭把手吗？",
     },
     {
         no: 9,
@@ -386,7 +386,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 2,
         slots: 1,
         effect: "将一张自己玩家区域的建筑或计划卡，与计划供应堆中的一张进行交换。",
-        quote: "I think I want that instead...",
+        quote: "我觉得……我更想要那个……",
     },
     {
         no: 10,
@@ -396,7 +396,7 @@ export const LOCATIONS: LocationDef[] = [
         baseCost: 1,
         slots: 1,
         effect: "失去一张计划卡，获得等同于该计划卡费用 + 【分数】数量的薄荷。",
-        quote: "Nobody wanted that anyway...",
+        quote: "反正也没人想要那个……",
     },
 ];
 

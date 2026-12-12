@@ -4,6 +4,7 @@ import { planDef } from "../data/cards";
 import { cardPoints } from "../game/rules";
 import type { CardInstance } from "../game/types";
 import MintPlanCard from "./MintPlanCard.vue";
+import MintToken from "./MintToken.vue";
 
 const props = defineProps<{
 	mints: number;
@@ -49,8 +50,9 @@ const unbuilt = computed(() => props.cards.filter((card) => !card.built));
 
 		<div class="mt-2 flex items-center gap-1.5">
 			<span
-				class="rounded-md bg-white/[0.07] px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-white/80 tabular-nums">
-				薄荷 {{ mints }}
+				class="inline-flex items-center gap-1 rounded-md bg-white/[0.07] px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-white/80 tabular-nums">
+				<MintToken :size="13" />
+				{{ mints }}
 			</span>
 			<span
 				class="rounded-md bg-amber-400/10 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-amber-200 tabular-nums">

@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import ZoomBadge from "@/strong/component/zoom-badge.vue";
-import {
-	aiImage,
-	aiPriorityText,
-	type AiDef,
-} from "../data/cards";
+import { aiImage, type AiDef } from "../data/cards";
 import { cardPoints } from "../game/rules";
 import { openZoom } from "../game/zoom";
 import type { CardInstance } from "../game/types";
 import MintPlanCard from "./MintPlanCard.vue";
+import MintToken from "./MintToken.vue";
 
 const props = defineProps<{
 	persona: AiDef;
@@ -32,7 +29,6 @@ const unbuilt = computed(() =>
 	props.cards.filter((card) => !card.built),
 );
 const portrait = computed(() => aiImage(props.persona.no));
-const priority = computed(() => aiPriorityText(props.persona));
 </script>
 
 <template>
@@ -64,8 +60,9 @@ const priority = computed(() => aiPriorityText(props.persona));
 
 		<div class="mt-1.5 flex items-center gap-1.5">
 			<span
-				class="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/65 tabular-nums">
-				薄荷 {{ mintsText }}
+				class="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/65 tabular-nums">
+				<MintToken :size="12" />
+				{{ mintsText }}
 			</span>
 			<span
 				class="rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/90 tabular-nums">
@@ -86,19 +83,6 @@ const priority = computed(() => aiPriorityText(props.persona));
 				loading="lazy"
 				draggable="false" />
 			<ZoomBadge compact @zoom="openZoom(portrait)" />
-		</div>
-
-		<div class="mt-2 space-y-1">
-			<p
-				v-for="trait in persona.traits"
-				:key="trait"
-				class="text-[calc(12px*var(--ui-fs))] leading-5 text-white/40">
-				· {{ trait }}
-			</p>
-			<p
-				class="rounded-lg bg-black/20 px-2 py-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
-				供应商：{{ priority }}
-			</p>
 		</div>
 
 		<div class="mt-2 flex items-center justify-between">

@@ -37,6 +37,8 @@ import MintLog from "./component/MintLog.vue";
 import MintModal from "./component/MintModal.vue";
 import MintPlanCard from "./component/MintPlanCard.vue";
 import MintPlayerPanel from "./component/MintPlayerPanel.vue";
+import MintText from "./component/MintText.vue";
+import MintToken from "./component/MintToken.vue";
 
 const emit = defineEmits<{ exit: [] }>();
 
@@ -431,8 +433,8 @@ onBeforeUnmount(() => {
 										</p>
 									</div>
 									<span
-										class="shrink-0 rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
-										薄荷
+										class="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
+										<MintToken :size="11" />
 										{{ ai.mints === null ? "∞" : ai.mints }}
 									</span>
 								</div>
@@ -524,7 +526,7 @@ onBeforeUnmount(() => {
 							</p>
 							<p
 								class="mt-0.5 line-clamp-2 text-[calc(10.5px*var(--ui-fs))] leading-4 text-white/35">
-								{{ loc.effect }}
+								<MintText :text="loc.effect" :size="10" />
 							</p>
 						</div>
 					</button>
@@ -585,9 +587,11 @@ onBeforeUnmount(() => {
 						}}
 					</span>
 					<span
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
+						class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
 						title="薄荷供应堆">
-						银行 {{ game.bank }}
+						银行
+						<MintToken :size="12" />
+						{{ game.bank }}
 					</span>
 					<button
 						type="button"
@@ -605,8 +609,56 @@ onBeforeUnmount(() => {
 			</header>
 
 			<div
-				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
-				<section class="flex min-h-0 flex-col gap-2.5">
+				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[230px_minmax(0,1fr)_270px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[260px_minmax(0,1fr)_300px]">
+				<!-- 左栏：玩家数据 -->
+				<section
+					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1">
+					<MintPlayerPanel
+						:mints="game.state.player.mints"
+						:score="game.playerScore"
+						:buildings="game.playerBuildings"
+						:cards="game.state.player.cards"
+						:first-player="game.state.firstPlayer === 'player'"
+						:pending-first-player="
+							game.state.pendingFirstPlayer === 'player'
+						"
+						@inspect="openInspect" />
+
+					<section
+						class="rounded-2xl border border-white/10 bg-white/[0.02] p-2.5">
+						<div class="flex items-center justify-between gap-2">
+							<p
+								class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.18em] text-white/30 uppercase">
+								计划供应堆
+							</p>
+							<span
+								class="text-[calc(11px*var(--ui-fs))] text-white/25 tabular-nums">
+								牌堆 {{ game.state.deck.length }}
+							</span>
+						</div>
+						<div class="mt-1.5 flex flex-wrap gap-2">
+							<div
+								v-for="card in supplyCards"
+								:key="card.uid"
+								class="w-20">
+								<MintPlanCard
+									:card="card"
+									size="md"
+									interactive
+									@pick="openInspect(card)" />
+							</div>
+							<p
+								v-if="!supplyCards.length"
+								class="py-2 text-[calc(12px*var(--ui-fs))] text-white/25">
+								供应堆已空
+							</p>
+						</div>
+					</section>
+				</section>
+
+				<!-- 中栏：游戏版图 -->
+				<section
+					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-2">
 						<div
@@ -621,7 +673,7 @@ onBeforeUnmount(() => {
 							</p>
 						</div>
 						<div
-							class="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 lg:grid-cols-4">
+							class="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 xl:grid-cols-4">
 							<MintLocationCard
 								v-for="loc in game.state.locations"
 								:key="loc.no"
@@ -669,6 +721,7 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 
+				<!-- 右栏：敌人数据与战报 -->
 				<aside class="flex min-h-0 flex-col gap-2.5 lg:overflow-hidden">
 					<div
 						class="flex min-h-0 flex-col gap-2.5 lg:flex-1 lg:overflow-y-auto lg:pr-1">
@@ -683,49 +736,6 @@ onBeforeUnmount(() => {
 								game.state.pendingFirstPlayer === 'ai'
 							"
 							@inspect="openInspect" />
-
-						<MintPlayerPanel
-							:mints="game.state.player.mints"
-							:score="game.playerScore"
-							:buildings="game.playerBuildings"
-							:cards="game.state.player.cards"
-							:first-player="game.state.firstPlayer === 'player'"
-							:pending-first-player="
-								game.state.pendingFirstPlayer === 'player'
-							"
-							@inspect="openInspect" />
-
-						<section
-							class="rounded-2xl border border-white/10 bg-white/[0.02] p-2.5">
-							<div
-								class="flex items-center justify-between gap-2">
-								<p
-									class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.18em] text-white/30 uppercase">
-									计划供应堆
-								</p>
-								<span
-									class="text-[calc(11px*var(--ui-fs))] text-white/25 tabular-nums">
-									牌堆 {{ game.state.deck.length }}
-								</span>
-							</div>
-							<div class="mt-1.5 flex flex-wrap gap-1.5">
-								<div
-									v-for="card in supplyCards"
-									:key="card.uid"
-									class="w-12">
-									<MintPlanCard
-										:card="card"
-										size="sm"
-										interactive
-										@pick="openInspect(card)" />
-								</div>
-								<p
-									v-if="!supplyCards.length"
-									class="py-2 text-[calc(12px*var(--ui-fs))] text-white/25">
-									供应堆已空
-								</p>
-							</div>
-						</section>
 					</div>
 
 					<div
@@ -745,8 +755,12 @@ onBeforeUnmount(() => {
 			<div v-if="actionLoc && actionDef" class="space-y-3">
 				<div class="flex flex-wrap items-center gap-1.5">
 					<span
-						class="rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60">
-						费用 {{ actionCheck?.costText ?? "—" }}
+						class="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60">
+						费用
+						<MintText
+							v-if="actionCheck"
+							:text="actionCheck.costText" />
+						<template v-else>—</template>
 					</span>
 					<span
 						class="rounded-md bg-white/[0.04] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
@@ -830,7 +844,8 @@ onBeforeUnmount(() => {
 					<p
 						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
 						选择一张未建成的计划，支付
-						{{ builderCost(game.state.player.cards) }} 薄荷后翻面。
+						{{ builderCost(game.state.player.cards) }}
+						<MintToken :size="12" /> 后翻面。
 					</p>
 					<div class="flex flex-wrap gap-2">
 						<div
@@ -865,7 +880,8 @@ onBeforeUnmount(() => {
 				<div v-else-if="actionLoc.no === 10">
 					<p
 						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
-						选择一张未建成计划回收，获得「费用 + 卡面分数」薄荷。
+						选择一张未建成计划回收，获得「费用 + 卡面分数」数量的
+						<MintToken :size="12" />。
 					</p>
 					<div class="flex flex-wrap gap-2">
 						<div
@@ -888,8 +904,9 @@ onBeforeUnmount(() => {
 								:selected="pickCard === card.uid"
 								:interactive="true" />
 							<p
-								class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
-								+{{ recycleGainOf(card) }} 薄荷
+								class="mt-1 flex items-center justify-center gap-1 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
+								+{{ recycleGainOf(card) }}
+								<MintToken :size="11" />
 							</p>
 						</div>
 					</div>
@@ -991,8 +1008,9 @@ onBeforeUnmount(() => {
 								">
 								{{ target.name }}
 								<span
-									class="ml-1 text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
-									{{ target.cost }} 薄荷
+									class="ml-1 inline-flex items-center gap-0.5 text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
+									{{ target.cost }}
+									<MintToken :size="10" />
 								</span>
 							</button>
 						</div>
@@ -1115,29 +1133,31 @@ onBeforeUnmount(() => {
 					<p
 						v-else-if="actionLoc.no === 7"
 						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						拿取起始玩家标记（下轮先手），并获得 1 薄荷。
+						拿取起始玩家标记（下轮先手），并获得 1
+						<MintToken :size="12" />。
 					</p>
 					<p
 						v-else-if="actionLoc.no === 6"
 						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得 3 薄荷；{{ game.persona.name }}获得 1 薄荷。
+						获得 3 <MintToken :size="12" />；{{ game.persona.name }}获得 1
+						<MintToken :size="12" />。
 					</p>
 					<p
 						v-else-if="actionLoc.no === 5 || actionLoc.no === 2"
 						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得 2 薄荷。
+						获得 2 <MintToken :size="12" />。
 					</p>
 					<p
 						v-else
 						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						{{ actionDef.effect }}
+						<MintText :text="actionDef.effect" :size="12" />
 					</p>
 				</div>
 
 				<div
 					v-if="actionCheck && !actionCheck.ok"
 					class="rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-[calc(13px*var(--ui-fs))] text-amber-100/75">
-					{{ actionCheck.reason }}
+					<MintText :text="actionCheck.reason" :size="13" />
 				</div>
 
 				<div class="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -1157,7 +1177,9 @@ onBeforeUnmount(() => {
 						"
 						:disabled="!canConfirm"
 						@click="confirmAction">
-						确认放置{{ quote !== null ? ` · ${quote} 薄荷` : "" }}
+						确认放置<template v-if="quote !== null">
+							· {{ quote }} <MintToken :size="12" /></template
+						>
 					</button>
 				</div>
 			</div>
@@ -1205,21 +1227,23 @@ onBeforeUnmount(() => {
 						<p class="mint-inspect-label">效果</p>
 						<p
 							class="text-[calc(14px*var(--ui-fs))] leading-6 text-white/65">
-							{{ planDef(inspect.card.no).effect }}
+							<MintText
+								:text="planDef(inspect.card.no).effect" />
 						</p>
 					</div>
 					<div>
 						<p class="mint-inspect-label">得分</p>
 						<p
 							class="text-[calc(14px*var(--ui-fs))] leading-6 text-amber-100/85 tabular-nums">
-							{{ inspectScoreText }}
+							<MintText :text="inspectScoreText" />
 						</p>
 					</div>
 					<div class="flex flex-wrap gap-1.5">
 						<span
 							v-if="inspect.card.mints > 0"
-							class="rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
-							卡上 {{ inspect.card.mints }} 薄荷
+							class="inline-flex items-center gap-1 rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
+							卡上 {{ inspect.card.mints }}
+							<MintToken :size="11" />
 						</span>
 					</div>
 				</div>
@@ -1279,8 +1303,9 @@ onBeforeUnmount(() => {
 						{{ game.playerScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
-						建筑 {{ game.playerBuildings }} · 薄荷
+						class="mt-1 flex items-center gap-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.playerBuildings }} ·
+						<MintToken :size="11" />
 						{{ game.playerMintTotal }}
 					</p>
 				</div>
@@ -1295,8 +1320,9 @@ onBeforeUnmount(() => {
 						{{ game.aiScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
-						建筑 {{ game.aiBuildings }} · 薄荷
+						class="mt-1 flex items-center gap-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.aiBuildings }} ·
+						<MintToken :size="11" />
 						{{ game.aiInfinite ? "∞" : game.aiMintTotal }}
 					</p>
 				</div>
@@ -1312,7 +1338,9 @@ onBeforeUnmount(() => {
 				class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
 				共
 				{{ game.state.round }}
-				轮。同分时依次比较建筑数量（少者胜）与薄荷数量（多者胜）。
+				轮。同分时依次比较建筑数量（少者胜）与
+				<MintToken :size="12" />
+				数量（多者胜）。
 			</p>
 
 			<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
