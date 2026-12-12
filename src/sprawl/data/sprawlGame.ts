@@ -15,7 +15,7 @@ export const sprawlGame: GameDetail = {
     players: "1 人",
     age: "10 岁以上",
     version: "v0.3",
-    tags: ["卡牌", "拼图", "单人", "计分"],
+    tags: ["十八卡", "拼图"],
     status: "已上线",
     accent: "#F5B942",
     gradient: "linear-gradient(160deg, #3a2a10 0%, #1b150c 60%, #07060a 100%)",

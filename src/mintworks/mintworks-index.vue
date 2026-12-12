@@ -238,8 +238,7 @@ function startNewGame() {
 			? pickRandom(ADVANCED_LOCATION_CHOICES)
 			: null;
 	const personaId = rolledAi?.id ?? (setupPersona.value as AiId);
-	const advancedNo =
-		rolledAdvanced ?? (setupAdvanced.value as number | null);
+	const advancedNo = rolledAdvanced ?? (setupAdvanced.value as number | null);
 
 	closeZoom();
 	game.newGame(personaId, advancedNo);
@@ -561,10 +560,6 @@ onBeforeUnmount(() => {
 						<p
 							class="text-[calc(15.5px*var(--ui-fs))] font-semibold text-white/90">
 							薄荷工厂
-						</p>
-						<p
-							class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
-							单人 · 对战 {{ game.persona.name }}
 						</p>
 					</div>
 				</div>
@@ -1139,8 +1134,9 @@ onBeforeUnmount(() => {
 					<p
 						v-else-if="actionLoc.no === 6"
 						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得 3 <MintToken :size="12" />；{{ game.persona.name }}获得 1
-						<MintToken :size="12" />。
+						获得 3 <MintToken :size="12" />；{{
+							game.persona.name
+						}}获得 1 <MintToken :size="12" />。
 					</p>
 					<p
 						v-else-if="actionLoc.no === 5 || actionLoc.no === 2"
@@ -1178,8 +1174,8 @@ onBeforeUnmount(() => {
 						:disabled="!canConfirm"
 						@click="confirmAction">
 						确认放置<template v-if="quote !== null">
-							· {{ quote }} <MintToken :size="12" /></template
-						>
+							· {{ quote }} <MintToken :size="12"
+						/></template>
 					</button>
 				</div>
 			</div>
@@ -1227,8 +1223,7 @@ onBeforeUnmount(() => {
 						<p class="mint-inspect-label">效果</p>
 						<p
 							class="text-[calc(14px*var(--ui-fs))] leading-6 text-white/65">
-							<MintText
-								:text="planDef(inspect.card.no).effect" />
+							<MintText :text="planDef(inspect.card.no).effect" />
 						</p>
 					</div>
 					<div>
