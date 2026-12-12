@@ -14,6 +14,8 @@ import { useStrongRecord } from "@/strong/data/strongRecord";
 import { STRONG_SAVE_KEY, useStrongGame } from "@/strong/game/store";
 import { useTmbRecord, type TmbRecord } from "@/strong/tmb/data/record";
 import { TMB_SAVE_KEY, useTmbGame } from "@/strong/tmb/game/store";
+import { useTgtRecord, type TgtRecord } from "@/strong/tgt/data/record";
+import { TGT_SAVE_KEY, useTgtGame } from "@/strong/tgt/game/store";
 
 /**
  * 一个游戏在云存档里的接入口。
@@ -205,6 +207,9 @@ interface StrongCloud {
     /** 骸骨险境的战绩与对局存档（两个模组共用一个云槽） */
     tmbRecords?: TmbRecord[];
     tmbSave?: unknown;
+    /** 崇高胜利的战绩与对局存档 */
+    tgtRecords?: TgtRecord[];
+    tgtSave?: unknown;
 }
 
 function readLocalJson(key: string): unknown {
@@ -227,6 +232,8 @@ const strongCloudGame: CloudGame = {
             save: readLocalJson(STRONG_SAVE_KEY),
             tmbRecords: useTmbRecord().records,
             tmbSave: readLocalJson(TMB_SAVE_KEY),
+            tgtRecords: useTgtRecord().records,
+            tgtSave: readLocalJson(TGT_SAVE_KEY),
         };
     },
     apply(data) {
@@ -236,6 +243,9 @@ const strongCloudGame: CloudGame = {
         });
         useTmbRecord().$patch({
             records: Array.isArray(payload.tmbRecords) ? payload.tmbRecords : [],
+        });
+        useTgtRecord().$patch({
+            records: Array.isArray(payload.tgtRecords) ? payload.tgtRecords : [],
         });
         const writeSave = (key: string, value: unknown) => {
             try {
@@ -247,17 +257,22 @@ const strongCloudGame: CloudGame = {
         };
         writeSave(STRONG_SAVE_KEY, payload.save);
         writeSave(TMB_SAVE_KEY, payload.tmbSave);
+        writeSave(TGT_SAVE_KEY, payload.tgtSave);
         useStrongGame().refreshSave();
         useTmbGame().refreshSave();
+        useTgtGame().refreshSave();
     },
     stamp() {
         const solarSave = readLocalJson(STRONG_SAVE_KEY) as { at?: number } | null;
         const tmbSave = readLocalJson(TMB_SAVE_KEY) as { at?: number } | null;
+        const tgtSave = readLocalJson(TGT_SAVE_KEY) as { at?: number } | null;
         const times = [
             solarSave?.at ?? 0,
             tmbSave?.at ?? 0,
+            tgtSave?.at ?? 0,
             ...useStrongRecord().records.map((item) => item.time ?? 0),
             ...useTmbRecord().records.map((item) => item.time ?? 0),
+            ...useTgtRecord().records.map((item) => item.time ?? 0),
         ];
         return times.reduce((max, time) => (time > max ? time : max), 0);
     },

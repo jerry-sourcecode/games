@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
- * 两个模组共用的英雄信息卡：卡图（可点放大）+ 名字 + 三条属性。
+ * 两个模组共用的英雄信息卡：卡图（右上角放大镜）+ 名字 + 三条属性。
  * 备注位与默认插槽留给各自模组追加内容（强化标记、备用计划槽等）。
  */
+import ZoomBadge from "./zoom-badge.vue";
+
 withDefaults(
 	defineProps<{
 		image: string;
@@ -24,12 +26,11 @@ const emit = defineEmits<{ zoom: [] }>();
 
 <template>
 	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-		<button
-			type="button"
-			class="mx-auto block w-full max-w-[200px] cursor-zoom-in overflow-hidden rounded-lg border border-white/10 lg:max-w-none"
-			@click="emit('zoom')">
+		<div
+			class="relative mx-auto w-full max-w-[200px] overflow-hidden rounded-lg border border-white/10 lg:max-w-none">
 			<img :src="image" alt="" class="block w-full" />
-		</button>
+			<ZoomBadge @zoom="emit('zoom')" />
+		</div>
 		<p
 			class="mt-2 font-semibold"
 			:class="

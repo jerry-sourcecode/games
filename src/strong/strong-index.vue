@@ -13,11 +13,15 @@ import {
 	type DieState,
 } from "./data/cards";
 import { ENEMY_RULES } from "./data/rules";
+import { STRONG_LEVELS } from "./data/levels";
+import { TASKS } from "./data/cards";
 import { damageOf } from "./game/engine";
 import { diceRolling } from "./data/diceTable";
 import DiceTable from "./component/dice-table.vue";
 import HeroSummary from "./component/hero-summary.vue";
 import DiceTray from "./component/dice-tray.vue";
+import ZoomBadge from "./component/zoom-badge.vue";
+import { NSlider } from "naive-ui";
 import InventoryPanel, {
 	type PanelItem,
 } from "./component/inventory-panel.vue";
@@ -40,8 +44,13 @@ watch(
 
 const started = ref(false);
 const pickHero = ref(HEROES[0]!.no);
-/** 随机抽取的任务卡数量（0~3） */
-const pickTaskCount = ref(0);
+/** 开局选择的难度等级（默认沿用上一局的等级） */
+const pickLevel = ref(game.level);
+/** Slider 刻度：等级 → 称号（1~6） */
+const levelMarks = Object.fromEntries(
+	STRONG_LEVELS.map((item) => [item.level, item.title]),
+) as Record<number, string>;
+const levelTooltip = (value: number) => `等级 ${value}「${STRONG_LEVELS[value - 1]?.title}」`;
 /** 已选中、待一次性应用的骰子 */
 const selectedDice = ref<string[]>([]);
 /** 盖尔「自动标枪」：已勾选的暴击骰 */
@@ -131,7 +140,7 @@ const SETTLE_LABEL: Record<number, string> = {
 };
 
 function start() {
-	game.newGame({ hero: pickHero.value, taskCount: pickTaskCount.value });
+	game.newGame({ hero: pickHero.value, level: pickLevel.value });
 	started.value = true;
 }
 
@@ -145,7 +154,7 @@ function resume() {
 		return;
 	}
 	pickHero.value = game.hero.no;
-	pickTaskCount.value = game.taskCount;
+	pickLevel.value = game.level;
 	selectedDice.value = [];
 	blockedHint.value = null;
 	started.value = true;
@@ -156,7 +165,8 @@ onMounted(() => {
 });
 
 function restart() {
-	game.newGame({ hero: pickHero.value, taskCount: pickTaskCount.value });
+	// 用「当前等级」重开：赢/输一局后 store 里的等级已经升降过，接着挑战才符合连续难度
+	game.newGame({ hero: pickHero.value, level: game.level });
 	selectedDice.value = [];
 	blockedHint.value = null;
 }
@@ -262,6 +272,15 @@ function isCurrentTask(task: TaskState) {
 	return game.currentTask === task;
 }
 
+/** 设置阶段：抽到的任务卡名字 / 说明 */
+function taskNameOf(no: number) {
+	return TASKS.find((task) => task.no === no)?.name ?? `任务 ${no}`;
+}
+
+function taskTextOf(no: number) {
+	return TASKS.find((task) => task.no === no)?.text ?? "";
+}
+
 function pileEnabled(index: number) {
 	if (game.cleanupPending) {
 		const top = game.pileTops[index];
@@ -333,12 +352,7 @@ function confirmUseItem(index: number) {
 								:src="heroImage(hero.no)"
 								alt=""
 								class="block w-full" />
-							<span
-								class="absolute right-1 top-1 cursor-zoom-in rounded bg-black/60 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/75 transition-colors hover:bg-black/85 hover:text-white"
-								title="放大卡面"
-								@click.stop="zoom = heroImage(hero.no)">
-								放大
-							</span>
+							<ZoomBadge @zoom="zoom = heroImage(hero.no)" />
 						</div>
 						<div class="p-1.5">
 							<p
@@ -349,21 +363,35 @@ function confirmUseItem(index: number) {
 					</button>
 				</div>
 
-				<div class="mt-4 flex flex-wrap items-end gap-4">
-					<label class="flex flex-col gap-1">
-						<span
-							class="text-[calc(14.5px*var(--ui-fs))] text-white/40">
-							任务卡数量（随机抽取，最多 3 张）
+				<div class="mt-4">
+					<p class="text-[calc(14.5px*var(--ui-fs))] text-white/40">
+						难度等级
+					</p>
+					<div class="mt-3 max-w-[560px] pb-6">
+						<n-slider
+							v-model:value="pickLevel"
+							:min="1"
+							:max="6"
+							step="mark"
+							:marks="levelMarks"
+							:format-tooltip="levelTooltip"
+							show-tooltip />
+					</div>
+					<p
+						class="mt-1 text-[calc(13.5px*var(--ui-fs))] text-white/45">
+						等级 {{ pickLevel }}「{{
+							STRONG_LEVELS[pickLevel - 1]?.title
+						}}」 · 抽 {{ STRONG_LEVELS[pickLevel - 1]?.draw }} 张任务 · 完成
+						{{ STRONG_LEVELS[pickLevel - 1]?.complete }} 张
+						<span class="text-rose-300/80">
+							· 设置时削减骰子 {{ pickLevel - 1 }} 次
 						</span>
-						<select
-							v-model="pickTaskCount"
-							class="w-40 rounded-lg border border-white/15 bg-black/40 px-2 py-1.5 text-[calc(15.5px*var(--ui-fs))]">
-							<option :value="0">不使用任务卡</option>
-							<option :value="1">1 张</option>
-							<option :value="2">2 张</option>
-							<option :value="3">3 张</option>
-						</select>
-					</label>
+					</p>
+					<p
+						class="mt-1.5 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						削减骰子：每次在「废除 1 颗骰子」与「消耗 3
+						颗骰子」之间二选一。
+					</p>
 				</div>
 
 				<div
@@ -420,17 +448,25 @@ function confirmUseItem(index: number) {
 			<template v-else>
 				<div
 					class="flex flex-wrap items-center gap-2 text-[calc(15px*var(--ui-fs))] text-white/50">
-					<span>第 {{ game.round }} 轮</span>
+					<span>
+						{{
+							game.phase === "setup"
+								? "准备中"
+								: `第 ${game.round} 轮`
+						}}
+					</span>
 					<span class="text-white/15">|</span>
 					<span>
 						{{
-							game.phase === "activate"
-								? "激活"
-								: game.phase === "strategy"
-									? `策略阶段 · 剩余投掷 ${game.throwsLeft}/${game.strategyRate}`
-									: game.phase === "settle"
-										? `结算 · ${SETTLE_LABEL[game.settleStep]}`
-										: "结束"
+							game.phase === "setup"
+								? `设置 · 等级 ${game.levelInfo.level}`
+								: game.phase === "activate"
+									? "激活"
+									: game.phase === "strategy"
+										? `策略阶段 · 剩余投掷 ${game.throwsLeft}/${game.strategyRate}`
+										: game.phase === "settle"
+											? `结算 · ${SETTLE_LABEL[game.settleStep]}`
+											: "结束"
 						}}
 					</span>
 					<span class="text-white/15">|</span>
@@ -497,7 +533,10 @@ function confirmUseItem(index: number) {
 							@pool-click="onPoolClick"
 							@invested-click="onInvestedClick">
 							<button
-								v-if="game.currentTask?.no === 6"
+								v-if="
+									game.phase !== 'setup' &&
+									game.currentTask?.no === 6
+								"
 								type="button"
 								class="mt-2 w-full truncate whitespace-nowrap rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-medium transition-colors"
 								:class="
@@ -551,6 +590,137 @@ function confirmUseItem(index: number) {
 					<!-- 中：牌堆 + 激活区 + 结算 -->
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						<!-- 设置阶段：难度等级带来的两项代价 -->
+						<div
+							v-if="game.phase === 'setup'"
+							class="rounded-xl border border-fuchsia-400/40 bg-fuchsia-400/[0.08] p-2.5">
+							<p
+								class="text-[calc(15.5px*var(--ui-fs))] font-semibold">
+								设置阶段 · 等级 {{ game.levelInfo.level }}「{{
+									game.levelInfo.title
+								}}」
+							</p>
+							<p
+								class="mt-0.5 text-[calc(14px*var(--ui-fs))] text-white/45">
+								抽 {{ game.levelInfo.draw }} 张任务，完成
+								{{ game.levelInfo.complete }} 张；削减骰子
+								{{ game.setupDone }}/{{ game.setupCostNeeded }}
+							</p>
+
+							<!-- 1. 挑选要完成的任务 -->
+							<div class="mt-2">
+								<p
+									class="text-[calc(14.5px*var(--ui-fs))] text-fuchsia-100/85">
+									选择要完成的任务（{{
+										game.draftKeep.length
+									}}/{{
+										game.levelInfo.complete
+									}}，点一下切换；按牌阶从左到右完成）
+								</p>
+								<div class="mt-1 flex flex-wrap gap-1.5">
+									<button
+										v-for="no in game.draftTasks"
+										:key="no"
+										type="button"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										:class="
+											game.draftKeep.includes(no)
+												? 'border-fuchsia-300/80 bg-fuchsia-400/20 text-white'
+												: 'border-white/15 text-white/45 hover:border-white/35'
+										"
+										:title="taskTextOf(no)"
+										@click="game.toggleSetupTask(no)">
+										{{ taskNameOf(no) }}
+									</button>
+								</div>
+							</div>
+
+							<!-- 2. 削减骰子 -->
+							<div
+								v-if="game.setupCostNeeded > 0"
+								class="mt-2 rounded-lg border border-white/10 bg-black/25 p-2">
+								<p
+									class="text-[calc(14.5px*var(--ui-fs))] text-fuchsia-100/85">
+									削减骰子：还剩 {{ game.setupCostLeft }} 次
+								</p>
+								<div
+									class="mt-1 flex flex-wrap items-center gap-1.5">
+									<button
+										type="button"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										:class="
+											game.setupMode === 'abolish'
+												? 'border-rose-300/70 bg-rose-400/15 text-white'
+												: 'border-white/15 text-white/45'
+										"
+										@click="game.setSetupMode('abolish')">
+										废除 1 颗骰子
+									</button>
+									<button
+										type="button"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										:class="
+											game.setupMode === 'spend'
+												? 'border-amber-300/70 bg-amber-400/15 text-white'
+												: 'border-white/15 text-white/45'
+										"
+										@click="game.setSetupMode('spend')">
+										消耗 3 颗骰子
+									</button>
+									<span
+										class="text-[calc(13px*var(--ui-fs))] text-white/35">
+										已选 {{ game.setupPicked.length }}/{{
+											game.setupPickSize
+										}}
+									</span>
+								</div>
+								<div class="mt-1 flex flex-wrap gap-1">
+									<button
+										v-for="die in game.pool"
+										:key="die.id"
+										type="button"
+										class="grid h-7 w-7 place-items-center rounded border text-[calc(13px*var(--ui-fs))] font-bold"
+										:class="[
+											game.setupPicked.includes(die.id)
+												? 'ring-2 ring-fuchsia-300'
+												: DIE_META[die.color].border,
+										]"
+										:style="{
+											backgroundColor:
+												DIE_META[die.color].bg,
+											color: DIE_META[die.color].fg,
+										}"
+										:title="`${DIE_META[die.color].label}色骰`"
+										@click="game.toggleSetupDie(die.id)">
+										{{ DIE_META[die.color].hits }}
+									</button>
+								</div>
+								<button
+									type="button"
+									class="mt-1.5 rounded bg-fuchsia-400 px-2.5 py-1 text-[calc(14px*var(--ui-fs))] font-semibold text-[#1a0512] disabled:opacity-35"
+									:disabled="
+										game.setupCostLeft <= 0 ||
+										game.setupPicked.length !==
+											game.setupPickSize
+									"
+									@click="game.confirmSetupCost()">
+									确认这一次削减
+								</button>
+								<p
+									class="mt-1 text-[calc(13px*var(--ui-fs))] text-white/30">
+									废除：永久移出本局；消耗：进入消耗区，恢复环节可以拿回。
+								</p>
+							</div>
+
+							<button
+								type="button"
+								class="mt-2 rounded bg-emerald-400 px-3 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c] disabled:opacity-35"
+								:disabled="!game.setupReady"
+								@click="game.beginGame()">
+								开始第 1 轮
+							</button>
+						</div>
+
 						<!-- 阶段提示 -->
 						<div
 							class="rounded-xl border p-2.5"
@@ -563,7 +733,13 @@ function confirmUseItem(index: number) {
 							">
 							<p
 								class="text-[calc(15px*var(--ui-fs))] font-medium">
-								<template v-if="game.phase === 'activate'">
+								<template v-if="game.phase === 'setup'">
+									设置阶段：等级
+									{{ game.levelInfo.level }}「{{
+										game.levelInfo.title
+									}}」——完成上方面板后开始第 1 轮
+								</template>
+								<template v-else-if="game.phase === 'activate'">
 									激活：请从下方牌堆顶部激活
 									{{ game.pendingPicks }} 张卡
 									<span
@@ -993,7 +1169,7 @@ function confirmUseItem(index: number) {
 								</p>
 								<div
 									v-if="top"
-									class="cursor-pointer rounded-lg border p-1.5 transition-colors"
+									class="relative cursor-pointer rounded-lg border p-1.5 transition-colors"
 									:class="
 										pileEnabled(index)
 											? 'border-amber-300/50 bg-amber-300/[0.08] hover:bg-amber-300/[0.14]'
@@ -1003,10 +1179,8 @@ function confirmUseItem(index: number) {
 									<img
 										:src="enemyImage(top.no)"
 										alt=""
-										class="block w-full cursor-zoom-in rounded border border-white/10"
-										@click.stop="
-											zoom = enemyImage(top.no)
-										" />
+										class="block w-full rounded border border-white/10" />
+									<ZoomBadge @zoom="zoom = enemyImage(top.no)" />
 									<p
 										class="mt-1.5 truncate text-[calc(13.5px*var(--ui-fs))] text-white/70">
 										{{ top.name }}
@@ -1045,19 +1219,22 @@ function confirmUseItem(index: number) {
 										: '',
 								]"
 								@click="onCardClick(card)">
-								<img
-									:src="
-										card.isBoss
-											? bossImage(card.no)
-											: enemyImage(card.no)
-									"
-									alt=""
-									class="block w-full cursor-zoom-in rounded-md border border-white/10"
-									@click.stop="
-										zoom = card.isBoss
-											? bossImage(card.no)
-											: enemyImage(card.no)
-									" />
+								<div class="relative">
+									<img
+										:src="
+											card.isBoss
+												? bossImage(card.no)
+												: enemyImage(card.no)
+										"
+										alt=""
+										class="block w-full rounded-md border border-white/10" />
+									<ZoomBadge
+										@zoom="
+											zoom = card.isBoss
+												? bossImage(card.no)
+												: enemyImage(card.no)
+										" />
+								</div>
 								<div
 									class="mt-2 flex items-baseline justify-between gap-1">
 									<p
@@ -1170,15 +1347,15 @@ function confirmUseItem(index: number) {
 									class="text-[calc(14.5px*var(--ui-fs))] tracking-wide text-rose-200/70">
 									头目
 								</p>
-								<button
-									type="button"
-									class="mt-1 block w-full cursor-zoom-in overflow-hidden rounded-lg border border-rose-300/30"
-									@click="zoom = bossImage(game.boss.no)">
+								<div
+									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="bossImage(game.boss.no)"
 										alt=""
 										class="block w-full" />
-								</button>
+									<ZoomBadge
+										@zoom="zoom = bossImage(game.boss.no)" />
+								</div>
 								<p
 									class="mt-1 text-[calc(15.5px*var(--ui-fs))]">
 									{{ game.boss.name }}
@@ -1308,13 +1485,13 @@ function confirmUseItem(index: number) {
 								class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/35">
 								战斗日志
 							</p>
-							<ul class="mt-1 flex flex-col gap-0.5">
+							<ul class="mt-1 flex flex-col gap-1">
 								<li
 									v-for="(line, index) in [
 										...game.log,
 									].reverse()"
 									:key="index"
-									class="text-[calc(13.5px*var(--ui-fs))] leading-6 text-white/45">
+									class="text-[calc(13.5px*var(--ui-fs))] leading-[1.6] text-white/45">
 									{{ line }}
 								</li>
 							</ul>
@@ -1335,6 +1512,11 @@ function confirmUseItem(index: number) {
 							? "击败头目，胜利！"
 							: "生命低于 1，失败"
 					}}
+					<span
+						class="ml-2 text-[calc(14.5px*var(--ui-fs))] font-normal text-white/55">
+						难度等级 {{ game.level }}「{{ game.levelInfo.title }}」
+						（下一局按此等级设置）
+					</span>
 					<button
 						type="button"
 						class="ml-3 rounded-full border border-white/20 px-3 py-0.5 text-[calc(15px*var(--ui-fs))] text-white/70"

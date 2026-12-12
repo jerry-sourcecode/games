@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ZoomBadge from "./zoom-badge.vue";
+
 const props = defineProps<{
 	/** 例：1Pt 牌堆 / 侦查后 1Pt */
 	label: string;
@@ -19,7 +21,6 @@ const emit = defineEmits<{ pick: []; zoom: [] }>();
 
 function onClick() {
 	if (props.pickable) emit("pick");
-	else if (props.image) emit("zoom");
 }
 </script>
 
@@ -30,35 +31,37 @@ function onClick() {
 			:class="scouted ? 'text-violet-200/70' : 'text-white/35'">
 			{{ label }} · {{ count }} 张
 		</p>
-		<button
-			v-if="image"
-			type="button"
-			class="overflow-hidden rounded-lg border p-1.5 text-left transition-colors"
-			:class="
-				pickable
-					? 'cursor-pointer border-amber-300/70 bg-amber-300/[0.10] ring-2 ring-amber-300/50 hover:bg-amber-300/[0.18]'
-					: 'cursor-zoom-in border-white/10 bg-white/[0.03]'
-			"
-			@click="onClick">
-			<img
-				:src="image"
-				alt=""
-				class="block w-full rounded border border-white/10" />
-			<p
-				class="mt-1.5 truncate text-[calc(13px*var(--ui-fs))] text-white/70">
-				{{ name }}
-			</p>
-			<p
-				v-if="meta"
-				class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
-				{{ meta }}
-			</p>
-			<p
-				v-if="pickable"
-				class="mt-1 text-[calc(12.5px*var(--ui-fs))] font-medium text-amber-200">
-				点这里取走这张
-			</p>
-		</button>
+		<div v-if="image" class="relative">
+			<button
+				type="button"
+				class="w-full overflow-hidden rounded-lg border p-1.5 text-left transition-colors"
+				:class="
+					pickable
+						? 'cursor-pointer border-amber-300/70 bg-amber-300/[0.10] ring-2 ring-amber-300/50 hover:bg-amber-300/[0.18]'
+						: 'border-white/10 bg-white/[0.03]'
+				"
+				@click="onClick">
+				<img
+					:src="image"
+					alt=""
+					class="block w-full rounded border border-white/10" />
+				<p
+					class="mt-1.5 truncate text-[calc(13px*var(--ui-fs))] text-white/70">
+					{{ name }}
+				</p>
+				<p
+					v-if="meta"
+					class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
+					{{ meta }}
+				</p>
+				<p
+					v-if="pickable"
+					class="mt-1 text-[calc(12.5px*var(--ui-fs))] font-medium text-amber-200">
+					点这里取走这张
+				</p>
+			</button>
+			<ZoomBadge compact @zoom="emit('zoom')" />
+		</div>
 		<div
 			v-else
 			class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[calc(12.5px*var(--ui-fs))] text-white/25">

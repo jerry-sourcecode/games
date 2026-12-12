@@ -1,6 +1,7 @@
 import gameplay from "../content/gameplay.md?raw";
 import solar from "../content/solar.md?raw";
 import tmb from "../content/tmb.md?raw";
+import tgt from "../content/tgt.md?raw";
 import type { GameDetail } from "@/types/game";
 
 export const STRONG_ICON_CHART = "/20strong/icon.webp";
@@ -23,6 +24,7 @@ export const strongGame: GameDetail = {
         { id: "general", label: "总则", markdown: gameplay },
         { id: "solar", label: "太阳哨兵", markdown: solar },
         { id: "tmb", label: "骸骨险境", markdown: tmb },
+        { id: "tgt", label: "崇高胜利", markdown: tgt },
     ],
     author: {
         name: "Chip Theory Games",

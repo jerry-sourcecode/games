@@ -10,6 +10,8 @@ import HeroSummary from "../component/hero-summary.vue";
 import DiceTray from "../component/dice-tray.vue";
 import CardBrief from "../component/card-brief.vue";
 import PileCard from "../component/pile-card.vue";
+import ZoomBadge from "../component/zoom-badge.vue";
+import { NSlider } from "naive-ui";
 import InventoryPanel, {
 	type PanelItem,
 } from "../component/inventory-panel.vue";
@@ -56,6 +58,11 @@ const LEVEL_NAMES = [
 	"盖世英雄",
 	"天下无双",
 ];
+/** Slider 刻度：等级 → 称号 */
+const levelMarks = Object.fromEntries(
+	LEVEL_NAMES.map((name, index) => [index + 1, name]),
+) as Record<number, string>;
+const levelTooltip = (value: number) => `等级 ${value}「${LEVEL_NAMES[value - 1]}」`;
 const selected = ref<string[]>([]);
 const zoom = ref<string | null>(null);
 /** 危险的飞镖：要投掷的骰子数 */
@@ -365,12 +372,7 @@ onMounted(() => {
 								:src="heroImage(hero.no)"
 								alt=""
 								class="block w-full" />
-							<span
-								class="absolute right-1 top-1 cursor-zoom-in rounded bg-black/60 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/75 hover:bg-black/85"
-								title="放大卡面"
-								@click.stop="zoom = heroImage(hero.no)">
-								放大
-							</span>
+							<ZoomBadge @zoom="zoom = heroImage(hero.no)" />
 						</div>
 						<div class="p-1.5">
 							<p
@@ -401,11 +403,7 @@ onMounted(() => {
 								:src="bossArt(boss.no)"
 								alt=""
 								class="block w-full" />
-							<span
-								class="absolute top-1 right-1 cursor-zoom-in rounded bg-black/60 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/75 hover:bg-black/85"
-								@click.stop="zoom = bossArt(boss.no)">
-								放大
-							</span>
+							<ZoomBadge @zoom="zoom = bossArt(boss.no)" />
 							<span
 								class="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/90 hover:bg-black/85"
 								@click.stop="toggleBossFace(boss.no)">
@@ -468,24 +466,20 @@ onMounted(() => {
 						class="text-[calc(14.5px*var(--ui-fs))] tracking-wide text-white/45">
 						难度等级
 					</p>
-					<div class="mt-1.5 flex flex-wrap gap-1.5">
-						<button
-							v-for="(name, index) in LEVEL_NAMES"
-							:key="index"
-							type="button"
-							class="rounded-lg border px-2.5 py-1 text-[calc(14px*var(--ui-fs))] transition-colors"
-							:class="
-								pickLevel === index + 1
-									? 'border-emerald-300/70 bg-emerald-400/15 text-emerald-100'
-									: 'border-white/10 bg-white/[0.03] text-white/50 hover:border-white/30'
-							"
-							@click="pickLevel = index + 1">
-							{{ index + 1 }} · {{ name }}
-						</button>
+					<div class="mt-3 max-w-[560px] pb-6">
+						<n-slider
+							v-model:value="pickLevel"
+							:min="1"
+							:max="LEVEL_NAMES.length"
+							step="mark"
+							:marks="levelMarks"
+							:format-tooltip="levelTooltip"
+							show-tooltip />
 					</div>
 					<p
-						class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/30">
-						等级越高，遭遇堆里保留的独裁者遭遇越多
+						class="mt-1 text-[calc(13px*var(--ui-fs))] text-white/45">
+						等级 {{ pickLevel }}「{{ LEVEL_NAMES[pickLevel - 1] }}」
+						· 等级越高，遭遇堆里保留的独裁者遭遇越多
 					</p>
 				</div>
 
@@ -1903,11 +1897,13 @@ onMounted(() => {
 											: 'border-white/12'
 								"
 								@click="onCardClick(card)">
-								<img
-									:src="cardImage(card)"
-									alt=""
-									class="block w-full cursor-zoom-in rounded border border-white/10"
-									@click.stop="zoom = cardImage(card)" />
+								<div class="relative">
+									<img
+										:src="cardImage(card)"
+										alt=""
+										class="block w-full rounded border border-white/10" />
+									<ZoomBadge @zoom="zoom = cardImage(card)" />
+								</div>
 								<div
 									class="mt-1.5 flex items-center justify-between gap-1">
 									<p
@@ -1963,15 +1959,15 @@ onMounted(() => {
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-rose-200/70">
 									独裁者
 								</p>
-								<button
-									type="button"
-									class="mt-1 block w-full cursor-zoom-in overflow-hidden rounded-lg border border-rose-300/30"
-									@click="zoom = bossArt(game.dictator.no)">
+								<div
+									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="bossArt(game.dictator.no)"
 										alt=""
 										class="block w-full" />
-								</button>
+									<ZoomBadge
+										@zoom="zoom = bossArt(game.dictator.no)" />
+								</div>
 								<button
 									type="button"
 									class="mt-1 w-full rounded border border-white/15 bg-white/[0.04] px-2 py-1 text-[calc(13px*var(--ui-fs))] text-white/60 hover:border-rose-300/40 hover:text-white/80"
@@ -2014,22 +2010,27 @@ onMounted(() => {
 										class="cursor-pointer rounded border border-white/10 bg-black/25 px-1.5 py-1 hover:border-sky-300/50"
 										@click="onUnlockClick(item.uid)">
 										<div class="flex gap-1.5">
-											<img
+											<div
 												v-if="item.no"
-												:src="
-													unlockArt(
-														item.no,
-														item.unlocked,
-													)
-												"
-												alt=""
-												class="w-10 shrink-0 cursor-zoom-in self-start rounded border border-white/10"
-												@click.stop="
-													zoom = unlockArt(
-														item.no,
-														item.unlocked,
-													)
-												" />
+												class="relative w-10 shrink-0 self-start">
+												<img
+													:src="
+														unlockArt(
+															item.no,
+															item.unlocked,
+														)
+													"
+													alt=""
+													class="block w-full rounded border border-white/10" />
+												<ZoomBadge
+													compact
+													@zoom="
+														zoom = unlockArt(
+															item.no,
+															item.unlocked,
+														)
+													" />
+											</div>
 											<div class="min-w-0 flex-1">
 												<div
 													class="flex items-center justify-between gap-1">
@@ -2106,13 +2107,13 @@ onMounted(() => {
 								class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 								战斗日志
 							</p>
-							<ul class="mt-1 flex flex-col gap-0.5">
+							<ul class="mt-1 flex flex-col gap-1">
 								<li
 									v-for="(line, index) in [
 										...game.log,
 									].reverse()"
 									:key="index"
-									class="text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+									class="text-[calc(13px*var(--ui-fs))] leading-[1.6] text-white/45">
 									{{ line }}
 								</li>
 							</ul>

@@ -5,19 +5,22 @@ import GameIntro from "@/components/GameIntro.vue";
 import { NDataTable } from "naive-ui";
 import StrongIndex from "@/strong/strong-index.vue";
 import TmbIndex from "@/strong/tmb/tmb-index.vue";
+import TgtIndex from "@/strong/tgt/tgt-index.vue";
 import { strongGame } from "@/strong/data/strongGame";
 import { useStrongRecord } from "@/strong/data/strongRecord";
 import { useTmbRecord } from "@/strong/tmb/data/record";
+import { useTgtRecord } from "@/strong/tgt/data/record";
 import { useCloudSave } from "@/cloud/store";
 import { formatDateTime } from "@/utils/utils";
 
 const started = ref(false);
-/** 进入游戏后先选模组：solar = 太阳哨兵，tmb = 骸骨险境 */
-const moduleId = ref<"solar" | "tmb" | null>(null);
+/** 进入游戏后先选模组：solar = 太阳哨兵，tmb = 骸骨险境，tgt = 崇高胜利 */
+const moduleId = ref<"solar" | "tmb" | "tgt" | null>(null);
 /** 模组内部是否已进入对局（选择英雄时允许整页滚动） */
 const playing = ref(false);
 const strongRecord = useStrongRecord();
 const tmbRecord = useTmbRecord();
+const tgtRecord = useTgtRecord();
 const cloud = useCloudSave();
 
 /** 两个模组的战绩合到一张表里，按时间倒序 */
@@ -45,7 +48,12 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 			length: item.rounds,
 			kills: item.kills,
 			win: item.win,
-			extra: item.task ? `任务：${item.task}` : "",
+			extra: [
+				item.level ? `等级 ${item.level}` : "",
+				item.task ? `任务：${item.task}` : "",
+			]
+				.filter(Boolean)
+				.join(" · "),
 		})),
 		...tmbRecord.records.map((item, index) => ({
 			key: `tmb-${item.time}-${index}`,
@@ -57,6 +65,17 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 			kills: item.kills,
 			win: item.win,
 			extra: `独裁者遭遇 ${item.dictatorEncounters}`,
+		})),
+		...tgtRecord.records.map((item, index) => ({
+			key: `tgt-${item.time}-${index}`,
+			time: item.time,
+			module: "崇高胜利",
+			hero: item.hero,
+			boss: item.scion,
+			length: item.rounds,
+			kills: item.kills,
+			win: item.win,
+			extra: `头目影响 ${item.influence}`,
 		})),
 	];
 	return rows.sort((a, b) => b.time - a.time);
@@ -74,7 +93,24 @@ const recordColumns = [
 		title: "模组",
 		key: "module",
 		render(row: CombinedRecord) {
-			const tmb = row.module === "骸骨险境";
+			const accent =
+				row.module === "骸骨险境"
+					? {
+							color: "#e4a0b0",
+							bg: "rgba(244, 63, 94, 0.12)",
+							border: "rgba(244, 63, 94, 0.32)",
+						}
+					: row.module === "崇高胜利"
+						? {
+								color: "#8fd5c0",
+								bg: "rgba(45, 212, 191, 0.12)",
+								border: "rgba(45, 212, 191, 0.32)",
+							}
+						: {
+								color: "#f0c670",
+								bg: "rgba(240, 180, 41, 0.12)",
+								border: "rgba(240, 180, 41, 0.32)",
+							};
 			return h(
 				"span",
 				{
@@ -84,15 +120,9 @@ const recordColumns = [
 						padding: "2px 9px",
 						borderRadius: "999px",
 						fontSize: "12px",
-						color: tmb ? "#e4a0b0" : "#f0c670",
-						backgroundColor: tmb
-							? "rgba(244, 63, 94, 0.12)"
-							: "rgba(240, 180, 41, 0.12)",
-						border: `1px solid ${
-							tmb
-								? "rgba(244, 63, 94, 0.32)"
-								: "rgba(240, 180, 41, 0.32)"
-						}`,
+						color: accent.color,
+						backgroundColor: accent.bg,
+						border: `1px solid ${accent.border}`,
 					},
 				},
 				row.module,
@@ -159,13 +189,13 @@ watch(moduleId, () => {
 		</div>
 
 		<div
-			class="relative mx-auto flex w-full flex-col px-5 py-3 sm:px-6"
+			class="relative mx-auto flex w-full flex-col py-3"
 			:class="
 				playing
-					? 'lg:h-full lg:min-h-0 max-w-6xl'
+					? 'lg:h-full lg:min-h-0 max-w-7xl px-1.5 sm:px-2.5'
 					: started
-						? 'min-h-dvh max-w-6xl'
-						: 'min-h-dvh max-w-5xl'
+						? 'min-h-dvh max-w-6xl px-5 sm:px-6'
+						: 'min-h-dvh max-w-5xl px-5 sm:px-6'
 			">
 			<div class="mb-2 flex shrink-0 items-center gap-3">
 				<BackHome />
@@ -212,6 +242,15 @@ watch(moduleId, () => {
 									骸骨险境
 								</p>
 							</button>
+							<button
+								type="button"
+								class="group overflow-hidden rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition-colors hover:border-teal-300/50"
+								@click="moduleId = 'tgt'">
+								<p
+									class="text-[calc(15px*var(--ui-fs))] font-semibold text-teal-200">
+									崇高胜利
+								</p>
+							</button>
 						</div>
 					</div>
 				</section>
@@ -222,7 +261,10 @@ watch(moduleId, () => {
 					<StrongIndex
 						v-if="moduleId === 'solar'"
 						@playing="playing = $event" />
-					<TmbIndex v-else @playing="playing = $event" />
+					<TmbIndex
+						v-else-if="moduleId === 'tmb'"
+						@playing="playing = $event" />
+					<TgtIndex v-else @playing="playing = $event" />
 				</section>
 			</main>
 		</div>

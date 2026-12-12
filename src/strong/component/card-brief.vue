@@ -1,8 +1,10 @@
 <script setup lang="ts">
 /**
- * 横向的「卡牌摘要」：左侧缩略卡图（可点放大）+ 右侧标题 / 副标题 / 描述。
+ * 横向的「卡牌摘要」：左侧缩略卡图（右上角放大镜）+ 右侧标题 / 副标题 / 描述。
  * 遭遇、头目、敌人提示等都用它，默认插槽放各自的操作按钮。
  */
+import ZoomBadge from "./zoom-badge.vue";
+
 withDefaults(
 	defineProps<{
 		image: string;
@@ -29,11 +31,13 @@ const TONE: Record<string, string> = {
 
 <template>
 	<div class="flex gap-2 rounded-xl border p-2" :class="TONE[tone]">
-		<img
-			:src="image"
-			alt=""
-			class="w-16 shrink-0 cursor-zoom-in self-start rounded border border-white/15"
-			@click="emit('zoom')" />
+		<div class="relative w-16 shrink-0 self-start">
+			<img
+				:src="image"
+				alt=""
+				class="block w-full rounded border border-white/15" />
+			<ZoomBadge compact @zoom="emit('zoom')" />
+		</div>
 		<div class="flex min-w-0 flex-col gap-1">
 			<p class="text-[calc(13.5px*var(--ui-fs))]">{{ title }}</p>
 			<p v-if="subtitle" class="text-[calc(12.5px*var(--ui-fs))] text-white/35">

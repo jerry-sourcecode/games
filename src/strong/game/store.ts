@@ -22,6 +22,12 @@ import { createPool, damageOf, rollDice, shuffle } from "./engine";
 import { mergeRules, ENEMY_RULES, type CombatRules } from "../data/rules";
 import { rollDiceTable, type DiceRollRequest } from "../data/diceTable";
 import { useStrongRecord } from "../data/strongRecord";
+import { useStrongLevel } from "../data/strongLevel";
+import {
+    MAX_STRONG_LEVEL,
+    getStrongLevel,
+    levelDiceCost,
+} from "../data/levels";
 
 /** 太阳哨兵的对局存档 key（本地与云存档共用） */
 export const STRONG_SAVE_KEY = "strong:save";
@@ -87,6 +93,15 @@ interface Snapshot {
         text: string;
         effect?: InstantEffect;
     }[];
+    /** 难度等级 */
+    level?: number;
+    /** 设置阶段抽到的任务（待玩家挑选「完成数」张） */
+    draftTasks?: number[];
+    draftKeep?: number[];
+    /** 设置阶段削减骰子的进度 */
+    setupMode?: "abolish" | "spend";
+    setupDone?: number;
+    setupPicked?: string[];
     cleanupPicked?: number[];
     cleanupQuota?: number;
     markedPile?: number | null;
@@ -137,6 +152,31 @@ export const useStrongGame = defineStore("strongGame", () => {
     /** 任务卡数量（随机抽取，0~3） */
     const taskCount = ref(0);
     const taskNos = ref<number[]>([]);
+
+    /** 难度等级（跨对局保留：赢一局 +1、输一局 -1） */
+    const levelStore = useStrongLevel();
+    const level = ref(levelStore.level);
+    const levelInfo = computed(() => getStrongLevel(level.value));
+    /** 设置阶段：抽到的任务（玩家从中挑「完成数」张） */
+    const draftTasks = ref<number[]>([]);
+    const draftKeep = ref<number[]>([]);
+    /** 设置阶段：削减骰子的进度 */
+    const setupMode = ref<"abolish" | "spend">("abolish");
+    const setupDone = ref(0);
+    const setupPicked = ref<string[]>([]);
+
+    /** 等级 N 一共要削减 N-1 次骰子 */
+    const setupCostNeeded = computed(() => levelDiceCost(level.value));
+    const setupCostLeft = computed(() =>
+        Math.max(0, setupCostNeeded.value - setupDone.value),
+    );
+    /** 这一次削减要选几颗骰子（废除 1 颗 / 消耗 3 颗） */
+    const setupPickSize = computed(() => (setupMode.value === "abolish" ? 1 : 3));
+    const setupReady = computed(
+        () =>
+            draftKeep.value.length === levelInfo.value.complete &&
+            setupCostLeft.value === 0,
+    );
 
     const hero = computed<HeroDef>(
         () => HEROES.find((item) => item.no === heroNo.value) ?? HEROES[0]!,
@@ -337,6 +377,12 @@ export const useStrongGame = defineStore("strongGame", () => {
                 : null,
             ignoredInstantCards: [...ignoredInstantCards.value],
             pendingInstants: pendingInstants.value.map((entry) => ({ ...entry })),
+            level: level.value,
+            draftTasks: [...draftTasks.value],
+            draftKeep: [...draftKeep.value],
+            setupMode: setupMode.value,
+            setupDone: setupDone.value,
+            setupPicked: [...setupPicked.value],
             cleanupPicked: [...cleanupPicked.value],
             cleanupQuota: cleanupQuota.value,
             markedPile: markedPile.value,
@@ -391,6 +437,16 @@ export const useStrongGame = defineStore("strongGame", () => {
         pendingInstants.value = (state.pendingInstants ?? []).map((entry) => ({
             ...entry,
         }));
+        level.value = Math.max(
+            1,
+            Math.min(MAX_STRONG_LEVEL, state.level ?? level.value),
+        );
+        levelStore.set(level.value);
+        draftTasks.value = [...(state.draftTasks ?? [])];
+        draftKeep.value = [...(state.draftKeep ?? [])];
+        setupMode.value = state.setupMode ?? "abolish";
+        setupDone.value = state.setupDone ?? 0;
+        setupPicked.value = [...(state.setupPicked ?? [])];
         cleanupPicked.value = [...(state.cleanupPicked ?? [])];
         cleanupQuota.value = state.cleanupQuota ?? 1;
         markedPile.value = state.markedPile ?? null;
@@ -565,13 +621,25 @@ export const useStrongGame = defineStore("strongGame", () => {
         },
     );
 
-    /* ---------- 开局 ---------- */
-    function newGame(pick?: { hero?: number; taskCount?: number }) {
+    /* ---------- 开局 / 难度等级设置 ---------- */
+    /** 按当前 draftKeep 重建任务列表（按牌阶，也就是任务编号排序） */
+    function syncDraftTasks() {
+        taskNos.value = [...draftKeep.value].sort((a, b) => a - b);
+        tasks.value = taskNos.value
+            .map((no) => getTask(no))
+            .filter((task): task is TaskDef => Boolean(task))
+            .map((task) => ({ ...task, status: "todo" }));
+        taskCount.value = tasks.value.length;
+    }
+
+    function newGame(pick?: { hero?: number; level?: number }) {
         if (pick?.hero) heroNo.value = pick.hero;
-        if (pick?.taskCount !== undefined) taskCount.value = pick.taskCount;
-        taskNos.value = shuffle(TASKS)
-            .slice(0, Math.max(0, Math.min(3, taskCount.value)))
-            .map((task) => task.no);
+        if (pick?.level) {
+            level.value = Math.max(1, Math.min(MAX_STRONG_LEVEL, pick.level));
+        }
+        levelStore.set(level.value);
+        // 新开局会重建牌堆，旧存档不再适用
+        clearSave();
 
         const deck = shuffle(ENEMIES);
         const size = Math.ceil(deck.length / 3);
@@ -593,10 +661,6 @@ export const useStrongGame = defineStore("strongGame", () => {
         recoverBonusStat.value = 0;
         itemUses.value = {};
         taskProgress.value = {};
-        tasks.value = taskNos.value
-            .map((no) => getTask(no))
-            .filter((task): task is TaskDef => Boolean(task))
-            .map((task) => ({ ...task, status: "todo" }));
         kills.value = 0;
         defeatsThisStep.value = 0;
         defeatsThisCombat.value = 0;
@@ -612,13 +676,13 @@ export const useStrongGame = defineStore("strongGame", () => {
         history.value = [];
         result.value = null;
         hp.value = hero.value.hp;
-        round.value = 1;
+        round.value = 0;
         settleStep.value = 1;
         throwsUsed.value = 0;
         recoveredThisStep.value = 0;
         appliedThisStep.value = [];
         endgame.value = false;
-        pendingPicks.value = 1;
+        pendingPicks.value = 0;
         activatedThisRound.value = 0;
         cleanupPending.value = false;
         pendingItemTarget.value = null;
@@ -630,8 +694,109 @@ export const useStrongGame = defineStore("strongGame", () => {
         cleanupPicked.value = [];
         cleanupQuota.value = 1;
         markedPile.value = null;
-        phase.value = "activate";
 
+        // 设置阶段：抽「抽取数」张任务，由玩家从里面挑「完成数」张
+        const info = levelInfo.value;
+        draftTasks.value = shuffle(TASKS)
+            .slice(0, Math.min(TASKS.length, info.draw))
+            .map((task) => task.no);
+        draftKeep.value = [...draftTasks.value].sort((a, b) => a - b).slice(0, info.complete);
+        syncDraftTasks();
+        setupMode.value = "abolish";
+        setupDone.value = 0;
+        setupPicked.value = [];
+        phase.value = "setup";
+
+        say(`难度等级 ${info.level}「${info.title}」：抽取 ${info.draw} 张任务，需要完成 ${info.complete} 张`);
+        if (setupCostNeeded.value > 0) {
+            say(
+                `等级 ${info.level}：设置阶段要削减骰子 ${setupCostNeeded.value} 次（废除 1 颗 或 消耗 3 颗）`,
+            );
+        }
+    }
+
+    /** 设置阶段：勾选 / 取消要完成的任务 */
+    function toggleSetupTask(no: number) {
+        if (phase.value !== "setup") return;
+        if (draftKeep.value.includes(no)) {
+            draftKeep.value = draftKeep.value.filter((item) => item !== no);
+        } else if (draftKeep.value.length >= levelInfo.value.complete) {
+            notify(`本等级需要完成 ${levelInfo.value.complete} 张任务，先取消一张`);
+            return;
+        } else {
+            draftKeep.value = [...draftKeep.value, no];
+        }
+        syncDraftTasks();
+    }
+
+    /** 设置阶段：切换这次削减的方式 */
+    function setSetupMode(mode: "abolish" | "spend") {
+        if (phase.value !== "setup") return;
+        setupMode.value = mode;
+        setupPicked.value = [];
+    }
+
+    /** 设置阶段：选 / 取消选一颗骰子 */
+    function toggleSetupDie(dieId: string) {
+        if (phase.value !== "setup") return;
+        if (setupPicked.value.includes(dieId)) {
+            setupPicked.value = setupPicked.value.filter((id) => id !== dieId);
+            return;
+        }
+        if (setupPicked.value.length >= setupPickSize.value) {
+            notify(
+                setupMode.value === "abolish"
+                    ? "废除模式一次只能选 1 颗骰子"
+                    : "消耗模式一次要选 3 颗骰子（先取消一颗）",
+            );
+            return;
+        }
+        setupPicked.value = [...setupPicked.value, dieId];
+    }
+
+    /** 设置阶段：结算这一次削减 */
+    function confirmSetupCost() {
+        if (phase.value !== "setup") return;
+        if (setupCostLeft.value <= 0) return;
+        if (setupPicked.value.length !== setupPickSize.value) {
+            notify(`还需要选 ${setupPickSize.value} 颗骰子`);
+            return;
+        }
+        const dice = pool.value.filter((die) => setupPicked.value.includes(die.id));
+        if (dice.length !== setupPickSize.value) {
+            notify("骰池里的骰子不够了");
+            return;
+        }
+        const names = dice.map((die) => DIE_COLOR_NAME[die.color]).join("、");
+        pool.value = pool.value.filter((die) => !setupPicked.value.includes(die.id));
+        if (setupMode.value === "abolish") {
+            say(`设置：废除 ${names}色骰（永久移出本局）`);
+        } else {
+            spent.value = [
+                ...spent.value,
+                ...dice.map((die) => ({ ...die, face: null, used: false })),
+            ];
+            say(`设置：消耗 ${names}色骰（进入消耗区，恢复环节可以拿回来）`);
+        }
+        setupDone.value += 1;
+        setupPicked.value = [];
+        if (setupCostLeft.value === 0) notify("骰子削减完成，可以开始第 1 轮");
+    }
+
+    /** 设置完成，进入第 1 轮 */
+    function beginGame() {
+        if (phase.value !== "setup" || result.value) return;
+        if (!setupReady.value) {
+            const tasks = `${draftKeep.value.length}/${levelInfo.value.complete}`;
+            const dice = `${setupDone.value}/${setupCostNeeded.value}`;
+            notify(`设置还没完成：任务 ${tasks}，削减骰子 ${dice}`);
+            return;
+        }
+        round.value = 1;
+        pendingPicks.value = 1;
+        activatedThisRound.value = 0;
+        throwsUsed.value = 0;
+        phase.value = "activate";
         say(`第 1 轮：${hero.value.name} 进入战场`);
         // 瓦尔基里：设置阶段自动分配 +2（+2 生命）
         if (hero.value.no === 3 && !heroSetupDone.value) {
@@ -639,7 +804,9 @@ export const useStrongGame = defineStore("strongGame", () => {
             heroSetupDone.value = true;
             say("适应性盔甲：属性 +2（自动分配到生命）");
         }
-        if (taskNos.value.length) say(`任务：共 ${taskNos.value.length} 张，最左侧为当前任务`);
+        if (taskNos.value.length) {
+            say(`任务：共 ${taskNos.value.length} 张，最左侧为当前任务`);
+        }
     }
 
     /* ---------- 激活 ---------- */
@@ -2212,6 +2379,21 @@ export const useStrongGame = defineStore("strongGame", () => {
         result.value = outcome;
         phase.value = "over";
         say(outcome === "win" ? "击败头目，胜利！" : "生命低于 1，失败");
+        // 难度等级：赢一局升一级、输一局降一级（1~6），并跨对局保留
+        const playedLevel = level.value;
+        const nextLevel = Math.max(
+            1,
+            Math.min(MAX_STRONG_LEVEL, playedLevel + (outcome === "win" ? 1 : -1)),
+        );
+        if (nextLevel !== playedLevel) {
+            level.value = nextLevel;
+            levelStore.set(nextLevel);
+            say(
+                `难度等级：${playedLevel}「${getStrongLevel(playedLevel).title}」→ ${nextLevel}「${getStrongLevel(nextLevel).title}」`,
+            );
+        } else {
+            levelStore.set(playedLevel);
+        }
         clearSave();
         useStrongRecord().add({
             time: Date.now(),
@@ -2222,6 +2404,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             win: outcome === "win",
             task: tasks.value[0]?.name,
             kills: kills.value,
+            level: playedLevel,
         });
     }
 
@@ -2239,6 +2422,22 @@ export const useStrongGame = defineStore("strongGame", () => {
         heroNo,
         taskCount,
         taskNos,
+        level,
+        levelInfo,
+        draftTasks,
+        draftKeep,
+        setupMode,
+        setupDone,
+        setupPicked,
+        setupCostNeeded,
+        setupCostLeft,
+        setupPickSize,
+        setupReady,
+        toggleSetupTask,
+        setSetupMode,
+        toggleSetupDie,
+        confirmSetupCost,
+        beginGame,
         hero,
         boss,
         tasks,

@@ -14,6 +14,8 @@ export interface StrongRecord {
 	task?: string;
 	/** 击败的敌人数量 */
 	kills: number;
+	/** 本局使用的难度等级 */
+	level?: number;
 }
 
 const MAX_RECORDS = 50;
