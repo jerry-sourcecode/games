@@ -178,9 +178,9 @@ interface TmbSnapshot {
     pendingBackupSword?: boolean;
     pendingSwap?: boolean;
     pendingItemTarget?:
-        | { itemUid: string; kind: "defeat" | "ignore" | "finishOff" | "ignoreFollowup" }
-        | { itemUid: string; kind: "recoverColor" | "toBackup" | "transfer" }
-        | null;
+    | { itemUid: string; kind: "defeat" | "ignore" | "finishOff" | "ignoreFollowup" }
+    | { itemUid: string; kind: "recoverColor" | "toBackup" | "transfer" }
+    | null;
     shieldArmed?: boolean;
     copyInstantArmed?: boolean;
     extraScouts?: number;
@@ -574,13 +574,13 @@ export const useTmbGame = defineStore("tmbGame", () => {
             },
             pendingDraw: pendingDraw.value
                 ? {
-                      ...pendingDraw.value,
-                      sources: [...pendingDraw.value.sources],
-                      picked: pendingDraw.value.picked.map((c) => ({
-                          ...c,
-                          colors: [...c.colors],
-                      })),
-                  }
+                    ...pendingDraw.value,
+                    sources: [...pendingDraw.value.sources],
+                    picked: pendingDraw.value.picked.map((c) => ({
+                        ...c,
+                        colors: [...c.colors],
+                    })),
+                }
                 : null,
             oxidizerPicks: oxidizerPicks.value,
             oxidizerSkills: [...oxidizerSkills.value],
@@ -657,13 +657,13 @@ export const useTmbGame = defineStore("tmbGame", () => {
         };
         pendingDraw.value = state.pendingDraw
             ? {
-                  ...state.pendingDraw,
-                  sources: [...(state.pendingDraw.sources ?? [])],
-                  picked: state.pendingDraw.picked.map((c) => ({
-                      ...c,
-                      colors: [...c.colors],
-                  })),
-              }
+                ...state.pendingDraw,
+                sources: [...(state.pendingDraw.sources ?? [])],
+                picked: state.pendingDraw.picked.map((c) => ({
+                    ...c,
+                    colors: [...c.colors],
+                })),
+            }
             : null;
         oxidizerPicks.value = state.oxidizerPicks ?? 0;
         oxidizerSkills.value = [...(state.oxidizerSkills ?? [])];
@@ -1017,7 +1017,7 @@ export const useTmbGame = defineStore("tmbGame", () => {
             say(`终局：独裁者「${boss.name}」登场，${remainingCards.length} 张独裁者遭遇翻至触手面`);
         } else if (dictator.value.no === 2) {
             // 辛德：筹码 = 8 - 剩余独裁者遭遇；激活辛德 + 1 名 5Pt + 1 名 1Pt
-            say(`终局：筹码设置为 ${Math.max(0, 8 - remaining)}（不再用作日期计数器）`);
+            say(`终局：计数器设置为 ${Math.max(0, 8 - remaining)}`);
             const fiveCard = five.value.shift();
             if (fiveCard) picked.push(spawn(fiveCard));
             const oneCard = one.value.shift();

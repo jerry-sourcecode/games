@@ -134,8 +134,8 @@ interface Snapshot {
     opp31Active?: boolean;
     skullSurvived?: boolean;
     combatStartDone?: boolean;
-	/** 难度等级 Rank（存档用） */
-	rank?: number;
+    /** 难度等级 Rank（存档用） */
+    rank?: number;
     pendingSport?: {
         uid: string;
         name: string;
@@ -699,7 +699,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         );
         say(`英雄 ${hero.value.name} 对阵头目「${scion.value.name}」`);
         say(`9 座营地各 ${size} 张冲突牌；竞争者：${primusNos.value.map((no) => getTgtHero(no).name).join("、")}`);
-        say("第 1 轮：把筹码放在山脚 4 个营地之一，然后激活或观战");
+        say("第 1 轮：移动到山脚 4 个营地之一，然后激活或观战");
     }
 
     /** 属性值 +N：自动加到当前最低且未达上限的属性上 */
@@ -800,7 +800,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             notify("这摞只剩竞争者：可以直接激活它");
         }
         if (round.value === 0) round.value = 1;
-        say(`第 ${Math.max(1, round.value)} 轮：筹码移到营地 ${index + 1}`);
+        say(`第 ${Math.max(1, round.value)} 轮：移动到营地 ${index + 1}`);
     }
 
     /* ---------- 激活 / 观战 ---------- */
@@ -1761,8 +1761,8 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 canUpgrade && !canRecruit
                     ? "upgrade"
                     : canRecruit && !canUpgrade
-                      ? "recruit"
-                      : "either",
+                        ? "recruit"
+                        : "either",
             );
         } else if (entry.reward) {
             applyReward(entry.reward);
@@ -1953,16 +1953,16 @@ export const useTgtGame = defineStore("tgtGame", () => {
     /** 需要掷骰判定的观战惩罚：卡面写死了骰子颜色 */
     const spectateRollColors = computed<DieColor[]>(() => {
         switch (scion.value.spectate.kind) {
-        	case "rollChoice":
-        		return ["green"]; // 坎马卓兹：【绿骰】
-        	case "rollInfluence":
-        		return ["purple"]; // 普鲁托：【紫骰】
-        	case "rollStoreDie":
-        		return ["yellow"]; // 卡利俄佩：【黄骰】
-        	case "rollMustActivate":
-        		return ["green"]; // 科莱穆斯：【绿骰】
-        	default:
-        		return [...COLORS];
+            case "rollChoice":
+                return ["green"]; // 坎马卓兹：【绿骰】
+            case "rollInfluence":
+                return ["purple"]; // 普鲁托：【紫骰】
+            case "rollStoreDie":
+                return ["yellow"]; // 卡利俄佩：【黄骰】
+            case "rollMustActivate":
+                return ["green"]; // 科莱穆斯：【绿骰】
+            default:
+                return [...COLORS];
         }
     });
 
@@ -2836,7 +2836,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 for (let i = 0; i < purple; i += 1) {
                     if (
                         bonusStrategy.value + hero.value.strategy >=
-                            bonusRecover.value + hero.value.recover &&
+                        bonusRecover.value + hero.value.recover &&
                         bonusStrategy.value + hero.value.strategy > 1
                     ) {
                         bonusStrategy.value -= 1;
@@ -2989,8 +2989,8 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 mode === "recruit"
                     ? undefined
                     : [...pool.value].sort(
-                          (a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color),
-                      )[0];
+                        (a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color),
+                    )[0];
             const next = weakest ? COLORS[COLORS.indexOf(weakest.color) + 1] : undefined;
             const candidate =
                 next && weakest

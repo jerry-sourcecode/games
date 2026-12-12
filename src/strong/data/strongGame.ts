@@ -15,7 +15,7 @@ export const strongGame: GameDetail = {
     players: "1 人",
     age: "12 岁以上",
     version: "v0.7",
-    tags: ["骰子", "卡牌", "单人", "牌库构筑"],
+    tags: ["骰子", "卡牌", "单人"],
     status: "已上线",
     accent: "#F0B429",
     gradient: "linear-gradient(160deg, #3b2a07 0%, #1a1408 58%, #05060a 100%)",

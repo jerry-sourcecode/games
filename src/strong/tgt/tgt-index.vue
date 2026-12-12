@@ -620,14 +620,9 @@ function useItem(uid: string) {
 											: 'border-white/15 text-white/45'
 									"
 									@click="weakenMode = !weakenMode">
-									混乱中立：削弱 1 颗骰子换 +1 生命
+									削弱 1 颗骰子 +1 生命
 								</button>
 							</div>
-							<p
-								class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/30">
-								「加强 /
-								招募骰子」类奖励会在结算时自动执行，这里只显示训练场剩余骰子。
-							</p>
 						</div>
 					</section>
 
@@ -1454,7 +1449,10 @@ function useItem(uid: string) {
 										:key="entry.no"
 										class="rounded bg-black/30 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60"
 										:title="`${entry.points} 点头目影响`">
-										{{ getConflict(entry.no)?.name ?? entry.no }}
+										{{
+											getConflict(entry.no)?.name ??
+											entry.no
+										}}
 										<span class="text-amber-200/80"
 											>×{{ entry.points }}</span
 										>
@@ -1508,9 +1506,9 @@ function useItem(uid: string) {
 													}}
 												</button>
 												<button
-															v-else-if="
-																canUseManually(item)
-															"
+													v-else-if="
+														canUseManually(item)
+													"
 													type="button"
 													class="rounded border border-sky-300/40 px-1 text-[calc(12.5px*var(--ui-fs))] text-sky-200"
 													@click="useItem(item.uid)">
@@ -1529,7 +1527,7 @@ function useItem(uid: string) {
 											</div>
 										</div>
 										<p
-											class="mt-0.5 text-[calc(12px*var(--ui-fs))] leading-4 text-white/35">
+											class="mt-1 text-[calc(12px*var(--ui-fs))] leading-[1.6] text-white/35">
 											{{ item.text }}
 										</p>
 									</li>
@@ -1564,10 +1562,6 @@ function useItem(uid: string) {
 										</p>
 									</li>
 								</ul>
-								<p
-									class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/30">
-										「获得 N 个战术」的奖励会自动从战术区取牌，不能手动拿取。
-								</p>
 							</div>
 
 							<!-- 消耗区 -->
