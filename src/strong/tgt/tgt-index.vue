@@ -238,7 +238,7 @@ const poolBlocked = (die: DieState) =>
 /** 本场禁投颜色的中文列表 */
 const bannedLabels = computed(() => {
 	const colors = game.combatRules.bannedColors;
-	return colors.map((color) => COLOR_CN[color]).join(" / ");
+	return colors.map((color) => `${COLOR_CN[color]}色骰子`).join(" / ");
 });
 
 /* ---------- 训练场 ---------- */
@@ -263,6 +263,22 @@ watch(inCombat, (value) => {
 	mapOpen.value = !value;
 });
 
+/* ---------- 惩罚选择的中文名 ---------- */
+const DRAIN_CN: Record<string, string> = {
+	hp: "生命",
+	strategy: "策略",
+	recover: "恢复",
+};
+
+/* ---------- 机遇卡：完成前先告诉玩家能拿到什么 ---------- */ function opportunityReward(item: {
+	no?: number;
+	rewardText?: string;
+}) {
+	const card = item.no === undefined ? undefined : getConflict(item.no);
+	const text = card?.rewardText ?? item.rewardText;
+	return text?.trim() || "无奖励";
+}
+
 /* ---------- 只能按条件触发的物品 / 战术（在通知面板里询问，不能主动使用） ---------- */
 const REACTIVE_NAMES = new Set(["生命力强化", "眩晕", "肾上腺素", "再生"]);
 function canUseManually(item: { name: string }) {
@@ -273,10 +289,6 @@ function canUseManually(item: { name: string }) {
 function useItem(uid: string) {
 	const item = game.inventory.find((entry) => entry.uid === uid);
 	if (!item) return;
-	if (item.kind === "opportunity") {
-		game.completeOpportunity(uid);
-		return;
-	}
 	dialog.info({
 		title: `使用「${item.name}」`,
 		content: item.text,
@@ -644,7 +656,7 @@ function useItem(uid: string) {
 							<p
 								v-if="game.combatRules.bannedColors.length"
 								class="text-[calc(13.5px*var(--ui-fs))] text-rose-300">
-								不可投入：{{ bannedLabels }}色骰子
+								不可投入：{{ bannedLabels }}
 							</p>
 							<p
 								v-if="game.combatRules.swapFaces"
@@ -788,6 +800,29 @@ function useItem(uid: string) {
 									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
 									@click="game.calRecruit()">
 									卡利俄佩：招募她上方 1 颗骰子
+								</button>
+							</div>
+						</div>
+
+						<!-- 「-1 生命 / -1 属性 / -1 骰子」选择 -->
+						<div
+							v-if="game.drainChoice"
+							class="rounded-xl border border-rose-400/40 bg-rose-400/[0.08] p-2.5">
+							<p
+								class="text-[calc(14.5px*var(--ui-fs))] text-rose-100/85">
+								「{{
+									game.drainChoice.cardName
+								}}」：本环节还打了其他敌人，选择一项
+							</p>
+							<div class="mt-1 flex flex-wrap gap-1.5">
+								<button
+									v-for="option in game.drainChoice.options"
+									:key="option"
+									type="button"
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] text-white/75 disabled:opacity-35"
+									:disabled="!game.canDrain(option)"
+									@click="game.resolveDrain(option)">
+									-1【{{ DRAIN_CN[option] }}】
 								</button>
 							</div>
 						</div>
@@ -969,15 +1004,17 @@ function useItem(uid: string) {
 								</button>
 								<button
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] text-white/75"
-									@click="game.spectatePenalty('die')">
-									-1 库存骰
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] text-white/75 disabled:opacity-35"
+									:disabled="!game.canCutStrategy"
+									@click="game.spectatePenalty('strategy')">
+									-1【策略】
 								</button>
 								<button
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] text-white/75"
-									@click="game.spectatePenalty('item')">
-									-1 物品
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] text-white/75 disabled:opacity-35"
+									:disabled="!game.canCutRecover"
+									@click="game.spectatePenalty('recover')">
+									-1【恢复】
 								</button>
 							</div>
 						</div>
@@ -1486,25 +1523,23 @@ function useItem(uid: string) {
 												{{ item.name }}
 											</span>
 											<div class="flex shrink-0 gap-1">
-												<button
+												<span
 													v-if="
 														item.kind ===
 														'opportunity'
 													"
-													type="button"
-													class="rounded border border-emerald-300/40 px-1 text-[calc(12.5px*var(--ui-fs))] text-emerald-200 disabled:opacity-40"
-													:disabled="item.done"
-													@click="
-														game.completeOpportunity(
-															item.uid,
-														)
+													class="px-1 text-[calc(12.5px*var(--ui-fs))]"
+													:class="
+														item.done
+															? 'text-emerald-300/60'
+															: 'text-amber-200/60'
 													">
 													{{
 														item.done
 															? "已完成"
-															: "完成"
+															: "进行中"
 													}}
-												</button>
+												</span>
 												<button
 													v-else-if="
 														canUseManually(item)
@@ -1516,19 +1551,47 @@ function useItem(uid: string) {
 												</button>
 												<button
 													type="button"
-													class="rounded border border-white/15 px-1 text-[calc(12.5px*var(--ui-fs))] text-white/40"
+													class="grid place-items-center rounded border border-white/15 px-1 py-0.5 text-white/40 hover:text-rose-200"
+													title="弃置"
+													aria-label="弃置"
 													@click="
 														game.discardItem(
 															item.uid,
 														)
 													">
-													弃
+													<svg
+														viewBox="0 0 24 24"
+														fill="none"
+														stroke="currentColor"
+														stroke-width="2"
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														class="h-3.5 w-3.5"
+														aria-hidden="true">
+														<path
+															d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+														<path d="M10 11v5M14 11v5" />
+													</svg>
 												</button>
 											</div>
 										</div>
 										<p
 											class="mt-1 text-[calc(12px*var(--ui-fs))] leading-[1.6] text-white/35">
 											{{ item.text }}
+										</p>
+										<p
+											v-if="item.kind === 'opportunity'"
+											class="mt-1 border-t border-white/10 pt-1 text-[calc(12px*var(--ui-fs))] leading-[1.6]"
+											:class="
+												item.done
+													? 'text-white/25'
+													: 'text-emerald-200/75'
+											">
+											{{
+												item.done
+													? "已结算："
+													: "完成后获得："
+											}}{{ opportunityReward(item) }}
 										</p>
 									</li>
 								</ul>

@@ -319,7 +319,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
     const opp26Armed = ref(false);
     /** 贪婪：本场实行「每击败 1 名敌人，其他敌人 +2 生命」 */
     const opp31Active = ref(false);
-    /** 本次交战出现过额外骷髅（倍增用） */
+    /** 本次交战出现过额外随从（倍增用） */
     const skullSurvived = ref(false);
     /** 本场交战的【起始】效果是否已经结算过 */
     const combatStartDone = ref(false);
@@ -350,6 +350,55 @@ export const useTgtGame = defineStore("tgtGame", () => {
     let suppressHeal2 = false;
     /** 本环节是否已经问过反应式物品 */
     let reactionStepAsked = false;
+
+    /* ---------- 「-1 生命 / -1 属性 / -1 骰子」的选择 ---------- */
+    type DrainOption = "hp" | "strategy" | "recover";
+    const ATTR_CN: Record<DrainOption, string> = {
+        hp: "生命",
+        strategy: "策略",
+        recover: "恢复",
+    };
+    const pendingDrain = ref<
+        { cardName: string; amount: number; options: DrainOption[] }[]
+    >([]);
+    const drainChoice = computed(() => pendingDrain.value[0] ?? null);
+
+    function canDrain(option: DrainOption): boolean {
+        if (option === "hp") return hp.value > 1;
+        if (option === "strategy") return strategyRate.value > 1;
+        if (option === "recover") return recoverRate.value > 1;
+        return pool.value.length + training.value.length > 0;
+    }
+
+    function resolveDrain(option: DrainOption) {
+        const entry = drainChoice.value;
+        if (!entry) return;
+        if (!entry.options.includes(option)) {
+            notify("卡面不允许这一项");
+            return;
+        }
+        if (!canDrain(option)) {
+            notify(`没法再减少【${ATTR_CN[option]}】`);
+            return;
+        }
+        if (option === "hp") {
+            hp.value -= 1;
+            say(`　${entry.cardName}：-1【生命】（${Math.max(0, hp.value)}）`);
+            if (hp.value < 1) {
+                pendingDrain.value = [];
+                finish("lose");
+                return;
+            }
+        } else if (option === "strategy") {
+            bonusStrategy.value -= 1;
+            say(`　${entry.cardName}：-1【策略】（现为 ${strategyRate.value}）`);
+        } else if (option === "recover") {
+            bonusRecover.value -= 1;
+            say(`　${entry.cardName}：-1【恢复】（现为 ${recoverRate.value}）`);
+        }
+        pendingDrain.value = pendingDrain.value.slice(1);
+        if (!pendingDrain.value.length && phase.value === "settle") runSettlement();
+    }
 
     function offerReaction(kind: ReactionKind, title: string) {
         const item = inventory.value.find((entry) => {
@@ -905,9 +954,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
         pendingPicks.value = card.rule?.noExtra ? 0 : card.skulls;
         if (card.skulls) skullSurvived.value = true;
         if (card.rule?.noExtra && card.skulls) {
-            say("火葬堆斗士：当前冲突不可加入额外敌人，忽略骷髅");
+            say("火葬堆斗士：当前冲突不可加入额外敌人，忽略随从");
         }
-        say(`激活「${card.name}」（生命 ${card.life} / 伤害 ${card.damage}${card.skulls ? ` / +${card.skulls} 骷髅` : ""}）`);
+        say(`激活「${card.name}」（生命 ${card.life} / 伤害 ${card.damage}${card.skulls ? ` / +${card.skulls} 随从` : ""}）`);
         afterActivation();
     }
 
@@ -977,7 +1026,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             notify("这个营地没有冲突牌");
             return;
         }
-        // 海怪长矛：优先带骷髅的
+        // 海怪长矛：优先带随从的
         const no = camp.cards.pop()!;
         const card = getConflict(no);
         if (!card) return;
@@ -1077,7 +1126,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             influence.value = influence.value.slice(0, influence.value.length - n);
             say(`白色恶魔设置：弃置【头目影响】牌堆顶部 ${n} 张`);
         } else if (def.no === 6) {
-            // 科莱穆斯：每 2 点影响 ⇒ 任意属性 +1（都满了则记骷髅）
+            // 科莱穆斯：每 2 点影响 ⇒ 任意属性 +1（都满了则记随从）
             const gains = Math.floor(influenceCount.value / 2);
             let appliedGain = 0;
             for (let i = 0; i < gains; i += 1) {
@@ -1095,7 +1144,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             if (appliedGain) say(`科莱穆斯设置：属性 +${appliedGain}`);
             const extraSkulls = gains - appliedGain;
             if (extraSkulls > 0) {
-                say(`科莱穆斯设置：${extraSkulls} 点属性无法增加 ⇒ +${extraSkulls} 骷髅（额外激活）`);
+                say(`科莱穆斯设置：${extraSkulls} 点属性无法增加 ⇒ +${extraSkulls} 随从（额外激活）`);
             }
         } else if (def.no === 4) {
             // 卡利俄佩：先恢复所有骰子，再投与影响等量的骰，命中的放到她上方
@@ -1265,14 +1314,24 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 say(`　${card.name}：首个应用环节结束时仍存活 ⇒ -${card.rule.firstApplyPenalty}【生命】`);
             }
             if (card.rule?.otherTargetPenalty && targets.size > 1) {
-                hp.value -= card.rule.otherTargetPenalty;
+                pendingDrain.value = [
+                    ...pendingDrain.value,
+                    {
+                        cardName: card.name,
+                        amount: card.rule.otherTargetPenalty,
+                        options: card.rule.otherTargetDrain ?? ["hp"],
+                    },
+                ];
+                const drainOptions = card.rule.otherTargetDrain ?? ["hp"];
                 say(
-                    `　${card.name}：本环节还打了其他敌人 ⇒ -${card.rule.otherTargetPenalty}【生命】或 -1 库存骰`,
+                    `　${card.name}：本环节还打了其他敌人 ⇒ 选择 -1【${drainOptions
+                        .map((option) => ATTR_CN[option])
+                        .join("】或 -1【")}】`,
                 );
             }
         }
         appliedSteps.value += 1;
-        // 九头蛇：本环节有骰子应用于敌人 ⇒ +1 骷髅
+        // 九头蛇：本环节有骰子应用于敌人 ⇒ +2 随从
         const hydra = active.value.find(
             (card) => card.isScion && card.no === 3 && !card.defeated,
         );
@@ -1283,7 +1342,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (hp.value < 1) finish("lose");
     }
 
-    /** 头目「每一轮开始时 +N 骷髅」的 N */
+    /** 头目「每一轮开始时 +N 随从」的 N */
     function scionRoundSkulls() {
         const no = scion.value.no;
         if (no === 1 || no === 4 || no === 6) return 1;
@@ -1380,7 +1439,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (combatKind.value === "scion") {
             const extra = scionRoundSkulls();
             if (extra > 0) {
-                say(`头目规则：本轮开始时 +${extra} 骷髅`);
+                say(`头目规则：本轮开始时 +${extra} 随从`);
                 activateScionAllies(extra);
             }
         }
@@ -1607,6 +1666,17 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 say("　斯蒂吉亚娜：应用了【暴击】⇒ -1【生命】");
                 if (hp.value < 1) finish("lose");
             }
+            // 巨蛇：每个【暴击】对激活的竞争者造成 3 点伤害
+            if (target.no === 2 && die.face === "crit") {
+                const rival = active.value.find(
+                    (card) => card.kind === "primus" && !card.defeated,
+                );
+                if (rival) {
+                    rival.life = Math.max(0, rival.life - 3);
+                    say(`　巨蛇：【暴击】⇒ 竞争者「${rival.name}」受到 3 点伤害（剩 ${rival.life}）`);
+                    if (rival.life <= 0) defeat(rival);
+                }
+            }
             // 科莱穆斯：每应用 1 颗 -1 属性（自动扣最高的一项）
             if (target.isScion && target.no === 6) {
                 if (bonusStrategy.value + hero.value.strategy > 1 && bonusStrategy.value + hero.value.strategy >= bonusRecover.value + hero.value.recover) {
@@ -1648,7 +1718,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
             usedColors.every((color) => color === "green" || color === "yellow")
         ) {
             hp.value = Math.min(hpCap.value, hp.value + 1);
-            say(`　吸血鬼之力：只用${usedColors.map((color) => COLOR_CN[color]).join("、")}骰击败 ⇒ +1【生命】（${hp.value}）`);
+            say(
+                `　吸血鬼之力：只用${usedColors.map((color) => `${COLOR_CN[color]}色骰子`).join("、")}击败 ⇒ +1【生命】（${hp.value}）`,
+            );
         }
         if (target.isScion) {
             scionDefeated.value = true;
@@ -1801,7 +1873,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             pendingSport.value = pendingSport.value.slice(1);
             training.value = training.value.filter((die) => die.id !== weakest.id);
             pool.value = [...pool.value, { ...weakest, face: null, used: false }];
-            say(`竞技奖励：「${entry.name}」⇒ 招募 1 颗${COLOR_CN[weakest.color]}骰`);
+            say(`竞技奖励：「${entry.name}」⇒ 招募 1 颗${COLOR_CN[weakest.color]}色骰子`);
             return;
         }
         if (choice === "tactic") {
@@ -1938,7 +2010,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             const colors = spectateRollColors.value;
             if (colors.length === 1) {
                 const only = colors[0]!;
-                say(`观战判定：只能投${COLOR_CN[only]}骰，自动投掷`);
+                say(`观战判定：只能投${COLOR_CN[only]}色骰子，自动投掷`);
                 void spectateRoll(only);
                 return;
             }
@@ -1954,13 +2026,13 @@ export const useTgtGame = defineStore("tgtGame", () => {
     const spectateRollColors = computed<DieColor[]>(() => {
         switch (scion.value.spectate.kind) {
             case "rollChoice":
-                return ["green"]; // 坎马卓兹：【绿骰】
+                return ["green"]; // 坎马卓兹：【绿色骰子】
             case "rollInfluence":
-                return ["purple"]; // 普鲁托：【紫骰】
+                return ["purple"]; // 普鲁托：【紫色骰子】
             case "rollStoreDie":
-                return ["yellow"]; // 卡利俄佩：【黄骰】
+                return ["yellow"]; // 卡利俄佩：【黄色骰子】
             case "rollMustActivate":
-                return ["green"]; // 科莱穆斯：【绿骰】
+                return ["green"]; // 科莱穆斯：【绿色骰子】
             default:
                 return [...COLORS];
         }
@@ -2002,10 +2074,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         state.color = color;
         state.hit = hit;
         state.step = "choose";
-        say(`观战判定：投${COLOR_CN[color]}骰 ⇒ ${hit ? "命中" : "未命中"}`);
+        say(`观战判定：投${COLOR_CN[color]}色骰子 ⇒ ${hit ? "命中" : "未命中"}`);
         const kind = scion.value.spectate.kind;
         if (kind === "rollChoice" && hit) {
-            notify("命中：请选择要承受的惩罚（-2 生命 / -1 库存骰 / -1 物品）");
+            notify("命中：请选择要承受的惩罚（-2【生命】/ -1【策略】/ -1【恢复】）");
             return;
         }
         if (kind === "rollMustActivate" && hit) {
@@ -2028,8 +2100,11 @@ export const useTgtGame = defineStore("tgtGame", () => {
         finishSpectate();
     }
 
-    /** 观战惩罚里的「-2 生命 / -1 库存骰 / -1 物品」 */
-    function spectatePenalty(choice: "hp" | "die" | "item") {
+    /** 观战惩罚里的「-2 生命 / -1 策略 / -1 恢复」（无法减少的选项不可选） */
+    const canCutStrategy = computed(() => strategyRate.value > 1);
+    const canCutRecover = computed(() => recoverRate.value > 1);
+
+    function spectatePenalty(choice: "hp" | "strategy" | "recover") {
         const state = spectateState.value;
         if (!state || state.step !== "choose") return;
         if (choice === "hp") {
@@ -2040,23 +2115,20 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 finish("lose");
                 return;
             }
-        } else if (choice === "die") {
-            if (!pool.value.length && !training.value.length) {
-                notify("没有可减少的骰子");
+        } else if (choice === "strategy") {
+            if (!canCutStrategy.value) {
+                notify("【策略】已经是最低 1，不能选这一项");
                 return;
             }
-            const die = pool.value[0] ?? training.value[0]!;
-            pool.value = pool.value.filter((item) => item.id !== die.id);
-            training.value = training.value.filter((item) => item.id !== die.id);
-            say("观战惩罚：-1【库存骰】");
+            bonusStrategy.value -= 1;
+            say(`观战惩罚：-1【策略】（现为 ${strategyRate.value}）`);
         } else {
-            const item = inventory.value.find((entry) => entry.kind !== "opportunity");
-            if (!item) {
-                notify("库存里没有可弃置的物品");
+            if (!canCutRecover.value) {
+                notify("【恢复】已经是最低 1，不能选这一项");
                 return;
             }
-            inventory.value = inventory.value.filter((entry) => entry.uid !== item.uid);
-            say(`观战惩罚：-1【物品】（弃置「${item.name}」）`);
+            bonusRecover.value -= 1;
+            say(`观战惩罚：-1【恢复】（现为 ${recoverRate.value}）`);
         }
         finishSpectate();
     }
@@ -2124,7 +2196,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                         ...training.value,
                         { ...weakest, face: null, used: false },
                     ];
-                    say(`白色恶魔：没有可削弱的骰子 ⇒ 废除最弱的${COLOR_CN[weakest.color]}骰`);
+                    say(`白色恶魔：没有可削弱的骰子 ⇒ 废除最弱的${COLOR_CN[weakest.color]}色骰子`);
                 }
             }
             demonFoes.value += 1;
@@ -2171,6 +2243,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
             notify(`先处理卡面要求的营地顶牌操作：${campPick.value.reason}`);
             return;
         }
+        if (drainChoice.value) {
+            notify(`先处理「${drainChoice.value.cardName}」的惩罚选择`);
+            return;
+        }
         finishApplyStep();
         if (result.value) return;
         phase.value = "settle";
@@ -2185,6 +2261,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         while (phase.value === "settle" && !result.value) {
             if (hpLossPending.value.length) return;
             if (attrDamage.value) return;
+            if (pendingDrain.value.length) return;
             const step = settleStep.value;
             if (step === 1) {
                 // 承受伤害
@@ -2293,6 +2370,21 @@ export const useTgtGame = defineStore("tgtGame", () => {
                     if (card.no === 42 && card.applied > 2) {
                         hp.value -= 1;
                         say("灯神：应用骰子超过 2 颗 ⇒ -1【生命】");
+                    }
+                    // 巨蛇：【后续】本场交战中【生命】减少过 ⇒ -1【策略】或 -1【恢复】
+                    if (card.no === 2 && hp.value < combatStartHp.value) {
+                        if (
+                            strategyRate.value > 1 &&
+                            strategyRate.value >= recoverRate.value
+                        ) {
+                            bonusStrategy.value -= 1;
+                            say("巨蛇：本次交战【生命】减少过 ⇒ -1【策略】");
+                        } else if (recoverRate.value > 1) {
+                            bonusRecover.value -= 1;
+                            say("巨蛇：本次交战【生命】减少过 ⇒ -1【恢复】");
+                        } else {
+                            say("巨蛇：本次交战【生命】减少过，但【策略】/【恢复】都已是最低 1");
+                        }
                     }
                     // 格斗士：【后续】撤回所有应用于它的骰子
                     if (card.rule?.withdrawApplied) {
@@ -2427,7 +2519,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                     spent.value = [...spent.value, ...exiling];
                     say(`耗尽：消耗 ${invested.value.length} 颗骰子`);
                     invested.value = [];
-                    // 血祭（23）/ 迷惑（28）：废除而非消耗
+                    // 血祭（23）/ 迷惑（28）：废除而非消耗，条件满足即自动完成
                     if (hasItem("血祭")) {
                         const red = spent.value.find((die) => die.color === "red");
                         const purple = spent.value.find((die) => die.color === "purple");
@@ -2440,7 +2532,8 @@ export const useTgtGame = defineStore("tgtGame", () => {
                                 { ...red, face: null, used: false },
                                 { ...purple, face: null, used: false },
                             ];
-                            say("血祭：红 + 紫骰改为废除而非消耗");
+                            say("血祭：红色骰子 + 紫色骰子改为废除而非消耗");
+                            completeOpportunityByNo(23);
                         }
                     }
                     if (hasItem("迷惑")) {
@@ -2448,7 +2541,8 @@ export const useTgtGame = defineStore("tgtGame", () => {
                         if (purple) {
                             spent.value = spent.value.filter((die) => die.id !== purple.id);
                             training.value = [...training.value, { ...purple, face: null, used: false }];
-                            say("迷惑：1 颗紫骰改为废除而非消耗");
+                            say("迷惑：1 颗紫色骰子改为废除而非消耗");
+                            completeOpportunityByNo(28);
                         }
                     }
                 }
@@ -2595,7 +2689,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         scionStore.value = scionStore.value.slice(1);
         pool.value = [...pool.value, { ...die, face: null, used: false }];
         calRecruited.value = true;
-        say(`卡利俄佩：从她上方招募 1 颗${COLOR_CN[die.color]}骰`);
+        say(`卡利俄佩：从她上方招募 1 颗${COLOR_CN[die.color]}色骰子`);
     }
 
     /** 恢复环节：点消耗区的骰子 */
@@ -2607,13 +2701,13 @@ export const useTgtGame = defineStore("tgtGame", () => {
         // 火山蛮灵：本场交战期间不可恢复【红骰】和【紫骰】
         const banned = combatRules.value.noRecoverColors;
         if (banned.includes(die.color)) {
-            notify(`本场交战不能恢复${COLOR_CN[die.color]}骰`);
+            notify(`本场交战不能恢复${COLOR_CN[die.color]}色骰子`);
             return;
         }
         spent.value = spent.value.filter((item) => item.id !== dieId);
         pool.value = [...pool.value, { ...die, face: null, used: false }];
         recoveredThisStep.value += 1;
-        say(`恢复 1 颗${COLOR_CN[die.color]}骰（${recoveredThisStep.value}/${recoverRate.value}）`);
+        say(`恢复 1 颗${COLOR_CN[die.color]}色骰子（${recoveredThisStep.value}/${recoverRate.value}）`);
     }
 
     /** 结束恢复（含海怪长矛的额外恢复） */
@@ -2621,6 +2715,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (phase.value !== "settle" || result.value) return;
         if (campPick.value) {
             notify(`先处理卡面要求的营地顶牌操作：${campPick.value.reason}`);
+            return;
+        }
+        if (drainChoice.value) {
+            notify(`先处理「${drainChoice.value.cardName}」的惩罚选择`);
             return;
         }
         // 九头蛇停在「消耗骰子」环节：点这个继续
@@ -2727,7 +2825,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 if (strong) {
                     training.value = training.value.filter((die) => die.id !== strong.id);
                     pool.value = [...pool.value, { ...strong, face: null, used: false }];
-                    say(`模仿大师：招募训练场最强的${COLOR_CN[strong.color]}骰`);
+                    say(`模仿大师：招募训练场最强的${COLOR_CN[strong.color]}色骰子`);
                 }
                 const def = getTgtPrimus(fallenPrimus.no);
                 inventory.value = [
@@ -2827,7 +2925,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             const purple = pool.value.filter((die) => die.color === "purple").length;
             if (!purple) {
                 hp.value -= 2;
-                say("灾祸：没有招募过【紫骰】⇒ -2【生命】");
+                say("灾祸：没有招募过【紫色骰子】⇒ -2【生命】");
                 if (hp.value < 1) {
                     finish("lose");
                     return;
@@ -2840,13 +2938,13 @@ export const useTgtGame = defineStore("tgtGame", () => {
                         bonusStrategy.value + hero.value.strategy > 1
                     ) {
                         bonusStrategy.value -= 1;
-                        say(`灾祸：第 ${i + 1} 颗【紫骰】⇒ -1【策略】`);
+                        say(`灾祸：第 ${i + 1} 颗【紫色骰子】⇒ -1【策略】`);
                     } else if (bonusRecover.value + hero.value.recover > 1) {
                         bonusRecover.value -= 1;
-                        say(`灾祸：第 ${i + 1} 颗【紫骰】⇒ -1【恢复】`);
+                        say(`灾祸：第 ${i + 1} 颗【紫色骰子】⇒ -1【恢复】`);
                     } else if (hp.value > 1) {
                         hp.value -= 1;
-                        say(`灾祸：第 ${i + 1} 颗【紫骰】⇒ -1【生命】`);
+                        say(`灾祸：第 ${i + 1} 颗【紫色骰子】⇒ -1【生命】`);
                     }
                 }
             }
@@ -2958,9 +3056,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
             finish("win");
             return;
         }
-        // 倍增（29）：有敌人获得 +1 骷髅，且你在该冲突中幸存
+        // 倍增（29）：有敌人获得 +2 随从，且你在该冲突中幸存
         if (skullSurvived.value && completeOpportunityByNo(29)) {
-            say("倍增：有敌人获得 +1 骷髅且你幸存下来");
+            say("倍增：有敌人获得 +2 随从且你幸存下来");
         }
         skullSurvived.value = false;
         extraMove.value = false;
@@ -3036,7 +3134,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         }
         training.value = training.value.filter((item) => item.id !== dieId);
         pool.value = [...pool.value, { ...die, face: null, used: false }];
-        say(`招募 1 颗${COLOR_CN[die.color]}骰`);
+        say(`招募 1 颗${COLOR_CN[die.color]}色骰子`);
     }
 
     function abolish(dieId: string) {
@@ -3044,7 +3142,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (!die) return;
         pool.value = pool.value.filter((item) => item.id !== dieId);
         training.value = [...training.value, { ...die, face: null, used: false }];
-        say(`废除 1 颗${COLOR_CN[die.color]}骰`);
+        say(`废除 1 颗${COLOR_CN[die.color]}色骰子`);
     }
 
     /** 强化 / 弱化：废除一颗再招募相邻的更强 / 更弱骰 */
@@ -3054,19 +3152,21 @@ export const useTgtGame = defineStore("tgtGame", () => {
         const index = COLORS.indexOf(die.color);
         const target = COLORS[index + (direction === "up" ? 1 : -1)];
         if (!target) {
-            notify(direction === "up" ? "已经是最强的红骰" : "已经是最弱的黄骰");
+            notify(direction === "up" ? "已经是最强的红色骰子" : "已经是最弱的黄色骰子");
             return;
         }
         const candidate = training.value.find((item) => item.color === target);
         if (!candidate) {
-            notify(`训练场里没有${COLOR_CN[target]}骰`);
+            notify(`训练场里没有${COLOR_CN[target]}色骰子`);
             return;
         }
         pool.value = pool.value.filter((item) => item.id !== dieId);
         training.value = training.value.filter((item) => item.id !== candidate.id);
         training.value = [...training.value, { ...die, face: null, used: false }];
         pool.value = [...pool.value, { ...candidate, face: null, used: false }];
-        say(`${direction === "up" ? "强化" : "弱化"}：${COLOR_CN[die.color]} → ${COLOR_CN[target]}`);
+        say(
+            `${direction === "up" ? "强化" : "弱化"}：${COLOR_CN[die.color]}色骰子 → ${COLOR_CN[target]}色骰子`,
+        );
     }
 
     /* ---------- 物品 ---------- */
@@ -3121,7 +3221,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             applyReward({ kind: "recoverAll" });
         } else if (/恢复至多 5 颗骰子/.test(item.text)) {
             applyReward({ kind: "recoverUpTo", amount: 5 });
-        } else if (/恢复所有【蓝骰】/.test(item.text)) {
+        } else if (/恢复所有【蓝色骰子】/.test(item.text)) {
             recoverColor("blue");
         } else if (/忽略 1 个灾祸/.test(item.text)) {
             notify("这张物品会在结算灾祸时自动消耗，不用手动点「使用」");
@@ -3140,7 +3240,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             }
             gainTactic(no);
         } else if (/仅使用绿骰/.test(item.text)) {
-            notify("吸血鬼之力是被动效果：只用绿骰 / 黄骰击败敌人时自动 +1【生命】");
+            notify("吸血鬼之力是被动效果：只用绿色骰子 / 黄色骰子击败敌人时自动 +1【生命】");
             return;
         } else if (/使用另一个【一次性】物品时/.test(item.text)) {
             notify("训练拳套会自动代替其他一次性物品被弃置");
@@ -3154,7 +3254,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         } else if (/削弱骰池中的 1 颗骰子以额外执行 1 个行动/.test(item.text)) {
             useJavelin();
             return;
-        } else if (/从骰池中消耗 1 颗骰子，从而将 1 个未命中结果改为【命中】/.test(item.text)) {
+        } else if (/从骰池中消耗 1 颗骰子，从而将 1 个未命中结果改为/.test(item.text)) {
             useFlail();
             return;
         } else if (/将 1 种颜色的所有已投入骰子中的未命中结果改为【命中】/.test(item.text)) {
@@ -3168,8 +3268,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
                     if (die.color === color && die.face === "miss") die.face = "hit";
                 }
             }
-            say(`　短弓：${colors.map((c) => COLOR_CN[c]).join("、")}色未命中改为命中`);
-        } else if (/若一名非头目敌人会因 3 点伤害而被击败/.test(item.text)) {
+            say(
+                `　短弓：${colors.map((c) => `${COLOR_CN[c]}色骰子`).join("、")}的未命中改为命中`,
+            );
+        } else if (/会因 3 点伤害被击败/.test(item.text)) {
             useSpikedArmor();
             return;
         } else if (/移动至任意一个营地/.test(item.text)) {
@@ -3250,7 +3352,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         pool.value = pool.value.slice(1);
         spent.value = [...spent.value, { ...cost, face: null, used: false }];
         miss.face = "hit";
-        say(`流星锤：消耗 1 颗${COLOR_CN[cost.color]}骰，把 1 个未命中改为命中`);
+        say(`流星锤：消耗 1 颗${COLOR_CN[cost.color]}色骰子，把 1 个未命中改为命中`);
     }
 
     /** 标枪（∞）：策略阶段后削弱骰池 1 颗骰子，换取额外 1 次行动 */
@@ -3277,13 +3379,13 @@ export const useTgtGame = defineStore("tgtGame", () => {
     function recoverColor(color: DieColor) {
         const dice = spent.value.filter((die) => die.color === color);
         if (!dice.length) {
-            notify(`消耗区没有${COLOR_CN[color]}骰`);
+            notify(`消耗区没有${COLOR_CN[color]}色骰子`);
             return;
         }
         const ids = new Set(dice.map((die) => die.id));
         spent.value = spent.value.filter((die) => !ids.has(die.id));
         pool.value = [...pool.value, ...dice.map((die) => ({ ...die, face: null, used: false }))];
-        say(`　恢复 ${dice.length} 颗${COLOR_CN[color]}骰`);
+        say(`　恢复 ${dice.length} 颗${COLOR_CN[color]}色骰子`);
     }
 
     /** 强健体魄：忽略 1 名非头目敌人附带的 +随从（优先随从最多的那个） */
@@ -3385,12 +3487,12 @@ export const useTgtGame = defineStore("tgtGame", () => {
         const index = COLORS.indexOf(die.color);
         const target = COLORS[index - 1];
         if (!target) {
-            notify("已经是最弱的黄骰");
+            notify("已经是最弱的黄色骰子");
             return;
         }
         const candidate = training.value.find((item) => item.color === target);
         if (!candidate) {
-            notify(`训练场里没有${COLOR_CN[target]}骰`);
+            notify(`训练场里没有${COLOR_CN[target]}色骰子`);
             return;
         }
         pool.value = pool.value.filter((item) => item.id !== dieId);
@@ -3398,7 +3500,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         training.value = [...training.value, { ...die, face: null, used: false }];
         pool.value = [...pool.value, { ...candidate, face: null, used: false }];
         hp.value = Math.min(hpCap.value, hp.value + 1);
-        say(`混乱中立：削弱${COLOR_CN[die.color]}骰为${COLOR_CN[target]}骰，+1【生命】`);
+        say(`混乱中立：削弱${COLOR_CN[die.color]}色骰子为${COLOR_CN[target]}色骰子，+1【生命】`);
     }
 
     /* ---------- 营地顶牌操作（卡面要求时） ---------- */
@@ -3948,6 +4050,8 @@ export const useTgtGame = defineStore("tgtGame", () => {
         spectateRollColors,
         spectateRolling,
         spectatePenalty,
+        canCutStrategy,
+        canCutRecover,
         finishSpectate,
         takeSpectateReward,
         startStrategy,
@@ -3971,6 +4075,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
         reactionOffer,
         acceptReaction,
         declineReaction,
+        drainChoice,
+        resolveDrain,
+        canDrain,
         campPick,
         campPickOptions,
         resolveCampPick,
