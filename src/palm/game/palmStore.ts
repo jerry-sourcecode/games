@@ -23,7 +23,7 @@ import type {
     PalmState,
     PalmStep,
 } from "../data/palmSave";
-import { isState } from "../data/palmSave";
+import { PALM_SAVE_VERSION, isState } from "../data/palmSave";
 import type { PalmReplayStep } from "../data/palmRecord";
 import type { Palm } from "../modal/modal";
 
@@ -1029,7 +1029,7 @@ export const usePalm = defineStore("palm", () => {
         const last = history[history.length - 1];
         if (last) last.state = captureState();
         return {
-            version: 4,
+            version: PALM_SAVE_VERSION,
             savedAt: Date.now(),
             steps: history,
         };

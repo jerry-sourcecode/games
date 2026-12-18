@@ -226,11 +226,13 @@ watch(
 		<div
 			v-if="habits.skillLevel('morale') > 0"
 			class="mt-3 rounded-xl border border-fuchsia-400/25 bg-fuchsia-400/[0.07] px-3 py-2.5">
-			<div class="flex items-center justify-between gap-2">
-				<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-fuchsia-300/70">
+			<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+				<p
+					class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] whitespace-nowrap text-fuchsia-300/70">
 					骄兵必败
 				</p>
-				<span class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
+				<span
+					class="text-[calc(11px*var(--ui-fs))] whitespace-nowrap text-white/45 tabular-nums">
 					士气 {{ habits.morale }} · 区间 [{{
 						habits.moraleWindow[0]
 					}}, {{ habits.moraleWindow[1] }}]
@@ -239,14 +241,14 @@ watch(
 
 			<template v-if="habits.moraleWaiting">
 				<p class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
-					投掷阶段结束：请选择士气变化。
+					投掷结束：请选择士气变化。
 				</p>
 				<div class="mt-1.5 flex flex-wrap gap-1.5">
 					<button
 						v-for="delta in moraleOptions"
 						:key="delta"
 						type="button"
-						class="min-w-11 flex-1 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/12 px-1.5 py-1 text-[calc(12px*var(--ui-fs))] font-medium text-fuchsia-100/90 transition-colors hover:bg-fuchsia-400/22 focus-visible:ring-2 focus-visible:ring-fuchsia-300/60 focus-visible:outline-none"
+						class="min-w-11 flex-1 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/12 px-1.5 py-1 text-[calc(12px*var(--ui-fs))] font-medium whitespace-nowrap text-fuchsia-100/90 transition-colors hover:bg-fuchsia-400/22 focus-visible:ring-2 focus-visible:ring-fuchsia-300/60 focus-visible:outline-none"
 						@click="habits.applyMoraleChoice(delta)">
 						{{ moraleLabel(delta) }}
 					</button>

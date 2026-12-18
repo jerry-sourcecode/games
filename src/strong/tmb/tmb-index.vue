@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useDialog, useMessage } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
@@ -32,7 +33,8 @@ import {
 } from "./data/cards";
 import { HP_CAP, SETTLE_LABEL, useTmbGame, type TmbCard } from "./game/store";
 
-const emit = defineEmits<{ playing: [boolean] }>();
+const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
+const exitShow = ref(false);
 
 const game = useTmbGame();
 const message = useMessage();
@@ -181,6 +183,20 @@ function backToSetup() {
 	pickLevel.value = game.level;
 	started.value = false;
 	selected.value = [];
+}
+
+/** 退出弹窗：返回设置页（保留存档，可继续游戏） */
+function exitToSetup() {
+	exitShow.value = false;
+	selected.value = [];
+	game.refreshSave();
+	started.value = false;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function exitToHome() {
+	exitShow.value = false;
+	emit("exit");
 }
 
 function cardImage(card: TmbCard) {
@@ -564,8 +580,8 @@ onMounted(() => {
 						<button
 							type="button"
 							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))]"
-							@click="restart">
-							重开
+							@click="exitShow = true">
+							退出
 						</button>
 					</div>
 				</div>
@@ -1948,54 +1964,11 @@ onMounted(() => {
 						</div>
 					</section>
 
-					<!-- 右：上（独裁者 + 解锁遭遇 + 背包）/ 下（战斗日志，固定 30% 高） -->
+					<!-- 右：上（解锁遭遇 + 背包 + 独裁者）/ 下（战斗日志，固定 30% 高） -->
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
 						<div
 							class="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-							<div
-								class="shrink-0 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3">
-								<p
-									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-rose-200/70">
-									独裁者
-								</p>
-								<div
-									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
-									<img
-										:src="bossArt(game.dictator.no)"
-										alt=""
-										class="block w-full" />
-									<ZoomBadge
-										@zoom="zoom = bossArt(game.dictator.no)" />
-								</div>
-								<button
-									type="button"
-									class="mt-1 w-full rounded border border-white/15 bg-white/[0.04] px-2 py-1 text-[calc(13px*var(--ui-fs))] text-white/60 hover:border-rose-300/40 hover:text-white/80"
-									@click="toggleBossFace(game.dictator.no)">
-									{{
-										bossFace(game.dictator.no) === "a"
-											? "当前：设置面 · 切换看效果面"
-											: "当前：效果面 · 切换看设置面"
-									}}
-								</button>
-								<p
-									class="mt-1 text-[calc(15px*var(--ui-fs))] font-semibold">
-									{{ game.dictator.name }}
-								</p>
-								<p
-									class="text-[calc(13px*var(--ui-fs))] text-white/45">
-									生命 {{ game.dictator.life }} / 攻击
-									{{ game.dictator.damage }} —
-									{{ game.dictator.type }}
-								</p>
-								<p
-									class="mt-1 text-[calc(13px*var(--ui-fs))] leading-5 text-white/30">
-									最小天数 {{ game.dictator.minDays }} ·
-									已完成遭遇
-									{{ game.dictatorEncounters }}
-								</p>
-							</div>
-
 							<div
 								v-if="game.unlockCards.length"
 								class="shrink-0 rounded-xl border border-sky-400/30 bg-sky-400/[0.06] p-3">
@@ -2099,6 +2072,49 @@ onMounted(() => {
 								empty="击败敌人后在这里记录获得的奖励"
 								@use="confirmUseItem"
 								@discard="game.discardItem" />
+
+							<div
+								class="shrink-0 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3">
+								<p
+									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-rose-200/70">
+									独裁者
+								</p>
+								<div
+									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
+									<img
+										:src="bossArt(game.dictator.no)"
+										alt=""
+										class="block w-full" />
+									<ZoomBadge
+										@zoom="zoom = bossArt(game.dictator.no)" />
+								</div>
+								<button
+									type="button"
+									class="mt-1 w-full rounded border border-white/15 bg-white/[0.04] px-2 py-1 text-[calc(13px*var(--ui-fs))] text-white/60 hover:border-rose-300/40 hover:text-white/80"
+									@click="toggleBossFace(game.dictator.no)">
+									{{
+										bossFace(game.dictator.no) === "a"
+											? "当前：设置面 · 切换看效果面"
+											: "当前：效果面 · 切换看设置面"
+									}}
+								</button>
+								<p
+									class="mt-1 text-[calc(15px*var(--ui-fs))] font-semibold">
+									{{ game.dictator.name }}
+								</p>
+								<p
+									class="text-[calc(13px*var(--ui-fs))] text-white/45">
+									生命 {{ game.dictator.life }} / 攻击
+									{{ game.dictator.damage }} —
+									{{ game.dictator.type }}
+								</p>
+								<p
+									class="mt-1 text-[calc(13px*var(--ui-fs))] leading-5 text-white/30">
+									最小天数 {{ game.dictator.minDays }} ·
+									已完成遭遇
+									{{ game.dictatorEncounters }}
+								</p>
+							</div>
 						</div>
 
 						<div
@@ -2175,5 +2191,13 @@ onMounted(() => {
 				alt=""
 				class="max-h-[86vh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl" />
 		</div>
+
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时从设置页继续。"
+			@cancel="exitShow = false"
+			@setup="exitToSetup"
+			@home="exitToHome" />
 	</div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
@@ -15,8 +15,8 @@ import SprawlIndex from "@/sprawl/sprawl-index.vue";
 
 const started = ref(false);
 const resumable = ref(false);
-/** 开局模式选择弹窗 */
-const modeOpen = ref(false);
+/** 是否显示开局设置页 */
+const setupOpen = ref(false);
 /** 弹窗里待选的扩展 */
 const pickBeach = ref(false);
 const pickCz = ref(false);
@@ -31,16 +31,6 @@ const record = useSprawlRecord();
 
 const reviewDetail = computed(() =>
 	review.value ? detailOfRecord(review.value) : null,
-);
-
-onMounted(() => {
-	resumable.value = game.hasSave();
-});
-
-const introGame = computed(() =>
-	resumable.value
-		? { ...sprawlGame, cta: { label: "继续游戏" } }
-		: sprawlGame,
 );
 
 /** 最新一局排在最前 */
@@ -58,22 +48,23 @@ function formatTime(ts: number) {
 }
 
 function start() {
+	resumable.value = game.hasSave();
 	pickBeach.value = game.beachEnabled;
 	pickCz.value = game.czEnabled;
 	pickMonster.value = game.monsterEnabled;
 	pickRoadwork.value = game.roadworkEnabled;
 	pickPoi.value = game.poiEnabled;
-	modeOpen.value = true;
+	setupOpen.value = true;
 }
 
 /** 继续上次没打完的那一局 */
 function resume() {
 	if (!game.load()) return;
-	modeOpen.value = false;
+	setupOpen.value = false;
 	started.value = true;
 }
 
-/** 按弹窗里选好的扩展开新局 */
+/** 按设置页选好的扩展开新局 */
 function startNew() {
 	game.setBeachEnabled(pickBeach.value);
 	game.setCzEnabled(pickCz.value);
@@ -81,13 +72,20 @@ function startNew() {
 	game.setRoadworkEnabled(pickRoadwork.value);
 	game.setPoiEnabled(pickPoi.value);
 	game.newGame();
-	modeOpen.value = false;
+	setupOpen.value = false;
 	started.value = true;
 }
 
 function exit() {
 	started.value = false;
+	setupOpen.value = false;
 	resumable.value = game.hasSave();
+}
+
+/** 从游戏内「退出 → 返回设置」回到开局设置页 */
+function backToSetup() {
+	started.value = false;
+	start();
 }
 </script>
 
@@ -107,7 +105,7 @@ function exit() {
 			</div>
 
 			<main class="flex-1">
-				<GameIntro v-if="!started" :game="introGame" @start="start">
+				<GameIntro v-if="!started && !setupOpen" :game="sprawlGame" @start="start">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
@@ -213,27 +211,10 @@ function exit() {
 					</div>
 				</GameIntro>
 
-				<section v-else class="relative">
-					<SprawlIndex @exit="exit" />
-				</section>
-			</main>
-		</div>
-
-		<GameRules
-			v-if="started"
-			:title="sprawlGame.name"
-			:sections="sprawlGame.gameplaySections" />
-
-		<!-- 开局模式选择 -->
-		<Teleport to="body">
-			<div
-				v-if="modeOpen"
-				class="fixed inset-0 z-[90] grid place-items-center overflow-y-auto bg-black/80 px-3 py-6 backdrop-blur-sm"
-				role="dialog"
-				aria-modal="true"
-				@click.self="modeOpen = false">
-				<div
-					class="w-[min(94vw,460px)] rounded-3xl border border-white/10 bg-[#0b0710] p-5 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)]">
+				<!-- 开局设置 -->
+				<div v-else-if="setupOpen" class="mx-auto max-w-3xl px-1 py-2">
+					<div
+						class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 					<h2 class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">开新的一局</h2>
 					<p class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
 						两个扩展都是可选的，可以同时开启。<template v-if="resumable">
@@ -421,8 +402,8 @@ function exit() {
 							<button
 								type="button"
 								class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 hover:text-white"
-								@click="modeOpen = false">
-								取消
+								@click="setupOpen = false">
+								返回游戏主页
 							</button>
 							<button
 								type="button"
@@ -432,9 +413,21 @@ function exit() {
 							</button>
 						</div>
 					</div>
+
+					</div>
 				</div>
-			</div>
-		</Teleport>
+
+				<section v-else class="relative">
+					<SprawlIndex @exit="exit" @setup="backToSetup" />
+				</section>
+			</main>
+		</div>
+
+		<GameRules
+			v-if="started"
+			:title="sprawlGame.name"
+			:sections="sprawlGame.gameplaySections" />
+
 
 		<!-- 复盘 -->
 		<Teleport to="body">

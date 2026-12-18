@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
@@ -11,27 +11,13 @@ import {
 	type RegicideRecord,
 } from "@/regicide/data/regicideRecord";
 import RegicideIndex from "@/regicide/regicide-index.vue";
-import { useRegicideGame } from "@/regicide/game/regicideStore";
 
 const started = ref(false);
-const resumable = ref(false);
 
-const game = useRegicideGame();
 const record = useRegicideRecord();
 
 const logShow = ref(false);
 const logRecord = ref<RegicideRecord | null>(null);
-
-onMounted(() => {
-	resumable.value = game.hasSave();
-});
-
-/** 有未完成的对局时，按钮改成「继续游戏」 */
-const introGame = computed(() =>
-	resumable.value
-		? { ...regicideGame, cta: { label: "继续游戏" } }
-		: regicideGame,
-);
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
@@ -54,13 +40,12 @@ function formatTime(ts: number) {
 }
 
 function start() {
-	if (!(resumable.value && game.load())) game.newGame();
+	// 点「开始游戏」先进入游戏内设置页，由设置页选择继续存档或开新局
 	started.value = true;
 }
 
 function exit() {
 	started.value = false;
-	resumable.value = game.hasSave();
 }
 
 function openLog(item: RegicideRecord) {
@@ -99,7 +84,7 @@ const logSubtitle = computed(() => {
 			<main class="flex-1">
 				<GameIntro
 					v-if="!started"
-					:game="introGame"
+					:game="regicideGame"
 					@start="start">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">

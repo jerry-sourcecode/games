@@ -25,6 +25,7 @@ import { NSlider } from "naive-ui";
 import InventoryPanel, {
 	type PanelItem,
 } from "./component/inventory-panel.vue";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import { useStrongGame, type ActiveCard, type TaskState } from "./game/store";
 import { STRONG_ICON_CHART } from "./data/strongGame";
 
@@ -32,7 +33,8 @@ const game = useStrongGame();
 const message = useMessage();
 const dialog = useDialog();
 
-const emit = defineEmits<{ playing: [boolean] }>();
+const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
+const exitShow = ref(false);
 
 // 需要额外激活随从 / 仆从时弹一条提醒
 watch(
@@ -169,6 +171,21 @@ function restart() {
 	game.newGame({ hero: pickHero.value, level: game.level });
 	selectedDice.value = [];
 	blockedHint.value = null;
+}
+
+/** 退出弹窗：返回设置页（保留存档） */
+function exitToSetup() {
+	exitShow.value = false;
+	selectedDice.value = [];
+	blockedHint.value = null;
+	game.refreshSave();
+	started.value = false;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function exitToHome() {
+	exitShow.value = false;
+	emit("exit");
 }
 
 const hasUnapplied = computed(() => game.invested.some((die) => !die.used));
@@ -502,8 +519,8 @@ function confirmUseItem(index: number) {
 						<button
 							type="button"
 							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))]"
-							@click="restart">
-							重开
+							@click="exitShow = true">
+							退出
 						</button>
 					</div>
 				</div>
@@ -1324,7 +1341,7 @@ function confirmUseItem(index: number) {
 						</div>
 					</section>
 
-					<!-- 右：上（头目 + 任务 + 物品）/ 下（战斗日志，固定 30% 高） -->
+					<!-- 右：上（物品 + 任务 + 头目）/ 下（战斗日志，固定 30% 高） -->
 
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
@@ -1340,34 +1357,6 @@ function confirmUseItem(index: number) {
 								@discard="
 									(key) => game.discardItem(Number(key))
 								" />
-							<div
-								v-if="game.boss"
-								class="shrink-0 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3">
-								<p
-									class="text-[calc(14.5px*var(--ui-fs))] tracking-wide text-rose-200/70">
-									头目
-								</p>
-								<div
-									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
-									<img
-										:src="bossImage(game.boss.no)"
-										alt=""
-										class="block w-full" />
-									<ZoomBadge
-										@zoom="zoom = bossImage(game.boss.no)" />
-								</div>
-								<p
-									class="mt-1 text-[calc(15.5px*var(--ui-fs))]">
-									{{ game.boss.name }}
-								</p>
-								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-white/40">
-									力量 {{ game.boss.power }} · 承受
-									{{ game.boss.counter }} · 仆从
-									{{ game.boss.skulls }}
-								</p>
-							</div>
-
 							<div
 								v-if="game.tasks.length"
 								class="shrink-0 rounded-xl border border-sky-400/25 bg-sky-400/[0.07] p-3">
@@ -1477,6 +1466,34 @@ function confirmUseItem(index: number) {
 									终局额外激活敌人
 								</p>
 							</div>
+
+							<div
+								v-if="game.boss"
+								class="shrink-0 rounded-xl border border-rose-400/40 bg-rose-500/10 p-3">
+								<p
+									class="text-[calc(14.5px*var(--ui-fs))] tracking-wide text-rose-200/70">
+									头目
+								</p>
+								<div
+									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
+									<img
+										:src="bossImage(game.boss.no)"
+										alt=""
+										class="block w-full" />
+									<ZoomBadge
+										@zoom="zoom = bossImage(game.boss.no)" />
+								</div>
+								<p
+									class="mt-1 text-[calc(15.5px*var(--ui-fs))]">
+									{{ game.boss.name }}
+								</p>
+								<p
+									class="text-[calc(13.5px*var(--ui-fs))] text-white/40">
+									力量 {{ game.boss.power }} · 承受
+									{{ game.boss.counter }} · 仆从
+									{{ game.boss.skulls }}
+								</p>
+							</div>
 						</div>
 
 						<div
@@ -1528,6 +1545,14 @@ function confirmUseItem(index: number) {
 		</div>
 
 		<DiceTable v-if="started" />
+
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时在设置页继续。"
+			@cancel="exitShow = false"
+			@setup="exitToSetup"
+			@home="exitToHome" />
 
 		<div
 			v-if="zoom"

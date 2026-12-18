@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {
 	computed,
+	nextTick,
 	onBeforeUnmount,
-	onMounted,
 	ref,
 	useTemplateRef,
 	watch,
 } from "vue";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import Card from "@/habits/component/card.vue";
 import StepPanel from "@/habits/component/step-panel.vue";
 import DicePanel from "@/habits/component/dice-panel.vue";
@@ -59,6 +60,10 @@ const emit = defineEmits<{ exit: [] }>();
 const resultShow = ref(false);
 /** 尚未选取技能时弹出选取框，选定后才开始对局 */
 const skillShow = ref(false);
+/** 是否已进入对局（false 时显示开局设置页） */
+const inGame = ref(false);
+/** 退出确认弹窗 */
+const exitShow = ref(false);
 
 const counts = computed(() => {
 	let good = 0;
@@ -191,25 +196,56 @@ const measure = () => {
 
 let observer: ResizeObserver | undefined;
 
-onMounted(() => {
+function attachBoard() {
 	measure();
-	observer = new ResizeObserver(measure);
-	if (boardRef.value) observer.observe(boardRef.value);
-	window.addEventListener("resize", measure);
-
-	// 技能选取完成前不启动游戏循环，避免抽骰和翻牌在选取期间发生
-	if (habitsStates.loadout) {
-		gameStart();
-	} else {
-		habitsStates.beginSkillSelection();
-		skillShow.value = true;
+	if (!observer) {
+		observer = new ResizeObserver(measure);
+		window.addEventListener("resize", measure);
 	}
-});
+	if (boardRef.value) observer.observe(boardRef.value);
+}
 
-onBeforeUnmount(() => {
+function detachBoard() {
 	observer?.disconnect();
 	observer = undefined;
 	window.removeEventListener("resize", measure);
+}
+
+/** 设置页：清空上一局，开始选技能并进入对局 */
+const startFromSetup = () => {
+	exitShow.value = false;
+	resultShow.value = false;
+	skillShow.value = false;
+	inGame.value = true;
+	habitsStates.clearLoadout();
+	resetGame();
+	refreshCells();
+	habitsStates.beginSkillSelection(true);
+	skillShow.value = true;
+	void nextTick(attachBoard);
+};
+
+/** 停止对局循环并回到设置页 */
+function backToSetup() {
+	exitShow.value = false;
+	resultShow.value = false;
+	skillShow.value = false;
+	resetGame();
+	refreshCells();
+	detachBoard();
+	inGame.value = false;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function goHome() {
+	backToSetup();
+	emit("exit");
+}
+
+onBeforeUnmount(() => {
+	detachBoard();
+	// 离开页面时停止后台对局循环
+	resetGame();
 });
 
 /** 重开一局：清空本局技能、重新洗牌，并重新进行技能选取 */
@@ -229,8 +265,51 @@ const onSkillsReady = () => {
 </script>
 
 <template>
-	<div
-		class="grid items-start gap-4 lg:grid-cols-[232px_minmax(0,1fr)_250px] lg:gap-5">
+	<div>
+		<!-- 开局设置 -->
+		<div v-if="!inGame" class="mx-auto max-w-2xl px-1 py-2">
+			<div
+				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+				<p
+					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-emerald-200/60">
+					习惯
+				</p>
+				<h1
+					class="mt-1 text-[calc(22px*var(--ui-fs))] font-semibold text-white">
+					准备开局
+				</h1>
+				<p
+					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					开局后先从随机技能里挑选主技能与副技能，再进入九宫格对局。本游戏不会保存中途进度。
+				</p>
+				<div class="mt-4 flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						class="rounded-full bg-emerald-400 px-5 py-2 text-[calc(14px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="startFromSetup">
+						开始游戏
+					</button>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						@click="emit('exit')">
+						返回游戏主页
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<template v-else>
+			<div class="mb-2 flex items-center justify-end">
+				<button
+					type="button"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="exitShow = true">
+					退出
+				</button>
+			</div>
+			<div
+				class="grid items-start gap-4 lg:grid-cols-[232px_minmax(0,1fr)_250px] lg:gap-5">
 		<!-- 左栏：移动端拆成独立栅格项（contents），桌面端堆叠为固定列 -->
 		<div
 			class="contents lg:sticky lg:top-6 lg:col-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
@@ -276,9 +355,19 @@ const onSkillsReady = () => {
 			:bad="counts.bad"
 			:total="9"
 			@restart="onRestart"
-			@exit="emit('exit')" />
+			@exit="backToSetup" />
 
 		<SkillSelectDialog v-model:show="skillShow" @done="onSkillsReady" />
+				</div>
+		</template>
+
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="本游戏不会保存中途进度，退出后可到设置页重新开始，或返回游戏主页。"
+			@cancel="exitShow = false"
+			@setup="backToSetup"
+			@home="goHome" />
 	</div>
 </template>
 

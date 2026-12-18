@@ -12,15 +12,15 @@ import {
 } from "../data/cards";
 import { useMintRecord } from "../data/record";
 import {
+    DEFAULT_DIFFICULTY,
     MINT_TOTAL,
-    PLAYER_START_MINTS,
     SOLO_SUPPLY_SIZE,
-    WIN_SCORE,
     aiCanAfford,
     builderCost,
     cardMints,
     cardPoints,
     countBuildings,
+    findDifficulty,
     hasBuilt,
     pickAiSupplierCard,
     planValue,
@@ -33,6 +33,7 @@ import type {
     AiMove,
     AiState,
     CardInstance,
+    DifficultyId,
     LocationState,
     LogTone,
     MintState,
@@ -77,6 +78,7 @@ function emptyState(): MintState {
         forcedWinner: null,
         result: null,
         advancedNo: null,
+        difficulty: DEFAULT_DIFFICULTY,
         playerPassed: false,
         aiPassed: false,
     };
@@ -114,6 +116,10 @@ export const useMintGame = defineStore("mintGame", () => {
 
     const playerScore = computed(() => totalScore(state.value.player.cards));
     const aiScore = computed(() => totalScore(state.value.ai.cards));
+    /** 本局胜利目标分数（随初始难度变化） */
+    const targetScore = computed(
+        () => findDifficulty(state.value.difficulty).target,
+    );
     const playerBuildings = computed(() =>
         countBuildings(state.value.player.cards),
     );
@@ -140,8 +146,12 @@ export const useMintGame = defineStore("mintGame", () => {
             : state.value.ai.mints + aiCardMints.value,
     );
 
-    /** 薄荷银行 = 30 - 双方持有 - 地区上 - 卡上 - 已移出游戏 */
+    /** 非瑞切尔对手时，薄荷供应堆（银行）视为无限，界面也不显示银行计数 */
+    const bankInfinite = computed(() => !persona.value.bankEmptyWins);
+
+    /** 薄荷银行 = 30 - 双方持有 - 地区上 - 卡上 - 已移出游戏；非瑞切尔对局为无限 */
     const bank = computed(() => {
+        if (bankInfinite.value) return Number.POSITIVE_INFINITY;
         if (state.value.phase === "setup") return MINT_TOTAL;
         const slotMints = state.value.locations.reduce(
             (sum, loc) =>
@@ -284,6 +294,7 @@ export const useMintGame = defineStore("mintGame", () => {
             if (data.phase !== "development") return false;
             state.value = data;
             state.value.turn = data.turn === "ai" ? "ai" : "player";
+            state.value.difficulty = findDifficulty(data.difficulty).id;
             logId = state.value.log.reduce(
                 (max, item) => Math.max(max, item.id + 1),
                 0,
@@ -312,8 +323,13 @@ export const useMintGame = defineStore("mintGame", () => {
 
     /* ---------- 开局 ---------- */
 
-    function newGame(personaId: AiId, advancedNo: number | null = null) {
+    function newGame(
+        personaId: AiId,
+        advancedNo: number | null = null,
+        difficultyId: DifficultyId = DEFAULT_DIFFICULTY,
+    ) {
         const ai = aiDef(personaId);
+        const difficulty = findDifficulty(difficultyId);
         const advanced =
             advancedNo !== null &&
             ADVANCED_LOCATION_CHOICES.includes(advancedNo)
@@ -323,6 +339,30 @@ export const useMintGame = defineStore("mintGame", () => {
         const deck = PLANS.map((plan) => makeCard(plan.no));
         shuffle(deck);
         const supply = deck.splice(0, SOLO_SUPPLY_SIZE);
+
+        // 难度预置：从牌堆顶拿若干张计划卡（未建成）与建筑卡（已建成）
+        const dealPrebuilt = (plans: number, buildings: number): CardInstance[] => {
+            const cards: CardInstance[] = [];
+            for (let i = 0; i < plans; i += 1) {
+                const card = deck.shift();
+                if (!card) break;
+                card.built = false;
+                cards.push(card);
+            }
+            for (let i = 0; i < buildings; i += 1) {
+                const card = deck.shift();
+                if (!card) break;
+                card.built = true;
+                cards.push(card);
+            }
+            return cards;
+        };
+        const playerCards = dealPrebuilt(difficulty.plans, difficulty.buildings);
+        const aiCards = dealPrebuilt(difficulty.aiPlans, difficulty.aiBuildings);
+
+        const playerMints = difficulty.playerMints;
+        // AI 的开局薄荷始终沿用人格起始值，不随难度改变（无限人格仍为 ∞）
+        const aiMints = ai.mints;
 
         const line = [...SOLO_LOCATION_LINE];
         if (advanced !== null) line.push(advanced);
@@ -350,10 +390,10 @@ export const useMintGame = defineStore("mintGame", () => {
             turn: first,
             firstPlayer: first,
             pendingFirstPlayer: first,
-            player: { mints: PLAYER_START_MINTS, cards: [] },
+            player: { mints: playerMints, cards: playerCards },
             ai: {
-                mints: ai.mints ?? 0,
-                cards: [],
+                mints: aiMints ?? 0,
+                cards: aiCards,
                 persona: ai.id,
             } satisfies AiState,
             locations,
@@ -365,25 +405,64 @@ export const useMintGame = defineStore("mintGame", () => {
             forcedWinner: null,
             result: null,
             advancedNo: advanced,
+            difficulty: difficulty.id,
             playerPassed: false,
             aiPassed: false,
         };
         logId = 0;
         pushLog(
-            `第 1 轮开始：你（${PLAYER_START_MINTS} 薄荷）对阵 ${
+            `第 1 轮开始（难度：${difficulty.name}）：你（${playerMints} 薄荷）对阵 ${
                 ai.name
-            }（${ai.mints === null ? "∞" : ai.mints} 薄荷）。`,
+            }（${aiInfinite.value ? "∞" : aiMints} 薄荷）。`,
             "info",
         );
+        if (
+            difficulty.plans > 0 ||
+            difficulty.buildings > 0 ||
+            difficulty.aiPlans > 0 ||
+            difficulty.aiBuildings > 0
+        ) {
+            pushLog(
+                `难度预置：你 ${difficulty.plans} 张计划、${difficulty.buildings} 栋建筑；${ai.name} ${difficulty.aiPlans} 张计划、${difficulty.aiBuildings} 栋建筑。`,
+                "info",
+            );
+            for (const [label, cards] of [
+                ["你", playerCards],
+                [ai.name, aiCards],
+            ] as const) {
+                const built = cards.filter((card) => card.built);
+                const plans = cards.filter((card) => !card.built);
+                if (built.length) {
+                    pushLog(
+                        `${label}的建筑：${built
+                            .map((card) => planDef(card.no).name)
+                            .join("、")}`,
+                        "info",
+                    );
+                }
+                if (plans.length) {
+                    pushLog(
+                        `${label}的计划：${plans
+                            .map((card) => planDef(card.no).name)
+                            .join("、")}`,
+                        "info",
+                    );
+                }
+            }
+        }
         pushLog(
-            `先手：${first === "player" ? "你" : ai.name}。目标：先达到 ${WIN_SCORE} 分。`,
+            `先手：${first === "player" ? "你" : ai.name}。目标：先达到 ${difficulty.target} 分。`,
             "info",
         );
         save();
     }
 
     function restart() {
-        newGame(state.value.ai.persona, state.value.advancedNo);
+        newGame(
+            state.value.ai.persona,
+            state.value.advancedNo,
+            state.value.difficulty ?? DEFAULT_DIFFICULTY,
+        );
     }
 
     function resetToSetup() {
@@ -926,14 +1005,6 @@ export const useMintGame = defineStore("mintGame", () => {
                 costText: "",
             };
         }
-        if (state.value.playerPassed) {
-            return {
-                ok: false,
-                reason: "你已经跳过本轮",
-                cost: null,
-                costText: "",
-            };
-        }
         if (state.value.turn !== "player") {
             return {
                 ok: false,
@@ -1274,13 +1345,16 @@ export const useMintGame = defineStore("mintGame", () => {
         }
     }
 
+    /**
+     * 一次行动（放置）完成后：双方上一轮的「跳过」都作废，轮到对手行动。
+     * 跳过只是让出一次行动，之后对手行动完还会轮到自己；
+     * 只有连续跳过（你跳过 + 对手也跳过，中间无人放置）才结束本轮。
+     */
     function advanceTurn(actor: Owner) {
         if (state.value.phase !== "development") return;
-        if (actor === "player") {
-            state.value.turn = state.value.aiPassed ? "player" : "ai";
-        } else {
-            state.value.turn = state.value.playerPassed ? "ai" : "player";
-        }
+        state.value.playerPassed = false;
+        state.value.aiPassed = false;
+        state.value.turn = otherOwner(actor);
     }
 
     function place(no: number, choices: PlaceChoices = {}): ActionResult {
@@ -1314,8 +1388,9 @@ export const useMintGame = defineStore("mintGame", () => {
     function pass() {
         if (!canAct.value) return;
         state.value.playerPassed = true;
-        pushLog("你选择跳过。", "info");
+        pushLog("你选择跳过，让对手行动。", "info");
         if (state.value.aiPassed) {
+            // 双方都跳过（中间无人放置）：本轮结束，进入维护
             runMaintenance();
         } else {
             state.value.turn = "ai";
@@ -1485,17 +1560,17 @@ export const useMintGame = defineStore("mintGame", () => {
             );
         }
 
+        let acted = false;
+
         for (let step = 0; step < actions; step += 1) {
-            if (!isDevelopment.value || state.value.aiPassed) break;
+            if (!isDevelopment.value) break;
             const move = chooseAiMove(restrict);
             if (!move) {
-                state.value.aiPassed = true;
                 pushLog(`${ai.name}没有可用的地点，跳过。`, "warn");
                 break;
             }
             const check = resolveCost("ai", move.locationNo, move);
             if (!check.ok || check.cost === null) {
-                state.value.aiPassed = true;
                 pushLog(
                     `${ai.name}放弃行动（${check.reason}）。`,
                     "warn",
@@ -1503,10 +1578,7 @@ export const useMintGame = defineStore("mintGame", () => {
                 break;
             }
             const loc = findLocation(move.locationNo);
-            if (!loc) {
-                state.value.aiPassed = true;
-                break;
-            }
+            if (!loc) break;
             payMints("ai", check.cost);
             const filled = addSlot("ai", loc, check.cost, move);
             pushLog(
@@ -1516,21 +1588,28 @@ export const useMintGame = defineStore("mintGame", () => {
                 "warn",
             );
             applyEffect("ai", move.locationNo, move, check.cost);
+            acted = true;
             checkBankEmpty();
             if (state.value.phase === "ended") return;
         }
 
-        if (state.value.playerPassed && state.value.aiPassed) {
-            runMaintenance();
+        if (!acted) {
+            // AI 这一回合一次行动都没做出：视为跳过。
+            // 如果玩家刚才也跳过（中间没人放置），本轮结束进入维护。
+            state.value.aiPassed = true;
+            if (state.value.playerPassed) {
+                runMaintenance();
+                return;
+            }
+            state.value.turn = "player";
+            save();
             return;
         }
-        if (state.value.aiPassed) {
-            state.value.turn = "player";
-        } else if (state.value.playerPassed) {
-            state.value.turn = "ai";
-        } else {
-            state.value.turn = "player";
-        }
+
+        // AI 完成了它的回合行动：双方的「跳过」清零，重新轮到你行动
+        state.value.playerPassed = false;
+        state.value.aiPassed = false;
+        state.value.turn = "player";
         save();
     }
 
@@ -1597,12 +1676,12 @@ export const useMintGame = defineStore("mintGame", () => {
 
         let endReason: string | null = null;
         if (
-            playerScore.value >= WIN_SCORE ||
-            aiScore.value >= WIN_SCORE
+            playerScore.value >= targetScore.value ||
+            aiScore.value >= targetScore.value
         ) {
-            endReason = `有玩家达到 ${WIN_SCORE} 分`;
+            endReason = `有玩家达到 ${targetScore.value} 分`;
             pushLog(
-                `终局条件触发：有玩家达到 ${WIN_SCORE} 分。仍会结算完维护阶段。`,
+                `终局条件触发：有玩家达到 ${targetScore.value} 分。仍会结算完维护阶段。`,
                 "warn",
             );
         }
@@ -1672,12 +1751,12 @@ export const useMintGame = defineStore("mintGame", () => {
 
         if (
             !endReason &&
-            (playerScore.value >= WIN_SCORE ||
-                aiScore.value >= WIN_SCORE)
+            (playerScore.value >= targetScore.value ||
+                aiScore.value >= targetScore.value)
         ) {
-            endReason = `维护结算后达到 ${WIN_SCORE} 分`;
+            endReason = `维护结算后达到 ${targetScore.value} 分`;
             pushLog(
-                `维护结算后有玩家达到 ${WIN_SCORE} 分，游戏结束。`,
+                `维护结算后有玩家达到 ${targetScore.value} 分，游戏结束。`,
                 "warn",
             );
         }
@@ -1775,6 +1854,7 @@ export const useMintGame = defineStore("mintGame", () => {
         canAct,
         playerScore,
         aiScore,
+        targetScore,
         playerBuildings,
         aiBuildings,
         playerPlans,
@@ -1784,6 +1864,7 @@ export const useMintGame = defineStore("mintGame", () => {
         playerMintTotal,
         aiMintTotal,
         bank,
+        bankInfinite,
         aiMintsText,
         occupiedTargets,
         newGame,

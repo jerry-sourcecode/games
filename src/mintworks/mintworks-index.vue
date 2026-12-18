@@ -22,17 +22,21 @@ import {
 	type AiId,
 } from "./data/cards";
 import {
-	WIN_SCORE,
+	DIFFICULTIES,
 	builderCost,
 	cardPoints,
+	findDifficulty,
 	recycleGain,
 	supplierCost,
 } from "./game/rules";
+import type { DifficultyId } from "./game/types";
 import { useMintGame } from "./game/store";
 import type { CardInstance, PlaceChoices } from "./game/types";
 import { closeZoom, openZoom, zoomImage } from "./game/zoom";
 import MintAiPanel from "./component/MintAiPanel.vue";
+import MintAmount from "./component/MintAmount.vue";
 import MintLocationCard from "./component/MintLocationCard.vue";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import MintLog from "./component/MintLog.vue";
 import MintModal from "./component/MintModal.vue";
 import MintPlanCard from "./component/MintPlanCard.vue";
@@ -50,8 +54,24 @@ type SetupAdvanced = number | null | "random";
 
 const setupPersona = ref<SetupPersona>("rachael");
 const setupAdvanced = ref<SetupAdvanced>(null);
+const setupDifficulty = ref<DifficultyId>("normal");
 const advancedOptions = ADVANCED_LOCATION_CHOICES.map((no) => locationDef(no));
 const canResume = ref(false);
+
+/** 当前对局的难度（界面顶部展示用） */
+const difficultyDef = computed(() => findDifficulty(game.state.difficulty));
+const selectedDifficulty = computed(() => findDifficulty(setupDifficulty.value));
+
+/** 难度预览：AI 实际开局薄荷（始终按人格起始值，不随难度变化） */
+function difficultyAiMints(): string {
+	const persona =
+		setupPersona.value === "random"
+			? null
+			: aiDef(setupPersona.value as AiId);
+	if (!persona) return "按人格";
+	if (persona.mints === null) return "∞";
+	return `${persona.mints}`;
+}
 
 onMounted(() => {
 	canResume.value = game.hasSave();
@@ -73,7 +93,7 @@ const tempOwn = ref<string | null>(null);
 const tempSupply = ref<string | null>(null);
 
 const logShow = ref(false);
-const restartShow = ref(false);
+const exitShow = ref(false);
 const inspect = ref<{
 	card: CardInstance;
 	owner: "player" | "ai";
@@ -182,7 +202,8 @@ const statusText = computed(() => {
 	if (game.state.phase === "ended") return "对局已经结束";
 	if (game.state.phase === "setup") return "选择对手后开始";
 	if (aiThinking.value) return `${game.persona.name} 正在行动…`;
-	if (game.state.playerPassed) return "你已经跳过本轮，等待 AI 完成";
+	if (game.state.playerPassed)
+		return `你已跳过，等待 ${game.persona.name} 行动后轮到你`;
 	if (game.state.turn === "ai") return `${game.persona.name} 的回合`;
 	return "轮到你：选择地点放置工人，或跳过";
 });
@@ -222,8 +243,22 @@ function doPass() {
 function doRestart() {
 	closeZoom();
 	game.restart();
-	restartShow.value = false;
 	actionNo.value = null;
+}
+
+/** 退出弹窗：返回设置页（保留存档，可继续游戏） */
+function backToSetup() {
+	exitShow.value = false;
+	closeZoom();
+	actionNo.value = null;
+	game.resetToSetup();
+	canResume.value = game.hasSave();
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function goHome() {
+	exitShow.value = false;
+	emit("exit");
 }
 
 function pickRandom<T>(items: readonly T[]): T {
@@ -241,7 +276,7 @@ function startNewGame() {
 	const advancedNo = rolledAdvanced ?? (setupAdvanced.value as number | null);
 
 	closeZoom();
-	game.newGame(personaId, advancedNo);
+	game.newGame(personaId, advancedNo, setupDifficulty.value);
 
 	const parts: string[] = [];
 	if (rolledAi) parts.push(`对手 ${aiDef(personaId).name}`);
@@ -275,6 +310,10 @@ function cardPointsOf(card: CardInstance, cards: CardInstance[]) {
 	return cardPoints(card, cards);
 }
 
+/** AI 行动前 / 行动后的停顿（毫秒）：先让玩家看清轮到 AI，再让玩家看清 AI 刚做了什么 */
+const AI_BEFORE_MS = 520;
+const AI_AFTER_MS = 660;
+
 let aiToken = 0;
 async function runAiLoop() {
 	if (aiThinking.value) return;
@@ -288,17 +327,21 @@ async function runAiLoop() {
 	const token = ++aiToken;
 	aiThinking.value = true;
 	try {
-		while (
-			token === aiToken &&
-			game.state.phase === "development" &&
-			game.state.turn === "ai" &&
-			!game.state.aiPassed
+		// 行动前暂停
+		await wait(AI_BEFORE_MS);
+		if (token !== aiToken) return;
+		if (
+			game.state.phase !== "development" ||
+			game.state.turn !== "ai" ||
+			game.state.aiPassed
 		) {
-			await wait(440);
-			if (token !== aiToken) break;
-			game.aiTakeTurn();
-			await nextTick();
+			return;
 		}
+		game.aiTakeTurn();
+		await nextTick();
+		if (token !== aiToken) return;
+		// 行动后暂停：让玩家看清 AI 的落子与日志变化，再交还操作权
+		await wait(AI_AFTER_MS);
 	} finally {
 		if (token === aiToken) aiThinking.value = false;
 	}
@@ -347,13 +390,21 @@ onBeforeUnmount(() => {
 		<!-- 开局设置 -->
 		<div
 			v-if="game.state.phase === 'setup'"
-			class="relative mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 sm:px-6">
+			class="relative mx-auto flex h-dvh w-full max-w-5xl flex-col gap-4 overflow-y-auto px-4 py-4 [&>*]:shrink-0 sm:px-6">
 			<header class="flex items-center justify-between gap-3">
 				<BackHome />
-				<span
-					class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
-					单人模式
-				</span>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						@click="emit('exit')">
+						返回游戏主页
+					</button>
+					<span
+						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
+						单人模式
+					</span>
+				</div>
 			</header>
 
 			<section>
@@ -432,9 +483,10 @@ onBeforeUnmount(() => {
 										</p>
 									</div>
 									<span
-										class="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
-										<MintToken :size="11" />
-										{{ ai.mints === null ? "∞" : ai.mints }}
+										class="inline-flex shrink-0 items-center rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
+										<MintToken :size="11" />{{
+											ai.mints === null ? "∞" : ai.mints
+										}}
 									</span>
 								</div>
 								<p
@@ -453,6 +505,32 @@ onBeforeUnmount(() => {
 						</div>
 					</button>
 				</div>
+			</section>
+
+			<section>
+				<p
+					class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-white/80">
+					初始难度
+				</p>
+				<div class="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+					<button
+						v-for="diff in DIFFICULTIES"
+						:key="diff.id"
+						type="button"
+						class="rounded-xl border px-2 py-2 text-center text-[calc(13.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						:class="
+							setupDifficulty === diff.id
+								? 'border-emerald-300/70 bg-emerald-400/10 text-emerald-200'
+								: 'border-white/10 bg-white/[0.02] text-white/60 hover:border-white/25 hover:text-white/80'
+						"
+						@click="setupDifficulty = diff.id">
+						{{ diff.name }}
+					</button>
+				</div>
+				<p
+					class="mt-2 text-[calc(12px*var(--ui-fs))] leading-5 text-white/40">
+					{{ selectedDifficulty.desc }}
+				</p>
 			</section>
 
 			<section>
@@ -566,6 +644,15 @@ onBeforeUnmount(() => {
 
 				<div class="flex flex-wrap items-center gap-1.5">
 					<span
+						class="rounded-full border border-emerald-300/20 bg-emerald-400/[0.06] px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-emerald-200/70"
+						:title="difficultyDef.desc">
+						难度 {{ difficultyDef.name }}
+					</span>
+					<span
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/55 tabular-nums">
+						目标 {{ game.targetScore }} 分
+					</span>
+					<span
 						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/55 tabular-nums">
 						第 {{ game.state.round }} 轮
 					</span>
@@ -582,11 +669,10 @@ onBeforeUnmount(() => {
 						}}
 					</span>
 					<span
-						class="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
+						v-if="!game.bankInfinite"
+						class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
 						title="薄荷供应堆">
-						银行
-						<MintToken :size="12" />
-						{{ game.bank }}
+						银行<MintToken :size="12" />{{ game.bank }}
 					</span>
 					<button
 						type="button"
@@ -597,8 +683,8 @@ onBeforeUnmount(() => {
 					<button
 						type="button"
 						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-						@click="restartShow = true">
-						重开
+						@click="exitShow = true">
+						退出
 					</button>
 				</div>
 			</header>
@@ -662,10 +748,6 @@ onBeforeUnmount(() => {
 								class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-white/30 uppercase">
 								地点线
 							</p>
-							<p
-								class="hidden text-[calc(11.5px*var(--ui-fs))] text-white/25 sm:block">
-								AI 从最左端开始选择第一个可用地点
-							</p>
 						</div>
 						<div
 							class="grid grid-cols-2 gap-2 pb-1 sm:grid-cols-3 xl:grid-cols-4">
@@ -709,6 +791,7 @@ onBeforeUnmount(() => {
 										: 'cursor-not-allowed bg-white/10 text-white/30'
 								"
 								:disabled="!game.canAct || aiThinking"
+								title="跳过这次行动：对手行动后还会轮到你；双方都跳过才结束本轮"
 								@click="doPass">
 								跳过
 							</button>
@@ -754,7 +837,8 @@ onBeforeUnmount(() => {
 						费用
 						<MintText
 							v-if="actionCheck"
-							:text="actionCheck.costText" />
+							:text="actionCheck.costText"
+							:mints="game.state.player.mints" />
 						<template v-else>—</template>
 					</span>
 					<span
@@ -782,10 +866,6 @@ onBeforeUnmount(() => {
 
 				<!-- 供应商 -->
 				<div v-if="actionLoc.no === 3">
-					<p
-						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
-						选择一张计划；购买后立即从牌堆补 1 张。
-					</p>
 					<div class="flex flex-wrap gap-2">
 						<div
 							v-for="card in supplyCards"
@@ -836,12 +916,6 @@ onBeforeUnmount(() => {
 
 				<!-- 建筑工 -->
 				<div v-else-if="actionLoc.no === 4">
-					<p
-						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
-						选择一张未建成的计划，支付
-						{{ builderCost(game.state.player.cards) }}
-						<MintToken :size="12" /> 后翻面。
-					</p>
 					<div class="flex flex-wrap gap-2">
 						<div
 							v-for="card in playerPlans"
@@ -899,9 +973,9 @@ onBeforeUnmount(() => {
 								:selected="pickCard === card.uid"
 								:interactive="true" />
 							<p
-								class="mt-1 flex items-center justify-center gap-1 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
-								+{{ recycleGainOf(card) }}
-								<MintToken :size="11" />
+								class="mt-1 flex items-center justify-center text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
+								+{{ recycleGainOf(card)
+								}}<MintToken :size="11" />
 							</p>
 						</div>
 					</div>
@@ -1003,9 +1077,10 @@ onBeforeUnmount(() => {
 								">
 								{{ target.name }}
 								<span
-									class="ml-1 inline-flex items-center gap-0.5 text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
-									{{ target.cost }}
-									<MintToken :size="10" />
+									class="ml-1 inline-flex items-center text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
+									<MintAmount
+										:value="target.cost"
+										:size="10" />
 								</span>
 							</button>
 						</div>
@@ -1115,41 +1190,6 @@ onBeforeUnmount(() => {
 					</div>
 				</div>
 
-				<!-- 其他地点 -->
-				<div
-					v-else
-					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2.5">
-					<p
-						v-if="actionLoc.no === 1"
-						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得牌堆顶的 1 张计划（牌堆剩余
-						{{ game.state.deck.length }} 张）。
-					</p>
-					<p
-						v-else-if="actionLoc.no === 7"
-						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						拿取起始玩家标记（下轮先手），并获得 1
-						<MintToken :size="12" />。
-					</p>
-					<p
-						v-else-if="actionLoc.no === 6"
-						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得 3 <MintToken :size="12" />；{{
-							game.persona.name
-						}}获得 1 <MintToken :size="12" />。
-					</p>
-					<p
-						v-else-if="actionLoc.no === 5 || actionLoc.no === 2"
-						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						获得 2 <MintToken :size="12" />。
-					</p>
-					<p
-						v-else
-						class="text-[calc(13.5px*var(--ui-fs))] text-white/50">
-						<MintText :text="actionDef.effect" :size="12" />
-					</p>
-				</div>
-
 				<div
 					v-if="actionCheck && !actionCheck.ok"
 					class="rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-[calc(13px*var(--ui-fs))] text-amber-100/75">
@@ -1174,8 +1214,8 @@ onBeforeUnmount(() => {
 						:disabled="!canConfirm"
 						@click="confirmAction">
 						确认放置<template v-if="quote !== null">
-							· {{ quote }} <MintToken :size="12"
-						/></template>
+							· {{ quote }}<MintToken :size="12" />
+						</template>
 					</button>
 				</div>
 			</div>
@@ -1236,42 +1276,23 @@ onBeforeUnmount(() => {
 					<div class="flex flex-wrap gap-1.5">
 						<span
 							v-if="inspect.card.mints > 0"
-							class="inline-flex items-center gap-1 rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
-							卡上 {{ inspect.card.mints }}
-							<MintToken :size="11" />
+							class="inline-flex items-center rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
+							卡上 {{ inspect.card.mints
+							}}<MintToken :size="11" />
 						</span>
 					</div>
 				</div>
 			</div>
 		</MintModal>
 
-		<!-- 重开 -->
-		<MintModal
-			v-model:show="restartShow"
-			title="重新开始"
-			subtitle="当前进度会被丢弃，使用同一对手重新开始。"
-			max-width="420px">
-			<div class="flex flex-wrap items-center justify-end gap-2">
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="restartShow = false">
-					取消
-				</button>
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="emit('exit')">
-					返回介绍
-				</button>
-				<button
-					type="button"
-					class="rounded-full bg-rose-400 px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					@click="doRestart">
-					重新开始
-				</button>
-			</div>
-		</MintModal>
+		<!-- 退出确认 -->
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会保存在存档中，可随时从设置页继续。"
+			@cancel="exitShow = false"
+			@setup="backToSetup"
+			@home="goHome" />
 
 		<!-- 结算 -->
 		<MintModal
@@ -1298,10 +1319,9 @@ onBeforeUnmount(() => {
 						{{ game.playerScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 flex items-center gap-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
-						建筑 {{ game.playerBuildings }} ·
-						<MintToken :size="11" />
-						{{ game.playerMintTotal }}
+						class="mt-1 flex items-center text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.playerBuildings }} ·<MintToken
+							:size="11" />{{ game.playerMintTotal }}
 					</p>
 				</div>
 				<div
@@ -1315,10 +1335,10 @@ onBeforeUnmount(() => {
 						{{ game.aiScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 flex items-center gap-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
-						建筑 {{ game.aiBuildings }} ·
-						<MintToken :size="11" />
-						{{ game.aiInfinite ? "∞" : game.aiMintTotal }}
+						class="mt-1 flex items-center text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						建筑 {{ game.aiBuildings }} ·<MintToken :size="11" />{{
+							game.aiInfinite ? "∞" : game.aiMintTotal
+						}}
 					</p>
 				</div>
 			</div>
@@ -1343,7 +1363,7 @@ onBeforeUnmount(() => {
 					type="button"
 					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					@click="emit('exit')">
-					返回介绍
+					返回游戏主页
 				</button>
 				<button
 					type="button"

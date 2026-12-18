@@ -60,9 +60,8 @@ const portrait = computed(() => aiImage(props.persona.no));
 
 		<div class="mt-1.5 flex items-center gap-1.5">
 			<span
-				class="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/65 tabular-nums">
-				<MintToken :size="12" />
-				{{ mintsText }}
+				class="inline-flex items-center rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/65 tabular-nums">
+				<MintToken :size="12" />{{ mintsText }}
 			</span>
 			<span
 				class="rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/90 tabular-nums">
@@ -110,7 +109,11 @@ const portrait = computed(() => aiImage(props.persona.no));
 				v-for="card in unbuilt"
 				:key="card.uid"
 				class="w-10">
-				<MintPlanCard :card="card" size="xs" hidden />
+				<MintPlanCard
+					:card="card"
+					size="xs"
+					interactive
+					@pick="emit('inspect', card)" />
 			</div>
 		</div>
 

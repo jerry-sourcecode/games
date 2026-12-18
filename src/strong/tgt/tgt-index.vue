@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { NSlider, useDialog, useMessage } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
@@ -30,7 +31,8 @@ const game = useTgtGame();
 const message = useMessage();
 const dialog = useDialog();
 
-const emit = defineEmits<{ playing: [boolean] }>();
+const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
+const exitShow = ref(false);
 
 watch(
 	() => game.notice,
@@ -103,22 +105,18 @@ onMounted(() => {
 	game.refreshSave();
 });
 
-function restart() {
-	dialog.warning({
-		title: "重开一局？",
-		content: "当前进度会丢失（存档也会清除）。",
-		positiveText: "重开",
-		negativeText: "取消",
-		onPositiveClick: () => {
-			game.newGame({
-				hero: game.heroNo,
-				scion: game.scionNo,
-				primus: [...game.primusNos],
-				tactic: game.tacticNo,
-				rank: game.rank,
-			});
-		},
-	});
+/** 退出弹窗：返回设置页（保留存档） */
+function exitToSetup() {
+	exitShow.value = false;
+	selectedDice.value = [];
+	game.refreshSave();
+	started.value = false;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function exitToHome() {
+	exitShow.value = false;
+	emit("exit");
 }
 
 /* ---------- 通用 ---------- */
@@ -532,8 +530,8 @@ function useItem(uid: string) {
 						<button
 							type="button"
 							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))]"
-							@click="restart">
-							重开
+							@click="exitShow = true">
+							退出
 						</button>
 					</div>
 				</div>
@@ -1432,76 +1430,11 @@ function useItem(uid: string) {
 						</div>
 					</section>
 
-					<!-- 右：头目 + 影响 + 库存 + 日志 -->
+					<!-- 右：库存 + 战术 + 消耗 + 头目 + 影响 + 日志 -->
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
 						<div
 							class="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-							<!-- 头目 -->
-							<div
-								class="rounded-xl border border-rose-400/40 bg-rose-500/10 p-2.5">
-								<p
-									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-rose-200/70">
-									头目 · {{ game.scion.name }}
-								</p>
-								<div
-									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
-									<img
-										:src="scionRulesImage(game.scion.no)"
-										alt=""
-										class="block w-full" />
-									<ZoomBadge
-										@zoom="
-											zoom = scionRulesImage(
-												game.scion.no,
-											)
-										" />
-								</div>
-								<p
-									v-if="game.scionKeptCards.length"
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-amber-200">
-									头目旁观战牌：{{
-										game.scionKeptCards.length
-									}}
-									张
-								</p>
-								<p
-									v-if="game.scionStore.length"
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-fuchsia-200">
-									头目上方骰子：{{ game.scionStore.length }}
-									颗
-								</p>
-							</div>
-
-							<!-- 头目影响牌堆 -->
-							<div
-								class="rounded-xl border border-amber-400/30 bg-amber-400/[0.07] p-2.5">
-								<p
-									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-amber-200/70">
-									头目影响 · {{ game.influenceCount }} 点
-								</p>
-								<div class="mt-1 flex flex-wrap gap-1">
-									<span
-										v-for="entry in influenceGroups"
-										:key="entry.no"
-										class="rounded bg-black/30 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60"
-										:title="`${entry.points} 点头目影响`">
-										{{
-											getConflict(entry.no)?.name ??
-											entry.no
-										}}
-										<span class="text-amber-200/80"
-											>×{{ entry.points }}</span
-										>
-									</span>
-									<span
-										v-if="!game.influenceCount"
-										class="text-[calc(13px*var(--ui-fs))] text-white/25">
-										还没有卡牌
-									</span>
-								</div>
-							</div>
-
 							<!-- 库存 -->
 							<div
 								class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
@@ -1648,6 +1581,71 @@ function useItem(uid: string) {
 									</span>
 								</div>
 							</div>
+
+							<!-- 头目 -->
+							<div
+								class="rounded-xl border border-rose-400/40 bg-rose-500/10 p-2.5">
+								<p
+									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-rose-200/70">
+									头目 · {{ game.scion.name }}
+								</p>
+								<div
+									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
+									<img
+										:src="scionRulesImage(game.scion.no)"
+										alt=""
+										class="block w-full" />
+									<ZoomBadge
+										@zoom="
+											zoom = scionRulesImage(
+												game.scion.no,
+											)
+										" />
+								</div>
+								<p
+									v-if="game.scionKeptCards.length"
+									class="mt-1 text-[calc(13px*var(--ui-fs))] text-amber-200">
+									头目旁观战牌：{{
+										game.scionKeptCards.length
+									}}
+									张
+								</p>
+								<p
+									v-if="game.scionStore.length"
+									class="mt-1 text-[calc(13px*var(--ui-fs))] text-fuchsia-200">
+									头目上方骰子：{{ game.scionStore.length }}
+									颗
+								</p>
+							</div>
+
+							<!-- 头目影响牌堆 -->
+							<div
+								class="rounded-xl border border-amber-400/30 bg-amber-400/[0.07] p-2.5">
+								<p
+									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-amber-200/70">
+									头目影响 · {{ game.influenceCount }} 点
+								</p>
+								<div class="mt-1 flex flex-wrap gap-1">
+									<span
+										v-for="entry in influenceGroups"
+										:key="entry.no"
+										class="rounded bg-black/30 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60"
+										:title="`${entry.points} 点头目影响`">
+										{{
+											getConflict(entry.no)?.name ??
+											entry.no
+										}}
+										<span class="text-amber-200/80"
+											>×{{ entry.points }}</span
+										>
+									</span>
+									<span
+										v-if="!game.influenceCount"
+										class="text-[calc(13px*var(--ui-fs))] text-white/25">
+										还没有卡牌
+									</span>
+								</div>
+							</div>
 						</div>
 
 						<!-- 日志 -->
@@ -1672,6 +1670,14 @@ function useItem(uid: string) {
 		</div>
 
 		<DiceTable v-if="started" />
+
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时从设置页继续。"
+			@cancel="exitShow = false"
+			@setup="exitToSetup"
+			@home="exitToHome" />
 
 		<div
 			v-if="zoom"

@@ -8,6 +8,7 @@ import {
 	useTemplateRef,
 	watch,
 } from "vue";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import SprawlBoard from "./component/SprawlBoard.vue";
 import SprawlHand from "./component/SprawlHand.vue";
 import SprawlObjectivePanel from "./component/SprawlObjectivePanel.vue";
@@ -17,7 +18,8 @@ import { useSprawlGame } from "./game/store";
 import { scoreDetailOf } from "./game/score";
 import { ZONE_NAME, type Zone } from "./game/types";
 
-const emit = defineEmits<{ exit: [] }>();
+const emit = defineEmits<{ exit: []; setup: [] }>();
+const exitShow = ref(false);
 
 const game = useSprawlGame();
 const record = useSprawlRecord();
@@ -378,8 +380,8 @@ onBeforeUnmount(() => {
 				<button
 					type="button"
 					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="restart">
-					重开
+					@click="exitShow = true">
+					退出
 				</button>
 			</div>
 		</header>
@@ -606,5 +608,18 @@ onBeforeUnmount(() => {
 				</div>
 			</div>
 		</Teleport>
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时从设置页继续。"
+			@cancel="exitShow = false"
+			@setup="
+				exitShow = false;
+				emit('setup');
+			"
+			@home="
+				exitShow = false;
+				emit('exit');
+			" />
 	</div>
 </template>

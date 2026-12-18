@@ -2,6 +2,13 @@ import type { AiId } from "../data/cards";
 
 export type Owner = "player" | "ai";
 export type Phase = "setup" | "development" | "maintenance" | "ended";
+/** 初始难度：初学者 / 普通 / 提高 / 进阶 / 大师 */
+export type DifficultyId =
+    | "beginner"
+    | "normal"
+    | "improved"
+    | "advanced"
+    | "master";
 export type LogTone = "info" | "good" | "bad" | "warn";
 export type GameResult = "win" | "lose" | "draw";
 
@@ -70,6 +77,8 @@ export interface MintState {
     forcedWinner: Owner | null;
     result: GameResult | null;
     advancedNo: number | null;
+    /** 本局采用的初始难度（老存档缺省按普通处理） */
+    difficulty?: DifficultyId;
     playerPassed: boolean;
     aiPassed: boolean;
 }

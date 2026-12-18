@@ -82,6 +82,13 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 	return rows.sort((a, b) => b.time - a.time);
 });
 
+/** 从模组内退出到游戏主页（玩法介绍） */
+function backToHome() {
+	moduleId.value = null;
+	playing.value = false;
+	started.value = false;
+}
+
 const recordColumns = [
 	{
 		title: "时间",
@@ -256,6 +263,14 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 								</p>
 							</button>
 						</div>
+						<div class="mt-4 flex justify-end">
+							<button
+								type="button"
+								class="rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+								@click="backToHome">
+								返回游戏主页
+							</button>
+						</div>
 					</div>
 				</section>
 				<section
@@ -264,11 +279,16 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 					:class="playing ? 'h-full' : ''">
 					<StrongIndex
 						v-if="moduleId === 'solar'"
-						@playing="playing = $event" />
+						@playing="playing = $event"
+						@exit="backToHome" />
 					<TmbIndex
 						v-else-if="moduleId === 'tmb'"
-						@playing="playing = $event" />
-					<TgtIndex v-else @playing="playing = $event" />
+						@playing="playing = $event"
+						@exit="backToHome" />
+					<TgtIndex
+						v-else
+						@playing="playing = $event"
+						@exit="backToHome" />
 				</section>
 			</main>
 		</div>

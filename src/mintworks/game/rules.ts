@@ -1,5 +1,5 @@
 import { planDef, type AiDef, type PlanType } from "../data/cards";
-import type { CardInstance } from "../game/types";
+import type { CardInstance, DifficultyId } from "../game/types";
 
 /** 游戏中共有 30 个薄荷指示物 */
 export const MINT_TOTAL = 30;
@@ -9,6 +9,92 @@ export const SOLO_SUPPLY_SIZE = 2;
 export const WIN_SCORE = 7;
 /** 单人模式玩家起始薄荷 */
 export const PLAYER_START_MINTS = 4;
+
+/* ------------------------------------------------------------ 初始难度 */
+
+export interface DifficultyDef {
+    id: DifficultyId;
+    name: string;
+    /** 界面上的简短说明 */
+    desc: string;
+    /** 玩家开局已经拥有的计划卡（未翻面）张数 */
+    plans: number;
+    /** 玩家开局已经建成的建筑张数 */
+    buildings: number;
+    /** AI 开局已经拥有的计划卡（未翻面）张数 */
+    aiPlans: number;
+    /** AI 开局已经建成的建筑张数 */
+    aiBuildings: number;
+    /** 玩家开局薄荷（AI 薄荷始终沿用人格起始值，不随难度改变） */
+    playerMints: number;
+    /** 双方共同的胜利分数目标 */
+    target: number;
+}
+
+export const DIFFICULTIES: DifficultyDef[] = [
+    {
+        id: "beginner",
+        name: "初学者",
+        desc: "你预置 1 栋建筑，目标降为 5 分。",
+        plans: 0,
+        buildings: 1,
+        aiPlans: 0,
+        aiBuildings: 0,
+        playerMints: 4,
+        target: 5,
+    },
+    {
+        id: "normal",
+        name: "普通",
+        desc: "标准开局：无预置，目标 7 分。",
+        plans: 0,
+        buildings: 0,
+        aiPlans: 0,
+        aiBuildings: 0,
+        playerMints: PLAYER_START_MINTS,
+        target: WIN_SCORE,
+    },
+    {
+        id: "improved",
+        name: "提高",
+        desc: "你少 1 枚薄荷（3 枚），目标升为 8 分。",
+        plans: 0,
+        buildings: 0,
+        aiPlans: 0,
+        aiBuildings: 0,
+        playerMints: 3,
+        target: 8,
+    },
+    {
+        id: "advanced",
+        name: "进阶",
+        desc: "你多 1 枚薄荷（5 枚），AI 预置 1 栋建筑，目标升为 10 分。",
+        plans: 0,
+        buildings: 0,
+        aiPlans: 0,
+        aiBuildings: 1,
+        playerMints: 5,
+        target: 10,
+    },
+    {
+        id: "master",
+        name: "大师",
+        desc: "你少 1 枚薄荷（3 枚），AI 预置 1 张计划与 1 栋建筑，目标升为 12 分。",
+        plans: 0,
+        buildings: 0,
+        aiPlans: 1,
+        aiBuildings: 1,
+        playerMints: 3,
+        target: 12,
+    },
+];
+
+export const DEFAULT_DIFFICULTY: DifficultyId = "normal";
+
+export const findDifficulty = (
+    id: DifficultyId | string | null | undefined,
+): DifficultyDef =>
+    DIFFICULTIES.find((item) => item.id === id) ?? DIFFICULTIES[1]!;
 
 export function hasBuilt(cards: CardInstance[], planNo: number): boolean {
     return cards.some((card) => card.built && card.no === planNo);

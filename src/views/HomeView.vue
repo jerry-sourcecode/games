@@ -5,6 +5,7 @@ import ChromaGrid from "@/components/ChromaGrid.vue";
 import CloudPanel from "@/cloud/cloud-panel.vue";
 import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
+import { ironHelmGame } from "@/ironhelm/data/ironhelmGame";
 import { mintworksGame } from "@/mintworks/data/mintworksGame";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
@@ -92,6 +93,17 @@ const games: GameItem[] = [
 		borderColor: strongGame.accent,
 		gradient: strongGame.gradient,
 		url: "/strong",
+	},
+	{
+		image: ironHelmGame.cover,
+		title: ironHelmGame.name,
+		subtitle: ironHelmGame.tagline,
+		tags: ironHelmGame.tags,
+		status: ironHelmGame.status,
+		cta: "开始游戏",
+		borderColor: ironHelmGame.accent,
+		gradient: ironHelmGame.gradient,
+		url: "/ironhelm",
 	},
 ];
 

@@ -81,7 +81,8 @@ export interface PalmSaveFile {
 export const PALM_SAVE_KEY = "palm-island:save";
 export const PALM_SETTINGS_KEY = "palm-island:settings";
 /** 存档格式版本；数据结构变动时递增，旧存档会被丢弃 */
-const SAVE_VERSION = 5;
+export const PALM_SAVE_VERSION = 5;
+const SAVE_VERSION = PALM_SAVE_VERSION;
 
 export const DEFAULT_SETTINGS: PalmSettings = {
     starter: false,
@@ -228,7 +229,8 @@ export function isState(value: unknown): value is PalmState {
 function isSaveFile(value: unknown): value is PalmSaveFile {
     if (!value || typeof value !== "object") return false;
     const file = value as Partial<PalmSaveFile>;
-    if (file.version !== SAVE_VERSION) return false;
+    // 兼容旧版本（v4）存档：导出端曾长期写入 4，结构由 isState 逐项校验
+    if (file.version !== SAVE_VERSION && file.version !== 4) return false;
     if (!Array.isArray(file.steps) || file.steps.length < 1) return false;
     if (file.steps.length > 500) return false;
     return file.steps.every(

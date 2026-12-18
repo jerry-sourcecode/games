@@ -1,6 +1,7 @@
 ﻿<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useCloudSave } from "@/cloud/store";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import PalmCardArea from "./component/palm-card-area.vue";
 import PalmCost from "./component/palm-cost.vue";
 import PalmModal from "./component/palm-modal.vue";
@@ -47,10 +48,10 @@ const emit = defineEmits<{ exit: [] }>();
 const palm = usePalm();
 const palmSave = usePalmSave();
 const cloud = useCloudSave();
-/** 重开确认框 */
-const restartConfirm = ref(false);
-/** 新局设置框 */
-const settingsShow = ref(false);
+/** 是否已进入对局（false 时显示开局设置页） */
+const started = ref(false);
+const resumable = ref(false);
+const exitShow = ref(false);
 /** 开局补给开关（写入本地设置，下次新局沿用） */
 const starterOption = ref(false);
 /** 村民扩展开关 */
@@ -547,7 +548,29 @@ function closeSheet() {
 	picked.value = [];
 }
 
-function restart() {
+/** 进入对局后等 DOM 就绪再测量棋盘 */
+function enterStarted() {
+	started.value = true;
+	void nextTick(() => {
+		measure();
+		if (!observer) {
+			observer = new ResizeObserver(measure);
+			window.addEventListener("resize", measure);
+		}
+		if (boardRef.value) observer.observe(boardRef.value);
+	});
+}
+
+/** 设置页：记住当前选项并开始新局 */
+function startFromSetup() {
+	palmSave.saveSettings({
+		starter: starterOption.value,
+		villagers: villagerOption.value,
+		achievements: [...achievementOption.value],
+		peekAll: peekAllOption.value,
+		orders: orderOption.value,
+	});
+	cloud.markDirty();
 	palm.start({
 		starter: starterOption.value,
 		villagers: villagerOption.value,
@@ -559,37 +582,49 @@ function restart() {
 	closeOrderSheet();
 	peekShow.value = false;
 	previewIndex.value = null;
-	restartConfirm.value = false;
-	settingsShow.value = false;
 	palmSave.clear();
+	enterStarted();
 }
 
-/** 打开新局设置框；已进行过回合时先确认丢弃进度 */
-function openNewGame(force = false) {
-	if (!force && palm.turn > 0 && !palm.gameOver) {
-		restartConfirm.value = true;
+/** 结算页「再来一局」：回到设置页重新选择开局设置 */
+function showSetupFromResult() {
+	resumable.value = false;
+	started.value = false;
+}
+
+/** 设置页：继续已有存档 */
+function continueGame() {
+	palm.applySettings({ peekAll: palmSave.settings.peekAll });
+	const saved = palmSave.load();
+	if (!saved || !palm.importSave(saved)) {
+		resumable.value = false;
 		return;
 	}
-	restartConfirm.value = false;
-	starterOption.value = palmSave.settings.starter;
-	villagerOption.value = palmSave.settings.villagers;
-	achievementOption.value = [...(palmSave.settings.achievements ?? [])];
-	peekAllOption.value = palmSave.settings.peekAll;
-	orderOption.value = palmSave.settings.orders;
-	settingsShow.value = true;
+	resumable.value = false;
+	enterStarted();
 }
 
-/** 设置框里确认开新局：记住设置并重开 */
-function startNewGame() {
-	palmSave.saveSettings({
-		starter: starterOption.value,
-		villagers: villagerOption.value,
-		achievements: [...achievementOption.value],
-		peekAll: peekAllOption.value,
-		orders: orderOption.value,
-	});
-	cloud.markDirty();
-	restart();
+/** 退出弹窗：返回设置页（保留当前进度，可继续游戏） */
+function backToSetup() {
+	exitShow.value = false;
+	closeSheet();
+	closeOrderSheet();
+	peekShow.value = false;
+	previewIndex.value = null;
+	if (!palm.gameOver && palm.deck.length) {
+		palmSave.save(palm.exportSave());
+		cloud.markDirty();
+		resumable.value = true;
+	} else {
+		resumable.value = false;
+	}
+	started.value = false;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function goHome() {
+	exitShow.value = false;
+	saveAndExit();
 }
 
 const canDiscard = computed(
@@ -649,7 +684,7 @@ function measure() {
 let observer: ResizeObserver | undefined;
 
 onMounted(async () => {
-	// 先等云存档拉取完成，再用本地数据初始化这一局
+	// 先等云存档拉取完成，再读取本地设置与存档状态（不自动进入对局）
 	await cloud.ready();
 	palmSave.loadSettings();
 	starterOption.value = palmSave.settings.starter;
@@ -657,24 +692,8 @@ onMounted(async () => {
 	achievementOption.value = [...(palmSave.settings.achievements ?? [])];
 	peekAllOption.value = palmSave.settings.peekAll;
 	orderOption.value = palmSave.settings.orders;
-	// 有存档就接着上局，否则开新局并让玩家选择开局设置
-	const saved = palmSave.load();
-	// 显示类设置不存进对局存档，恢复后要同步到运行中的 store
 	palm.applySettings({ peekAll: palmSave.settings.peekAll });
-	if (!saved || !palm.importSave(saved)) {
-		palm.start({
-			starter: starterOption.value,
-			villagers: villagerOption.value,
-			achievements: [...achievementOption.value],
-			peekAll: peekAllOption.value,
-			orders: orderOption.value,
-		});
-		settingsShow.value = true;
-	}
-	measure();
-	observer = new ResizeObserver(measure);
-	if (boardRef.value) observer.observe(boardRef.value);
-	window.addEventListener("resize", measure);
+	resumable.value = Boolean(palmSave.load());
 });
 
 onBeforeUnmount(() => {
@@ -730,6 +749,222 @@ function saveAndExit() {
 
 <template>
 	<div class="relative">
+		<!-- 开局设置 -->
+		<div v-if="!started" class="mx-auto max-w-3xl px-1 py-2">
+			<div class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+				<p
+					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-sky-200/60">
+					棕榈岛
+				</p>
+				<h1
+					class="mt-1 text-[calc(22px*var(--ui-fs))] font-semibold text-white">
+					开局设置
+				</h1>
+				<p
+					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					在有限回合里发展村庄：选好规则选项后开始新局，或继续上一次的进度。
+				</p>
+
+				<div
+					v-if="resumable"
+					class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] px-3.5 py-2.5">
+					<div>
+						<p
+							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-amber-100">
+							有一局未完成的存档
+						</p>
+						<p
+							class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+							可以继续上次的村庄，或直接开始新的一局。
+						</p>
+					</div>
+					<button
+						type="button"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="continueGame">
+						继续游戏
+					</button>
+				</div>
+
+				<div
+					class="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+					<p
+						class="text-[calc(13px*var(--ui-fs))] font-medium text-white/75">
+						新局设置
+					</p>
+					<p
+						class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/35">
+						以下选项会保存在本地，之后的新局沿用。
+					</p>
+					<div class="mt-2">
+			<label
+				class="flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+				:class="
+					starterOption
+						? 'border-sky-400/45 bg-sky-400/[0.08]'
+						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+				">
+				<input
+					v-model="starterOption"
+					type="checkbox"
+					class="mt-0.5 h-4 w-4 shrink-0 accent-sky-400" />
+				<span class="min-w-0">
+					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						开局携带额外资源
+					</span>
+					<span
+						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+						这些资源只在本轮（第 1 轮）有效，进入第 2
+						轮即作废。它们不占用已储存资源的位置，支付时优先扣除。
+					</span>
+					<span class="mt-1.5 flex items-center gap-1.5">
+						<PalmResources :items="STARTER_BONUS" size="xs" />
+					</span>
+				</span>
+			</label>
+
+			<label
+				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+				:class="
+					villagerOption
+						? 'border-violet-400/45 bg-violet-400/[0.08]'
+						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+				">
+				<input
+					v-model="villagerOption"
+					type="checkbox"
+					class="mt-0.5 h-4 w-4 shrink-0 accent-violet-400" />
+				<span class="min-w-0">
+					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						启用村民卡
+					</span>
+					<span
+						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+						每局从 7 张村民里随机抽 3
+						张洗入牌库。用「旋转」付钱招募，村民面提供 ★
+						与可发动的技能；村民卡只有招募面与村民面两个朝向。
+					</span>
+				</span>
+			</label>
+
+			<label
+				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+				:class="
+					orderOption
+						? 'border-amber-400/45 bg-amber-400/[0.08]'
+						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+				">
+				<input
+					v-model="orderOption"
+					type="checkbox"
+					class="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
+				<span class="min-w-0">
+					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						启用订单
+					</span>
+					<span
+						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+						开局生成 4 张随机订单：第 3 轮（2 个资源，+1★）、第 5
+						轮（3 个，+2★）、第 7–8 轮（4 个 +4★ / 5 个
+						+6★）。提交不消耗行动，只花已储存的资源。
+					</span>
+				</span>
+			</label>
+
+			<div
+				class="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						功绩卡
+					</span>
+					<span class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+						已选 {{ achievementOption.length }} / 9
+					</span>
+				</div>
+				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+					勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
+				</p>
+				<div class="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
+					<label
+						v-for="no in achievementNos"
+						:key="no"
+						class="flex cursor-pointer items-start gap-2 rounded-xl border px-2 py-1.5 transition-colors"
+						:class="
+							achievementOption.includes(no)
+								? 'border-amber-400/45 bg-amber-400/[0.08]'
+								: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+						">
+						<input
+							:checked="achievementOption.includes(no)"
+							type="checkbox"
+							class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-amber-400"
+							@change="toggleAchievement(no)" />
+						<span class="min-w-0">
+							<span
+								class="block text-[calc(12px*var(--ui-fs))] font-medium text-white/80">
+								{{
+									labelOf({
+										cardNo: no,
+										source: "achievement",
+									})
+								}}
+							</span>
+							<span
+								class="mt-0.5 block text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
+								<PalmRichText :value="ACHIEVEMENT_HINT[no]" />
+							</span>
+						</span>
+					</label>
+				</div>
+			</div>
+
+			<label
+				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+				:class="
+					peekAllOption
+						? 'border-emerald-400/45 bg-emerald-400/[0.08]'
+						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+				">
+				<input
+					:checked="peekAllOption"
+					type="checkbox"
+					class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400"
+					@change="
+						setPeekAll(($event.target as HTMLInputElement).checked)
+					" />
+				<span class="min-w-0">
+					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						显示完整牌库顺序
+					</span>
+					<span
+						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+						开启后「牌库顶」按钮会展示整副牌的先后顺序，而不是只看牌库顶
+						3 张。会让游戏变简单，按需开启。改动立即生效。
+					</span>
+				</span>
+			</label>
+					</div>
+				</div>
+
+				<div class="mt-4 flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						class="rounded-full px-5 py-2 text-[calc(14px*var(--ui-fs))] font-semibold text-[#031420] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						style="background: #38bdf8"
+						@click="startFromSetup">
+						开始游戏
+					</button>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						@click="emit('exit')">
+						返回游戏主页
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<template v-if="started">
 		<header
 			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur">
 			<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
@@ -788,15 +1023,9 @@ function saveAndExit() {
 				</button>
 				<button
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-					@click="openNewGame()">
-					重开
-				</button>
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-					@click="saveAndExit">
-					{{ palm.gameOver ? "退出" : "存档并退出" }}
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+					@click="exitShow = true">
+					退出
 				</button>
 			</div>
 		</header>
@@ -1260,6 +1489,8 @@ function saveAndExit() {
 				</section>
 			</aside>
 		</div>
+
+		</template>
 
 		<!-- 朝向预览 -->
 		<PalmModal
@@ -1799,204 +2030,11 @@ function saveAndExit() {
 			</div>
 		</PalmModal>
 
-		<!-- 重开确认 -->
-		<PalmModal
-			:show="restartConfirm"
-			title="重新开始？"
-			:subtitle="`当前进行到第 ${palm.round} 轮、第 ${palm.turn} 回合，重新开始会丢弃这局进度。`"
-			max-width="460px"
-			@update:show="restartConfirm = false">
-			<div class="flex items-center justify-end gap-2">
-				<button
-					type="button"
-					class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="restartConfirm = false">
-					继续这局
-				</button>
-				<button
-					type="button"
-					class="rounded-full bg-rose-400 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-rose-950 transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					@click="openNewGame(true)">
-					丢弃并重开
-				</button>
-			</div>
-		</PalmModal>
-
-		<!-- 新局设置 -->
-		<PalmModal
-			:show="settingsShow"
-			title="新的一局"
-			subtitle="开局设置会保存在本地，之后的新局沿用。"
-			max-width="640px"
-			@update:show="settingsShow = false">
-			<label
-				class="flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					starterOption
-						? 'border-sky-400/45 bg-sky-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="starterOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-sky-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						开局携带额外资源
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						这些资源只在本轮（第 1 轮）有效，进入第 2
-						轮即作废。它们不占用已储存资源的位置，支付时优先扣除。
-					</span>
-					<span class="mt-1.5 flex items-center gap-1.5">
-						<PalmResources :items="STARTER_BONUS" size="xs" />
-					</span>
-				</span>
-			</label>
-
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					villagerOption
-						? 'border-violet-400/45 bg-violet-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="villagerOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-violet-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						启用村民卡
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						每局从 7 张村民里随机抽 3
-						张洗入牌库。用「旋转」付钱招募，村民面提供 ★
-						与可发动的技能；村民卡只有招募面与村民面两个朝向。
-					</span>
-				</span>
-			</label>
-
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					orderOption
-						? 'border-amber-400/45 bg-amber-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="orderOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						启用订单
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						开局生成 4 张随机订单：第 3 轮（2 个资源，+1★）、第 5
-						轮（3 个，+2★）、第 7–8 轮（4 个 +4★ / 5 个
-						+6★）。提交不消耗行动，只花已储存的资源。
-					</span>
-				</span>
-			</label>
-
-			<div
-				class="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-				<div class="flex items-center justify-between gap-2">
-					<span class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						功绩卡
-					</span>
-					<span class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
-						已选 {{ achievementOption.length }} / 9
-					</span>
-				</div>
-				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-					勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
-				</p>
-				<div class="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
-					<label
-						v-for="no in achievementNos"
-						:key="no"
-						class="flex cursor-pointer items-start gap-2 rounded-xl border px-2 py-1.5 transition-colors"
-						:class="
-							achievementOption.includes(no)
-								? 'border-amber-400/45 bg-amber-400/[0.08]'
-								: 'border-white/10 bg-white/[0.02] hover:border-white/25'
-						">
-						<input
-							:checked="achievementOption.includes(no)"
-							type="checkbox"
-							class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-amber-400"
-							@change="toggleAchievement(no)" />
-						<span class="min-w-0">
-							<span
-								class="block text-[calc(12px*var(--ui-fs))] font-medium text-white/80">
-								{{
-									labelOf({
-										cardNo: no,
-										source: "achievement",
-									})
-								}}
-							</span>
-							<span
-								class="mt-0.5 block text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
-								<PalmRichText :value="ACHIEVEMENT_HINT[no]" />
-							</span>
-						</span>
-					</label>
-				</div>
-			</div>
-
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					peekAllOption
-						? 'border-emerald-400/45 bg-emerald-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					:checked="peekAllOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400"
-					@change="
-						setPeekAll(($event.target as HTMLInputElement).checked)
-					" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						显示完整牌库顺序
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						开启后「牌库顶」按钮会展示整副牌的先后顺序，而不是只看牌库顶
-						3 张。会让游戏变简单，按需开启。改动立即生效。
-					</span>
-				</span>
-			</label>
-
-			<div class="mt-4 flex items-center justify-end gap-2">
-				<button
-					type="button"
-					class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="settingsShow = false">
-					取消
-				</button>
-				<button
-					type="button"
-					class="rounded-full px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					style="background: #38bdf8"
-					@click="startNewGame">
-					开始新局
-				</button>
-			</div>
-		</PalmModal>
 
 		<!-- 结算 -->
 		<Transition name="sheet">
 			<div
-				v-if="palm.gameOver"
+				v-if="palm.gameOver && started"
 				class="fixed inset-0 z-50 grid place-items-center bg-black/70 px-5 backdrop-blur-sm">
 				<div
 					class="w-[min(92vw,420px)] rounded-3xl border border-white/10 bg-[#0b1220] p-6 text-center">
@@ -2038,7 +2076,7 @@ function saveAndExit() {
 							type="button"
 							class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 							style="background: #38bdf8"
-							@click="openNewGame(true)">
+							@click="showSetupFromResult">
 							再来一局
 						</button>
 						<button
@@ -2051,6 +2089,15 @@ function saveAndExit() {
 				</div>
 			</div>
 		</Transition>
+
+		<!-- 退出确认 -->
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时从设置页继续。"
+			@cancel="exitShow = false"
+			@setup="backToSetup"
+			@home="goHome" />
 	</div>
 </template>
 

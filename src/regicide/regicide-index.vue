@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import BackHome from "@/components/BackHome.vue";
+import GameExitDialog from "@/components/GameExitDialog.vue";
 import { ENEMY_TOTAL, HAND_LIMIT, JESTER_ART, SUIT_META } from "./data/rules";
 import { buildCardHint, type CardHint } from "./data/cardHint";
 import BattleLog from "./component/BattleLog.vue";
@@ -14,11 +15,48 @@ import { useRegicideGame } from "./game/regicideStore";
 
 const emit = defineEmits<{ exit: [] }>();
 
+
 const game = useRegicideGame();
 
 const discardShow = ref(false);
 const logShow = ref(false);
-const restartShow = ref(false);
+/** 开局设置页：先选继续存档或开新局 */
+const setupMode = ref(true);
+const resumable = ref(false);
+const exitShow = ref(false);
+
+function refreshResume() {
+	resumable.value = game.hasSave();
+}
+
+onMounted(refreshResume);
+
+function startNewGame() {
+	game.newGame();
+	setupMode.value = false;
+}
+
+function continueGame() {
+	if (!game.load()) {
+		refreshResume();
+		return;
+	}
+	setupMode.value = false;
+}
+
+/** 退出弹窗：返回设置页（保留存档） */
+function backToSetup() {
+	exitShow.value = false;
+	refreshResume();
+	tip.value = null;
+	setupMode.value = true;
+}
+
+/** 退出弹窗：返回游戏主页（玩法介绍） */
+function goHome() {
+	exitShow.value = false;
+	emit("exit");
+}
 
 interface TipAnchor {
 	left: number;
@@ -122,7 +160,6 @@ const sortedDiscard = computed(() =>
 /* ---------- 操作 ---------- */
 
 function restart() {
-	restartShow.value = false;
 	game.newGame();
 }
 
@@ -141,7 +178,64 @@ const GRADE_META = {
 			<div class="absolute inset-0 bg-grid-fade" />
 		</div>
 
+		<!-- 开局设置 -->
 		<div
+			v-if="setupMode"
+			class="relative mx-auto flex w-full max-w-[720px] flex-1 flex-col justify-center px-4 py-8 sm:px-6">
+			<div class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+				<p
+					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-violet-200/60">
+					弑君者
+				</p>
+				<h1
+					class="mt-1 text-[calc(22px*var(--ui-fs))] font-semibold text-white">
+					准备开局
+				</h1>
+				<p
+					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					单人挑战十二名王室成员：用花色效果削减他们的生命，撑到王座倒下。
+				</p>
+
+				<div
+					v-if="resumable"
+					class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] px-3.5 py-2.5">
+					<div>
+						<p
+							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-amber-100">
+							有一局未完成的存档
+						</p>
+						<p
+							class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+							可以继续上次的挑战，或直接开始新的一局。
+						</p>
+					</div>
+					<button
+						type="button"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="continueGame">
+						继续游戏
+					</button>
+				</div>
+
+				<div class="mt-4 flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						class="rounded-full bg-violet-400 px-5 py-2 text-[calc(14px*var(--ui-fs))] font-semibold text-[#10051c] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="startNewGame">
+						开始游戏
+					</button>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						@click="emit('exit')">
+						返回游戏主页
+					</button>
+				</div>
+			</div>
+		</div>
+
+		<div
+			v-else
 			class="relative mx-auto flex w-full max-w-[1180px] min-h-0 flex-1 flex-col gap-2.5 px-3 py-3 sm:px-5 sm:py-4">
 			<header class="flex items-center justify-between gap-2">
 				<BackHome />
@@ -167,8 +261,8 @@ const GRADE_META = {
 					<button
 						type="button"
 						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-						@click="restartShow = true">
-						重开
+						@click="exitShow = true">
+						退出
 					</button>
 				</div>
 			</header>
@@ -485,7 +579,7 @@ const GRADE_META = {
 					type="button"
 					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					@click="emit('exit')">
-					返回介绍
+					返回游戏主页
 				</button>
 				<button
 					type="button"
@@ -496,27 +590,14 @@ const GRADE_META = {
 			</div>
 		</GameModal>
 
-		<!-- 重开确认 -->
-		<GameModal
-			v-model:show="restartShow"
-			title="重新开始"
-			subtitle="当前进度会被丢弃，皇室成员的顺序重新洗牌。"
-			max-width="400px">
-			<div class="flex items-center justify-end gap-2">
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="restartShow = false">
-					取消
-				</button>
-				<button
-					type="button"
-					class="rounded-full bg-rose-400 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					@click="restart">
-					重新开始
-				</button>
-			</div>
-		</GameModal>
+		<!-- 退出确认 -->
+		<GameExitDialog
+			:show="exitShow"
+			title="退出游戏"
+			subtitle="当前进度会自动保存，可随时在设置页继续。"
+			@cancel="exitShow = false"
+			@setup="backToSetup"
+			@home="goHome" />
 
 		<CardTooltip
 			:hint="tip?.hint ?? null"

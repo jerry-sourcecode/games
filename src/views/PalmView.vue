@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref } from "vue";
+import { computed, h, ref } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
@@ -14,29 +14,12 @@ import {
 	type PalmRecord,
 	type PalmReplayStep,
 } from "@/palm/data/palmRecord";
-import { usePalmSave } from "@/palm/data/palmSave";
-import { useCloudSave } from "@/cloud/store";
 import { NDataTable } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
 
 const started = ref(false);
 const palmRecord = usePalmRecord();
-const palmSave = usePalmSave();
-const cloud = useCloudSave();
-
-onMounted(async () => {
-	// 先等云存档同步完成，再决定「继续游戏」按钮的状态
-	await cloud.ready();
-	palmSave.load();
-});
-
-/** 有未完成的存档时，按钮改成「继续游戏」 */
-const introGame = computed(() =>
-	palmSave.snapshot
-		? { ...palmGame, cta: { label: "继续游戏" } }
-		: palmGame,
-);
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...palmRecord.records].reverse());
@@ -195,7 +178,7 @@ const columns: DataTableColumns<PalmRecord> = [
 			<main class="flex-1">
 				<GameIntro
 					v-if="!started"
-					:game="introGame"
+					:game="palmGame"
 					@start="started = true">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">

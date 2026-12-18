@@ -40,6 +40,11 @@ const router = createRouter({
             component: () => import('@/views/StrongView.vue'),
         },
         {
+            path: '/ironhelm',
+            name: 'ironhelm',
+            component: () => import('@/views/IronHelmView.vue'),
+        },
+        {
             path: '/:pathMatch(.*)*',
             redirect: '/',
         },

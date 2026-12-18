@@ -375,7 +375,7 @@ export const LOCATIONS: LocationDef[] = [
         cost: "copy",
         baseCost: 1,
         slots: 1,
-        effect: "使用一个已经被使用的地区能力。费用为 1 + 目标地区的费用。",
+        effect: "额外花费一个薄荷，使用一个已经被使用的地区能力。",
         quote: "能来搭把手吗？",
     },
     {
