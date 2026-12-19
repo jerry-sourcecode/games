@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import ZoomBadge from "@/strong/component/zoom-badge.vue";
-import {
-	PLAN_TYPE_META,
-	planDef,
-	planImage,
-} from "../data/cards";
+import { planDef, planImage } from "../data/cards";
 import { openZoom } from "../game/zoom";
 import type { CardInstance } from "../game/types";
 
@@ -32,7 +28,6 @@ const props = withDefaults(
 const emit = defineEmits<{ pick: [] }>();
 
 const def = computed(() => planDef(props.card.no));
-const typeMeta = computed(() => PLAN_TYPE_META[def.value.type]);
 const image = computed(() => planImage(props.card.no));
 
 const WIDTH = {
@@ -43,8 +38,7 @@ const WIDTH = {
 } as const;
 
 const title = computed(
-	() =>
-		`${def.value.name}｜${typeMeta.value.label}｜费用 ${def.value.cost}｜${def.value.effect}`,
+	() => `${def.value.name}｜费用 ${def.value.cost}｜${def.value.effect}`,
 );
 
 function onClick() {
@@ -79,16 +73,9 @@ function onClick() {
 				class="relative grid aspect-[700/1000] w-full place-items-center bg-gradient-to-br from-[#0b2f28] via-[#08221e] to-[#050c0a]">
 				<div
 					class="absolute inset-1.5 rounded-md border border-emerald-200/15" />
-				<div class="relative text-center">
-					<p
-						class="text-[calc(17.5px*var(--ui-fs))] text-emerald-200/70">
-						❧
-					</p>
-					<p
-						class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] tracking-[0.2em] text-emerald-100/35">
-						计划
-					</p>
-				</div>
+				<p class="relative text-[calc(17.5px*var(--ui-fs))] text-emerald-200/70">
+					❧
+				</p>
 			</div>
 		</template>
 
@@ -99,41 +86,7 @@ function onClick() {
 				class="block aspect-[700/1000] w-full object-cover"
 				loading="lazy"
 				draggable="false" />
-
-			<span
-				v-if="size === 'md' || size === 'lg'"
-				class="absolute top-1 left-1 grid h-4 min-w-4 place-items-center rounded-full px-1 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#08110e]"
-				:style="{ background: typeMeta.color }">
-				{{ typeMeta.symbol }}
-			</span>
-
-			<span
-				v-if="size === 'sm'"
-				class="absolute top-1 left-1 grid h-4 min-w-4 place-items-center rounded-full border border-white/50 bg-white/90 px-1 text-[calc(10.5px*var(--ui-fs))] font-bold text-[#0a2a23]">
-				{{ def.cost }}
-			</span>
-
 			<ZoomBadge compact @zoom="openZoom(image)" />
-
-			<div
-				class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent px-1 pt-3 pb-1">
-				<p
-					class="truncate text-[calc(11px*var(--ui-fs))] font-medium text-white/90">
-					{{ def.name }}
-				</p>
-				<p
-					v-if="card.built"
-					class="mt-0.5 flex items-center gap-0.5 text-[calc(10.5px*var(--ui-fs))] text-amber-200">
-					<span>★</span>
-					<span class="tabular-nums">{{ points ?? 0 }}</span>
-					<span class="ml-auto text-white/40">建筑</span>
-				</p>
-				<p
-					v-else
-					class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/40">
-					计划
-				</p>
-			</div>
 		</template>
 	</div>
 </template>

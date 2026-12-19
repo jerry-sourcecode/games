@@ -19,10 +19,23 @@ function backHome() {
 <template>
 	<button
 		type="button"
-		class="flex w-fit items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 backdrop-blur transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+		class="press group flex w-fit cursor-pointer items-center gap-2 rounded-full border border-line bg-white/[0.03] py-1.5 pr-4 pl-1.5 text-[calc(12.5px*var(--ui-fs))] text-bone/55 backdrop-blur hover:border-line-strong hover:bg-white/[0.06] hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 		:title="`回到${props.label}`"
 		@click="backHome">
-		<span aria-hidden="true" class="text-[calc(14px*var(--ui-fs))] leading-none">←</span>
+		<span
+			class="grid h-6 w-6 place-items-center rounded-full border border-line bg-white/[0.04] transition-transform duration-300 group-hover:-translate-x-0.5"
+			aria-hidden="true">
+			<svg
+				viewBox="0 0 24 24"
+				class="h-3 w-3"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round">
+				<path d="M15 6l-6 6 6 6" />
+			</svg>
+		</span>
 		{{ props.label }}
 	</button>
 </template>

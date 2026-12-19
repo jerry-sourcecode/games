@@ -46,8 +46,21 @@ import MintToken from "./component/MintToken.vue";
 
 const emit = defineEmits<{ exit: [] }>();
 
+/** 回放模式：局面由回放引擎驱动，锁交互、不写存档、不弹结算 */
+const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
+	replayMode: false,
+});
+
 const game = useMintGame();
 const message = useMessage();
+
+/** 结算弹窗里是否已点过「保存本局回放」 */
+const saveReplayDone = ref(false);
+
+/** 结算弹窗里点「保存本局回放」：战绩已自动记录，这里只补写回放数据 */
+function saveReplay() {
+	if (game.saveReplayToLastRecord()) saveReplayDone.value = true;
+}
 
 type SetupPersona = AiId | "random";
 type SetupAdvanced = number | null | "random";
@@ -219,6 +232,7 @@ function resetChoices() {
 }
 
 function openAction(no: number) {
+	if (props.replayMode) return;
 	if (aiThinking.value) return;
 	if (game.state.phase === "ended") return;
 	resetChoices();
@@ -236,12 +250,14 @@ function confirmAction() {
 }
 
 function doPass() {
+	if (props.replayMode) return;
 	if (!game.canAct) return;
 	game.pass();
 }
 
 function doRestart() {
 	closeZoom();
+	saveReplayDone.value = false;
 	game.restart();
 	actionNo.value = null;
 }
@@ -261,6 +277,17 @@ function goHome() {
 	emit("exit");
 }
 
+/** 结算弹窗：返回游戏主页，同时收起弹窗并清空已结束的局面 */
+function leaveToHome() {
+	closeZoom();
+	actionNo.value = null;
+	inspect.value = null;
+	exitShow.value = false;
+	logShow.value = false;
+	game.resetToSetup();
+	emit("exit");
+}
+
 function pickRandom<T>(items: readonly T[]): T {
 	return items[Math.floor(Math.random() * items.length)] ?? items[0]!;
 }
@@ -276,6 +303,7 @@ function startNewGame() {
 	const advancedNo = rolledAdvanced ?? (setupAdvanced.value as number | null);
 
 	closeZoom();
+	saveReplayDone.value = false;
 	game.newGame(personaId, advancedNo, setupDifficulty.value);
 
 	const parts: string[] = [];
@@ -316,6 +344,7 @@ const AI_AFTER_MS = 660;
 
 let aiToken = 0;
 async function runAiLoop() {
+	if (props.replayMode) return;
 	if (aiThinking.value) return;
 	if (
 		game.state.phase !== "development" ||
@@ -343,7 +372,19 @@ async function runAiLoop() {
 		// 行动后暂停：让玩家看清 AI 的落子与日志变化，再交还操作权
 		await wait(AI_AFTER_MS);
 	} finally {
-		if (token === aiToken) aiThinking.value = false;
+		if (token === aiToken) {
+			aiThinking.value = false;
+			// 这一手也可能直接触发本轮结束（如双方都跳过 → 维护 → 新一轮仍由 AI 先手）：
+			// watch 在 aiThinking 为 true 时不会重复启动循环，这里补一次接力
+			if (
+				!props.replayMode &&
+				game.state.phase === "development" &&
+				game.state.turn === "ai" &&
+				!game.state.aiPassed
+			) {
+				void runAiLoop();
+			}
+		}
 	}
 }
 
@@ -356,9 +397,27 @@ watch(
 		game.state.startedAt,
 	],
 	() => {
+		if (props.replayMode) return;
 		void runAiLoop();
 	},
 	{ immediate: true },
+);
+
+// 组件常驻（v-show）后内部 UI 状态需要随进出对局 / 回放手动复位
+watch(
+	() => props.replayMode,
+	(active) => {
+		aiToken += 1;
+		aiThinking.value = false;
+		actionNo.value = null;
+		inspect.value = null;
+		exitShow.value = false;
+		logShow.value = false;
+		closeZoom();
+		if (active) {
+			// 进入回放：等待 view 的 rebuildReplay 驱动画面
+		}
+	},
 );
 
 watch(
@@ -368,6 +427,16 @@ watch(
 			actionNo.value = null;
 			aiThinking.value = false;
 			aiToken += 1;
+		}
+		if (phase === "setup") {
+			// 回到设置页（退出对局 / 返回设置 / 下一局开始前）：清掉上一局留下的弹窗与选择
+			actionNo.value = null;
+			inspect.value = null;
+			exitShow.value = false;
+			logShow.value = false;
+			aiThinking.value = false;
+			aiToken += 1;
+			closeZoom();
 		}
 	},
 );
@@ -380,7 +449,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
+	<div
+		class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh"
+		:class="replayMode ? 'pointer-events-none' : ''">
 		<div class="pointer-events-none absolute inset-0">
 			<div
 				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-500/12 blur-[130px]" />
@@ -676,7 +747,8 @@ onBeforeUnmount(() => {
 					</span>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						title="查看行动记录（只读，不影响回放进度）"
 						@click="logShow = true">
 						记录
 					</button>
@@ -691,9 +763,10 @@ onBeforeUnmount(() => {
 
 			<div
 				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[230px_minmax(0,1fr)_270px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[260px_minmax(0,1fr)_300px]">
-				<!-- 左栏：玩家数据 -->
+				<!-- 左栏：玩家数据（回放时保持可滚动、可点开卡牌详情 / 放大图） -->
 				<section
-					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1">
+					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
+					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
 					<MintPlayerPanel
 						:mints="game.state.player.mints"
 						:score="game.playerScore"
@@ -737,9 +810,10 @@ onBeforeUnmount(() => {
 					</section>
 				</section>
 
-				<!-- 中栏：游戏版图 -->
+				<!-- 中栏：游戏版图（回放时允许滚动查看版图） -->
 				<section
-					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1">
+					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
+					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-2">
 						<div
@@ -757,7 +831,7 @@ onBeforeUnmount(() => {
 								:loc="loc"
 								:ai-name="game.persona.name"
 								:status="game.canPlace(loc.no)"
-								:disabled="aiThinking"
+								:disabled="aiThinking || replayMode"
 								@pick="openAction(loc.no)" />
 						</div>
 					</div>
@@ -786,11 +860,11 @@ onBeforeUnmount(() => {
 								type="button"
 								class="rounded-full px-3.5 py-1.5 text-[calc(14px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 								:class="
-									game.canAct && !aiThinking
+									game.canAct && !aiThinking && !replayMode
 										? 'bg-emerald-300 text-[#04120c] hover:-translate-y-0.5'
 										: 'cursor-not-allowed bg-white/10 text-white/30'
 								"
-								:disabled="!game.canAct || aiThinking"
+								:disabled="!game.canAct || aiThinking || replayMode"
 								title="跳过这次行动：对手行动后还会轮到你；双方都跳过才结束本轮"
 								@click="doPass">
 								跳过
@@ -799,8 +873,10 @@ onBeforeUnmount(() => {
 					</div>
 				</section>
 
-				<!-- 右栏：敌人数据与战报 -->
-				<aside class="flex min-h-0 flex-col gap-2.5 lg:overflow-hidden">
+				<!-- 右栏：敌人数据与战报（回放时可滚动、可点开 AI 卡牌详情 / 放大图） -->
+				<aside
+					class="flex min-h-0 flex-col gap-2.5 lg:overflow-hidden"
+					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
 					<div
 						class="flex min-h-0 flex-col gap-2.5 lg:flex-1 lg:overflow-y-auto lg:pr-1">
 						<MintAiPanel
@@ -1296,7 +1372,7 @@ onBeforeUnmount(() => {
 
 		<!-- 结算 -->
 		<MintModal
-			:show="game.finished"
+			:show="!replayMode && game.finished"
 			:closable="false"
 			:title="
 				game.state.result === 'win'
@@ -1358,19 +1434,34 @@ onBeforeUnmount(() => {
 				数量（多者胜）。
 			</p>
 
-			<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+			<div class="mt-4 flex items-center justify-between gap-2">
 				<button
+					v-if="game.lastRecord && game.actions.length && !saveReplayDone"
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="emit('exit')">
-					返回游戏主页
+					class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-emerald-200 transition-colors hover:bg-emerald-400/20"
+					@click="saveReplay">
+					保存本局回放
 				</button>
-				<button
-					type="button"
-					class="rounded-full bg-emerald-300 px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					@click="doRestart">
-					再来一局
-				</button>
+				<span
+					v-else-if="saveReplayDone"
+					class="text-[calc(12.5px*var(--ui-fs))] text-emerald-300/60">
+					回放已保存
+				</span>
+				<span v-else />
+				<div class="flex flex-wrap items-center justify-end gap-2">
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(14.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						@click="leaveToHome">
+						返回游戏主页
+					</button>
+					<button
+						type="button"
+						class="rounded-full bg-emerald-300 px-4 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="doRestart">
+						再来一局
+					</button>
+				</div>
 			</div>
 		</MintModal>
 

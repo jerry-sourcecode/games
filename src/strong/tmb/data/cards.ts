@@ -9,6 +9,7 @@
  */
 
 import type { DieColor } from "../../core/types";
+import { strongRandom } from "../../core/rng";
 
 export type TmbType =
     | "深海生物"
@@ -121,9 +122,6 @@ export function dictatorEncounterImage(no: number) {
     return `${ART_DIR}/dictator-encounter-${no}.webp`;
 }
 
-export function contingencyImage(no: number) {
-    return `${ART_DIR}/contingency-${no}.webp`;
-}
 
 const ENCOUNTER_KIND_CN: Record<EncounterKind, string> = {
     dictator: "独裁者遭遇",
@@ -389,9 +387,9 @@ export const TENTACLE_ENCOUNTERS: TmbEnemy[] = [
  */
 export function buildEncounterDeck(level = 1): TmbEncounter[] {
     const keep = Math.max(0, Math.min(8, 4 + (level - 1)));
-    const pulled = [...DICTATOR_ENCOUNTERS].sort(() => Math.random() - 0.5).slice(0, keep);
+    const pulled = [...DICTATOR_ENCOUNTERS].sort(() => strongRandom() - 0.5).slice(0, keep);
     return [...pulled, ...MORNO_ENCOUNTERS, ...UNLOCK_ENCOUNTERS].sort(
-        () => Math.random() - 0.5,
+        () => strongRandom() - 0.5,
     );
 }
 

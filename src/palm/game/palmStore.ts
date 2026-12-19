@@ -1,5 +1,5 @@
-import { computed, ref } from "vue";
-import { defineStore } from "pinia";
+import { computed, markRaw, ref, shallowRef } from "vue";
+import { acceptHMRUpdate, defineStore } from "pinia";
 import {
     AchievementCards,
     achievementAreas,
@@ -24,8 +24,9 @@ import type {
     PalmStep,
 } from "../data/palmSave";
 import { PALM_SAVE_VERSION, isState } from "../data/palmSave";
-import type { PalmReplayStep } from "../data/palmRecord";
+import type { PalmReplayStep, PalmReplayV2 } from "../data/palmRecord";
 import type { Palm } from "../modal/modal";
+import { mulberry32, randomSeed } from "./rng";
 
 /** 四个有效区域：a 面上半 / a 面下半 / b 面上半 / b 面下半 */
 export type PalmArea = 1 | 2 | 3 | 4;
@@ -67,6 +68,20 @@ export const MAX_STORED = 4;
 export const VILLAGER_DRAW = 3;
 /** 开局补给：1 石 + 1 鱼 + 1 木 */
 export const STARTER_BONUS: PalmCondition = { Rock: 1, Fish: 1, Log: 1 };
+
+/**
+ * 一局里的一个玩家操作。回放只保存 seed + settings + 这些操作，
+ * 重放时用同一 seed 重建牌库，再依次执行操作即可还原每一步局面。
+ * uid 可以安全引用：重建时 uidSeed 从 0 按固定顺序生成，与原局一致。
+ */
+export type PalmAction =
+    | { t: "perform"; index: number; kind: PalmActionKind; payUids: string[] }
+    | { t: "discard" }
+    | { t: "releaseStored"; uid: string }
+    | { t: "activateVillager"; uid: string }
+    | { t: "submitOrder"; no: number; payUids: string[] }
+    | { t: "startUpgrade"; uid: string; kind: "rotate" | "flip" }
+    | { t: "startMove"; uid: string };
 
 const cardNos = Object.keys(BasicCards)
     .map(Number)
@@ -264,11 +279,11 @@ function coversWithWild(
     return deficit <= wild;
 }
 
-/** Fisher–Yates 洗牌，返回新数组 */
-function shuffled<T>(list: readonly T[]): T[] {
+/** Fisher–Yates 洗牌，返回新数组；rng 可注入以保证回放确定性 */
+function shuffled<T>(list: readonly T[], rng: () => number = Math.random): T[] {
     const next = [...list];
     for (let i = next.length - 1; i > 0; i -= 1) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(rng() * (i + 1));
         [next[i], next[j]] = [next[j]!, next[i]!];
     }
     return next;
@@ -336,6 +351,27 @@ export const usePalm = defineStore("palm", () => {
     /** 每次状态变化自增，供自动存档监听 */
     const revision = ref(0);
     let uidSeed = 0;
+
+    /* ---- 回放：seed + 行动序列 ---- */
+    /** 本局随机种子；回放时用同一 seed 重建牌库 */
+    const seed = ref(0);
+    /** 本局已执行的操作序列，回放引擎据此逐步重建局面 */
+    const actions = ref<PalmAction[]>([]);
+    /**
+     * 回放模式：true 时局面由回放引擎驱动，UI 应禁用一切玩家操作，
+     * 且不写自动存档、不写战绩记录。
+     */
+    const replayMode = ref(false);
+    /**
+     * 当前回放帧缓存：每一步重建后的 label + 完整状态。
+     * 帧数据只在重建时整体写入一次、之后只读；用 shallowRef + markRaw 避免
+     * Vue 对上百帧完整局面做深度响应式代理（这是进入回放卡顿的主因之一）。
+     */
+    const replayFrames = shallowRef<{ label: string; state: PalmState }[]>([]);
+    /** 当前回放帧下标 */
+    const replayIndex = ref(0);
+    /** 重建期间：pushStep 把帧写入 replayFrames，而不是写 steps（单一帧来源） */
+    let rebuildingFrames = false;
 
     const topCards = computed(() => deck.value.slice(0, 2));
     /** 设置里允许看完整顺序时给全部牌，否则只给牌库顶 3 张 */
@@ -595,7 +631,18 @@ export const usePalm = defineStore("palm", () => {
     }
 
     function pushStep(label: string) {
-        steps.value.push({ label, state: captureState() });
+        const frame = markRaw({ label, state: captureState() });
+        if (rebuildingFrames) {
+            // 回放重建：只写回放帧，不再额外写 steps（避免双份完整状态）
+            replayFrames.value.push(frame);
+        } else {
+            steps.value.push(frame);
+        }
+    }
+
+    /** 记录一条玩家操作；回放重建时不记录（避免污染） */
+    function recordAction(action: PalmAction) {
+        if (!replayMode.value) actions.value.push(action);
     }
 
     /** 同步设置（例如从存档恢复后沿用本地的显示选项） */
@@ -603,9 +650,18 @@ export const usePalm = defineStore("palm", () => {
         settings.value = { ...settings.value, ...next };
     }
 
-    /** 开新局：洗混基础牌（可选村民 / 功绩牌），回合标记卡放在最底 */
-    function start(next?: Partial<PalmSettings>) {
+    /**
+     * 开新局：洗混基础牌（可选村民 / 功绩牌），回合标记卡放在最底。
+     * 传入 seed 时用确定性 PRNG 洗牌与生成订单，供回放重建同一局面；
+     * 不传则随机生成 seed（普通对局）。
+     */
+    function start(next?: Partial<PalmSettings>, fixedSeed?: number) {
         if (next) settings.value = { ...settings.value, ...next };
+        seed.value = fixedSeed ?? randomSeed();
+        replayMode.value = false;
+        replayFrames.value = [];
+        actions.value = [];
+        const rng = mulberry32(seed.value);
         uidSeed = 0;
         const order: PalmCardInstance[] = cardNos.map((cardNo) =>
             makeCard(cardNo),
@@ -613,7 +669,7 @@ export const usePalm = defineStore("palm", () => {
         if (settings.value.villagers) {
             // 每局只随机抽 3 张村民加入牌库
             order.push(
-                ...shuffled(villagerNos)
+                ...shuffled(villagerNos, rng)
                     .slice(0, VILLAGER_DRAW)
                     .map((cardNo) => makeCard(cardNo, "villager")),
             );
@@ -625,7 +681,7 @@ export const usePalm = defineStore("palm", () => {
                 .map((cardNo) => makeCard(cardNo, "achievement")),
         );
         deck.value = [
-            ...shuffled(order),
+            ...shuffled(order, rng),
             {
                 uid: "tracker",
                 cardNo: TRACKER_NO,
@@ -636,7 +692,7 @@ export const usePalm = defineStore("palm", () => {
         ];
         retiredCards.value = [];
         startTasks.value = buildStartTasks();
-        orders.value = settings.value.orders ? makeOrders() : [];
+        orders.value = settings.value.orders ? makeOrders(rng) : [];
         orderStars.value = 0;
         roundsCompleted.value = 0;
         turn.value = 0;
@@ -739,6 +795,7 @@ export const usePalm = defineStore("palm", () => {
             task,
             `${task.title}：${labelOf(card)}${kind === "rotate" ? "旋转 180°" : "翻面"}，升级 1⬆。`,
         );
+        recordAction({ t: "startUpgrade", uid, kind });
         return true;
     }
 
@@ -755,6 +812,7 @@ export const usePalm = defineStore("palm", () => {
             task,
             `${task.title}：${labelOf(card)}被移到牌库的最前面。`,
         );
+        recordAction({ t: "startMove", uid });
         return true;
     }
 
@@ -927,6 +985,7 @@ export const usePalm = defineStore("palm", () => {
         settle();
         pushStep(stepLabel);
         revision.value += 1;
+        recordAction({ t: "perform", index, kind, payUids: [...payUids] });
         return true;
     }
 
@@ -942,6 +1001,7 @@ export const usePalm = defineStore("palm", () => {
         settle();
         pushStep(`弃掉 ${label}`);
         revision.value += 1;
+        recordAction({ t: "discard" });
         return true;
     }
 
@@ -955,6 +1015,7 @@ export const usePalm = defineStore("palm", () => {
         lastEvent.value = `丢弃了${label}。`;
         pushStep(`丢弃资源 ${label}`);
         revision.value += 1;
+        recordAction({ t: "releaseStored", uid });
         return true;
     }
 
@@ -967,6 +1028,7 @@ export const usePalm = defineStore("palm", () => {
         lastEvent.value = `${label} 发动技能（持续到本轮结束）。`;
         pushStep(`发动 ${label}`);
         revision.value += 1;
+        recordAction({ t: "activateVillager", uid });
         return true;
     }
 
@@ -1006,6 +1068,7 @@ export const usePalm = defineStore("palm", () => {
         lastEvent.value = `提交了订单 ${no}，获得 ${reward}★。`;
         pushStep(`提交订单 ${no}`);
         revision.value += 1;
+        recordAction({ t: "submitOrder", no, payUids: [...payUids] });
         return true;
     }
 
@@ -1100,6 +1163,91 @@ export const usePalm = defineStore("palm", () => {
         return true;
     }
 
+    /* ------------------------------------------------------------ 回放 */
+
+    /** 把一条操作重新作用到当前局面（不记录 action） */
+    function applyAction(action: PalmAction): boolean {
+        switch (action.t) {
+            case "perform":
+                return perform(action.index, action.kind, action.payUids);
+            case "discard":
+                return discardTop();
+            case "releaseStored":
+                return releaseStored(action.uid);
+            case "activateVillager":
+                return activateVillager(action.uid);
+            case "submitOrder":
+                return submitOrder(action.no, action.payUids);
+            case "startUpgrade":
+                return resolveStartUpgrade(action.uid, action.kind);
+            case "startMove":
+                return resolveStartMove(action.uid);
+        }
+    }
+
+    /**
+     * 从一份回放数据重建所有帧。每执行一个操作就 capture 一份完整状态，
+     * 得到「开局 + 每步之后」的帧序列；这些帧只在内存里，不写盘。
+     */
+    function rebuildReplay(replay: PalmReplayV2): boolean {
+        if (replay.version !== 1) return false;
+        // 回放全程保持 replayMode=true：既禁止污染 action 序列，也让自动存档 watch
+        // 跳过。否则每一帧都会把整份 steps 序列化进 localStorage，造成明显卡顿。
+        // 只有 exitReplay() 或下一次 start() 才会解除。
+        replayMode.value = true;
+        replayIndex.value = 0;
+        // 重建期间让 pushStep 把帧写进 replayFrames（单一帧来源），steps 保持为空
+        rebuildingFrames = true;
+        start(replay.settings, replay.seed); // start 内部会置 replayMode=false、清帧
+        replayMode.value = true; // start 之后恢复
+        rebuildingFrames = false;
+        for (const action of replay.actions) {
+            rebuildingFrames = true;
+            const ok = applyAction(action);
+            rebuildingFrames = false;
+            if (!ok) {
+                // 单个操作重放失败：保留此前帧，中止后续，避免错误局面
+                break;
+            }
+        }
+        // 回放从第一帧（开局）开始展示，而不是直接跳到终局帧
+        const first = replayFrames.value[0];
+        if (first) {
+            replayIndex.value = 0;
+            applyState(first.state);
+        }
+        if (!replayFrames.value.length) replayMode.value = false;
+        return replayFrames.value.length > 0;
+    }
+
+    /** 跳到回放的某一帧，并把该帧局面渲染出来 */
+    function showReplayFrame(index: number) {
+        if (!replayFrames.value.length) return;
+        const i = Math.max(0, Math.min(index, replayFrames.value.length - 1));
+        replayIndex.value = i;
+        applyState(replayFrames.value[i]!.state);
+    }
+
+    /** 退出回放：结束标志置位，避免残留回放状态影响下一局 */
+    function exitReplay() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+    }
+
+    /** 导出当前对局的回放数据（seed + settings + actions） */
+    function exportReplay(): PalmReplayV2 {
+        return {
+            version: 1,
+            seed: seed.value,
+            settings: {
+                ...settings.value,
+                achievements: [...(settings.value.achievements ?? [])],
+            },
+            actions: actions.value.map((action) => ({ ...action })),
+        };
+    }
+
     return {
         deck,
         retiredCards,
@@ -1142,6 +1290,15 @@ export const usePalm = defineStore("palm", () => {
         canUndo,
         settings,
         applySettings,
+        seed,
+        actions,
+        replayMode,
+        replayFrames,
+        replayIndex,
+        rebuildReplay,
+        showReplayFrame,
+        exitReplay,
+        exportReplay,
         start,
         perform,
         discardTop,
@@ -1158,3 +1315,7 @@ export const usePalm = defineStore("palm", () => {
         discount,
     };
 });
+
+if (import.meta.hot) {
+    import.meta.hot.accept(acceptHMRUpdate(usePalm, import.meta.hot));
+}

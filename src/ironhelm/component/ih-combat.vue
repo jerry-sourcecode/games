@@ -16,6 +16,34 @@ const props = defineProps<{
     belt: boolean;
     /** 已装备厄运承负者一类的「以生命代能量」装备 */
     payLife: boolean;
+    /** 格拉斯戈之刺：初始伤害前可先射一箭 */
+    sting: boolean;
+    /** 生命汲取：可花 2 能量造成并回复 1d6 */
+    lifeDrain: boolean;
+    /** 可花 1 枚祝福标记避战 */
+    blessingAvoid: boolean;
+    /** 鞭子：可跳过反击立即再攻击一次 */
+    extraStrike: boolean;
+    /** 巨型蜘蛛：下一次攻击额外消耗的能量 */
+    tax?: number;
+    /** 汲取之盾：每层一次，初始阶段可完全格挡并回血 */
+    drainShield?: boolean;
+    /** 邪教徒斗篷：每层一次，可避开基础生命 ≤5 的敌人 */
+    cloakAvoid?: boolean;
+    /** 背包里有亡灵药水 */
+    undeadPotion?: boolean;
+    /** 亡灵药水可消灭当前敌人（亡灵且基础生命 ≤5） */
+    undeadKillOk?: boolean;
+    /** 背包里有魔法橡果且当前不是首领战 */
+    magicAcorn?: boolean;
+    /** 贪婪双手剑：可花 1 金币多掷 1 颗骰子 */
+    greedy?: boolean;
+    /** 莫洛克：可弃火把 / 用油灯直接击败 */
+    torchKill?: boolean;
+    /** 相位移动：可消耗 1 能量闪避这次反击 */
+    phaseShift?: boolean;
+    /** 狂怒拳：敌人生命 ≤3 时可消耗 1 能量一击击败 */
+    rageFist?: boolean;
     reroll: {
         indices: number[];
         reasons: string[];
@@ -23,34 +51,50 @@ const props = defineProps<{
         cost?: number;
         flip?: boolean;
         farzad?: boolean;
+        skull?: boolean;
+        lucky?: boolean;
     } | null;
 }>();
 
 const emit = defineEmits<{
     initial: [];
     block: [];
-    strike: [number, boolean, boolean, boolean];
+    strike: [number, boolean, boolean, boolean, boolean];
     counter: [];
     useItem: [string];
     zoom: [string];
-    reroll: [boolean, boolean, boolean];
+    reroll: [boolean, boolean, boolean, boolean];
+    sting: [];
+    lifeDrain: [];
+    blessingAvoid: [];
+    whipAgain: [];
+    luckySelf: [];
+    torchKill: [];
+    phaseShift: [];
+    rageFist: [];
+    drainShield: [];
+    cloakAvoid: [];
+    undeadKill: [];
+    undeadMark: [];
+    magicAcorn: [];
 }>();
 
 const energyPick = ref(1);
 const frenzy = ref(false);
 const useBelt = ref(false);
 const useLife = ref(false);
+const useGreedy = ref(false);
 
 const lifePct = computed(() =>
     Math.max(0, Math.min(100, Math.round((props.combat.life / props.combat.maxLife) * 100))),
 );
 const weak = computed(() => WEAKNESS_META[props.combat.weak]);
-/** 可投入的最大骰数：用生命代能量时按生命计算，否则按能量 */
+/** 可投入的最大骰数：用生命代能量时按生命计算，否则按能量（扣除蜘蛛留下的额外耗能） */
 const maxEnergy = computed(() => {
     if (useLife.value && props.payLife) {
         return Math.min(3, Math.floor(Math.max(0, props.life - 1) / 2));
     }
-    return Math.min(3, props.energy);
+    return Math.min(3, Math.max(0, props.energy - (props.tax ?? 0)));
 });
 
 /** 能量 / 生命变少后，选中的骰数要跟着回退，否则会发出用不出来的骰数 */
@@ -69,6 +113,12 @@ watch(
         if (!value) useBelt.value = false;
     },
 );
+watch(
+    () => props.greedy,
+    (value) => {
+        if (!value) useGreedy.value = false;
+    },
+);
 const combatItems = computed(() =>
     props.items.filter(
         (item) =>
@@ -76,7 +126,11 @@ const combatItems = computed(() =>
             item.energyGain ||
             item.discardDamage ||
             item.avoidFight ||
-            item.avoidUndeadAttack,
+            item.avoidUndeadAttack ||
+            item.refillableHeal ||
+            item.witchesBread ||
+            item.holyGrenade ||
+            item.lifeCapsule,
     ),
 );
 
@@ -168,6 +222,11 @@ const stepText = computed(() => {
 
         <div class="rounded-2xl border border-white/10 bg-white/[0.025] px-3 py-2.5">
             <p class="text-[calc(12px*var(--ui-fs))] text-white/45">{{ stepText }}</p>
+            <p
+                v-if="(props.tax ?? 0) > 0"
+                class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-rose-300/85">
+                巨型蜘蛛的毒牙：你的下一次攻击额外消耗 {{ props.tax }} 点能量
+            </p>
 
             <div v-if="props.combat.step === 'initial'" class="mt-2 flex flex-wrap gap-2">
                 <button
@@ -175,6 +234,41 @@ const stepText = computed(() => {
                     class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     @click="emit('initial')">
                     承受初始攻击
+                </button>
+				<button
+					v-if="props.drainShield"
+					type="button"
+					class="rounded-full border border-teal-300/45 bg-teal-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-teal-100 transition-colors hover:border-teal-200/70 focus-visible:outline-none"
+					@click="emit('drainShield')">
+					汲取之盾：完全格挡并恢复 3 点生命（每层一次）
+				</button>
+				<button
+					v-if="props.torchKill"
+					type="button"
+					class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
+					@click="emit('torchKill')">
+					弃掉火把（或用一次油灯）直接击败它
+				</button>
+                <button
+                    v-if="props.sting"
+                    type="button"
+                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
+                    @click="emit('sting')">
+                    格拉斯戈之刺：先射一箭（每层一次）
+                </button>
+                <button
+                    v-if="props.lifeDrain"
+                    type="button"
+                    class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+                    @click="emit('lifeDrain')">
+                    生命汲取：花 2 能量，1d6 伤害并回血
+                </button>
+                <button
+                    v-if="props.blessingAvoid"
+                    type="button"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    @click="emit('blessingAvoid')">
+                    花 1 枚祝福避开这场战斗
                 </button>
                 <button
                     v-if="props.canBlock"
@@ -199,41 +293,59 @@ const stepText = computed(() => {
                         {{ props.reroll.indices.length }} 颗骰子可以重掷
                     </template>
                     <template v-else>
-                        这一掷可以翻面一颗骰子{{ props.reroll.farzad ? "，或让法尔扎德重掷全部" : "" }}
+                        这一掷可以翻面一颗骰子{{
+                            props.reroll.farzad ? "，或让法尔扎德重掷全部" : ""
+                        }}{{ props.reroll.skull ? "，或用头骨重掷全部" : "" }}{{
+                            props.reroll.lucky ? "，或弃幸运药水重掷全部" : ""
+                        }}
                     </template>
                 </span>
                 <button
                     v-if="props.reroll.indices.length && !props.reroll.full"
                     type="button"
                     class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-                    @click="emit('reroll', true, false, false)">
+                    @click="emit('reroll', true, false, false, false)">
                     重掷 {{ props.reroll.indices.length }} 颗
                 </button>
                 <button
                     v-if="props.reroll.full"
                     type="button"
                     class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-                    @click="emit('reroll', true, false, false)">
+                    @click="emit('reroll', true, false, false, false)">
                     重掷全部（-{{ props.reroll.cost ?? 1 }} 能量）
                 </button>
                 <button
                     v-if="props.reroll.flip"
                     type="button"
                     class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
-                    @click="emit('reroll', true, true, false)">
+                    @click="emit('reroll', true, true, false, false)">
                     翻面最低骰（1↔6，每层一次）
                 </button>
                 <button
                     v-if="props.reroll.farzad"
                     type="button"
                     class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
-                    @click="emit('reroll', true, false, true)">
+                    @click="emit('reroll', true, false, true, false)">
                     法尔扎德：重掷全部（每层一次）
+                </button>
+                <button
+                    v-if="props.reroll.skull"
+                    type="button"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    @click="emit('reroll', true, false, false, true)">
+                    头骨：重掷全部（每层一次）
+                </button>
+                <button
+                    v-if="props.reroll.lucky"
+                    type="button"
+                    class="rounded-full border border-fuchsia-300/45 bg-fuchsia-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-fuchsia-100 transition-colors hover:border-fuchsia-200/70 focus-visible:outline-none"
+                    @click="emit('luckySelf')">
+                    幸运药水：重掷全部己方骰子（弃牌）
                 </button>
                 <button
                     type="button"
                     class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none"
-                    @click="emit('reroll', false, false, false)">
+                    @click="emit('reroll', false, false, false, false)">
                     就这样
                 </button>
             </div>
@@ -302,23 +414,44 @@ const stepText = computed(() => {
                 </button>
 
                 <button
+                    v-if="props.greedy && props.weapon && energyPick > 0"
+                    type="button"
+                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+                    :class="
+                        useGreedy
+                            ? 'border-amber-300/60 bg-amber-300/15 text-amber-200'
+                            : 'border-white/10 bg-white/5 text-white/45 hover:text-white'
+                    "
+                    @click="useGreedy = !useGreedy">
+                    贪婪双手剑：花 1 金币多掷 1 骰
+                </button>
+
+                <button
                     v-if="props.weapon"
                     type="button"
                     class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :disabled="maxEnergy < 1"
-                    @click="emit('strike', Math.min(energyPick, maxEnergy), frenzy, useBelt, useLife)">
+                    @click="emit('strike', Math.min(energyPick, maxEnergy), frenzy, useBelt, useLife, useGreedy)">
                     用{{ props.weapon }}攻击
                 </button>
 
-                <button
-                    type="button"
-                    class="rounded-full px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+				<button
+					v-if="props.rageFist"
+					type="button"
+					class="rounded-full border border-orange-300/45 bg-orange-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-orange-100 transition-colors hover:border-orange-200/70 focus-visible:outline-none"
+					@click="emit('rageFist')">
+					狂怒拳：消耗 1 点能量打出 3 点伤害（每层一次）
+				</button>
+
+				<button
+					type="button"
+					class="rounded-full px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :class="
                         props.weapon
                             ? 'border border-white/12 bg-white/5 text-white/55 hover:border-white/25 hover:text-white'
                             : 'bg-amber-300 text-[#14060f]'
                     "
-                    @click="emit('strike', 0, false, false, false)">
+                    @click="emit('strike', 0, false, false, false, false)">
                     徒手一击（{{ props.weapon === '拳刃' ? '2' : '1' }} 点）
                 </button>
             </div>
@@ -331,10 +464,58 @@ const stepText = computed(() => {
 
             <div v-if="props.combat.step === 'counter'" class="mt-2 flex flex-wrap gap-2">
                 <button
+                    v-if="props.extraStrike"
                     type="button"
-                    class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-                    @click="emit('counter')">
-                    敌人反击
+                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    @click="emit('whipAgain')">
+                    鞭子：立即再攻击一次
+                </button>
+				<button
+					v-if="props.phaseShift"
+					type="button"
+					class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
+					@click="emit('phaseShift')">
+					相位移动：消耗 1 点能量闪避这次反击（每层一次）
+				</button>
+				<button
+					type="button"
+					class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					@click="emit('counter')">
+					敌人反击
+				</button>
+            </div>
+
+            <div
+                v-if="props.cloakAvoid || props.undeadPotion || props.magicAcorn"
+                class="mt-2 flex flex-wrap gap-2 border-t border-white/8 pt-2">
+                <button
+                    v-if="props.cloakAvoid"
+                    type="button"
+                    class="rounded-full border border-indigo-300/45 bg-indigo-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-indigo-100 transition-colors hover:border-indigo-200/70 focus-visible:outline-none"
+                    @click="emit('cloakAvoid')">
+                    邪教徒斗篷：避开这场战斗（每层一次）
+                </button>
+                <template v-if="props.undeadPotion">
+                    <button
+                        type="button"
+                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
+                        :disabled="!props.undeadKillOk"
+                        @click="emit('undeadKill')">
+                        亡灵药水：消灭亡灵（基础生命 ≤5）
+                    </button>
+                    <button
+                        type="button"
+                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+                        @click="emit('undeadMark')">
+                        亡灵药水：敌人弱点变为亡灵
+                    </button>
+                </template>
+                <button
+                    v-if="props.magicAcorn"
+                    type="button"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    @click="emit('magicAcorn')">
+                    魔法橡果：直接击败当前敌人
                 </button>
             </div>
 

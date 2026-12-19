@@ -21,21 +21,21 @@ const DECK_RANKS = RANKS.filter(
 );
 
 /** 40 张牌：四门花色各 A~10 */
-export function buildDeck(): Card[] {
+export function buildDeck(rng: () => number = Math.random): Card[] {
     const deck: Card[] = [];
     for (const suit of SUITS) {
         for (const rank of DECK_RANKS) deck.push(makeCard(suit, rank));
     }
-    return shuffle(deck);
+    return shuffle(deck, rng);
 }
 
 /**
  * 12 名皇室成员：骑士 → 王后 → 国王，每档内部洗牌。
  * 官方顺序没有硬性要求，洗好后整摞翻开即可。
  */
-export function buildEnemyQueue(): Card[] {
+export function buildEnemyQueue(rng: () => number = Math.random): Card[] {
     const of = (rank: RoyalRank) =>
-        shuffle(SUITS.map((suit) => makeCard(suit, rank)));
+        shuffle(SUITS.map((suit) => makeCard(suit, rank)), rng);
     return [...of("J"), ...of("Q"), ...of("K")];
 }
 

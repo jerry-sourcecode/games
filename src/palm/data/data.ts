@@ -502,5 +502,6 @@ export const BasicCardNames: Record<number, string> = {
     13: "房屋",
     14: "房屋",
     15: "神殿",
-    16: "神殿"
+    16: "神殿",
+    17: "轮次卡"
 };

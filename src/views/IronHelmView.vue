@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import ReplayBar from "@/components/ReplayBar.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
 import { ironHelmGame } from "@/ironhelm/data/ironhelmGame";
 import { useIronHelmRecord } from "@/ironhelm/data/record";
+import type { RecordItem } from "@/ironhelm/game/types";
 import IronHelmIndex from "@/ironhelm/ironhelm-index.vue";
 import { useIronHelmGame } from "@/ironhelm/game/store";
 
@@ -16,6 +19,55 @@ const record = useIronHelmRecord();
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
+
+/* ---------- 回放 ---------- */
+
+/** 直接读 store 的 replayMode 作为唯一真相源，避免两份状态不同步 */
+const replayMode = computed(() => game.replayMode);
+const replayCollapsed = ref(false);
+const replayCount = computed(() => game.replayFrames.length);
+const replayIndex = computed(() => game.replayIndex);
+const replayLabel = computed(() => {
+	const next = game.replayFrames[replayIndex.value + 1];
+	return next ? `下一步：${next.label}` : "本局结束";
+});
+
+/** 从记录进入回放（重建是异步的：内部要跑完掷骰/战斗/剧情流程） */
+async function openReplay(item: RecordItem) {
+	if (!item.replayV2) return;
+	const ok = await game.rebuildReplay(item.replayV2);
+	if (!ok) return;
+	replayCollapsed.value = false;
+	started.value = true;
+}
+
+function replayStep(delta: number) {
+	game.showReplayFrame(replayIndex.value + delta);
+}
+
+function replayGoto(index: number) {
+	game.showReplayFrame(index);
+}
+
+function closeReplay() {
+	game.exitReplay();
+	replayCollapsed.value = false;
+	playing.value = false;
+	started.value = false;
+}
+
+const route = useRoute();
+const router = useRouter();
+
+// 从「我的」页面点回放进入：按记录时间定位并自动开始回放
+onMounted(() => {
+	const raw = route.query.replay;
+	if (typeof raw !== "string" || !raw) return;
+	const target = Number(raw);
+	const item = record.records.find((rec) => rec.time === target);
+	if (item) void openReplay(item);
+	void router.replace({ path: route.path });
+});
 
 function pad(value: number) {
 	return String(value).padStart(2, "0");
@@ -49,11 +101,7 @@ function scoreTone(score: number) {
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
-		<div class="pointer-events-none absolute inset-0">
-			<div
-				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-amber-500/12 blur-[130px]" />
-			<div class="absolute inset-0 bg-grid-fade" />
-		</div>
+		<div class="page-backdrop" style="--lamp: 245 158 11" aria-hidden="true" />
 
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col"
@@ -66,7 +114,7 @@ function scoreTone(score: number) {
 
 			<main class="flex-1">
 				<GameIntro
-					v-if="!started"
+					v-show="!started"
 					:game="ironHelmGame"
 					@start="start">
 					<div
@@ -87,9 +135,12 @@ function scoreTone(score: number) {
 						<ul
 							v-if="rows.length"
 							class="mt-2 flex max-h-[268px] flex-col gap-1 overflow-y-auto pr-1">
-							<li v-for="item in rows" :key="item.id">
+							<li
+								v-for="item in rows"
+								:key="item.id"
+								class="flex items-center gap-1">
 								<div
-									class="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12.5px*var(--ui-fs))]">
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12.5px*var(--ui-fs))]">
 									<span
 										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-fs))] font-semibold"
 										:class="
@@ -117,10 +168,27 @@ function scoreTone(score: number) {
 										{{ item.score }} 分
 									</span>
 									<span
-										class="min-w-0 max-w-[38%] shrink-0 truncate text-[calc(11.5px*var(--ui-fs))] text-white/25">
+										class="min-w-0 max-w-[22%] shrink-0 truncate text-[calc(11.5px*var(--ui-fs))] text-white/25">
 										{{ item.boss }}
 									</span>
 								</div>
+								<button
+									type="button"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
+									:class="
+										item.replayV2
+											? 'cursor-pointer border-amber-300/35 bg-amber-300/[0.10] text-amber-200/80 hover:bg-amber-300/20'
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/25'
+									"
+									:disabled="!item.replayV2"
+									:title="
+										item.replayV2
+											? '逐步回放这一局'
+											: '这局没有留下回放'
+									"
+									@click="openReplay(item)">
+									回放
+								</button>
 							</li>
 						</ul>
 
@@ -132,8 +200,27 @@ function scoreTone(score: number) {
 					</div>
 				</GameIntro>
 
-				<section v-else class="relative">
-					<IronHelmIndex @playing="playing = $event" @exit="exit" />
+				<section
+					v-show="started"
+					class="relative"
+					:class="replayMode ? 'cursor-not-allowed' : ''">
+					<IronHelmIndex
+						:replay-mode="replayMode"
+						@playing="playing = $event"
+						@exit="replayMode ? closeReplay() : exit()" />
+
+					<ReplayBar
+						v-if="replayMode"
+						:collapsed="replayCollapsed"
+						:index="replayIndex"
+						:total="Math.max(0, replayCount - 1)"
+						:label="replayLabel"
+						accent="#f59e0b"
+						@step="replayStep"
+						@goto="replayGoto"
+						@collapse="replayCollapsed = true"
+						@expand="replayCollapsed = false"
+						@exit="closeReplay" />
 				</section>
 			</main>
 		</div>

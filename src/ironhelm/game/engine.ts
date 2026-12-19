@@ -1,6 +1,8 @@
 import { randint, shuffle } from "@/utils/utils";
 import {
     BOSSES,
+    DUNGEONS,
+    DUNGEON_DECK,
     ENEMIES,
     ENVIRONMENTS,
     ITEMS,
@@ -19,8 +21,15 @@ export const TURNS_PER_LEVEL = 7;
 export const MAX_LEVEL = 5;
 export const EYES_TO_BOSS = 10;
 
+/** 引擎侧掷骰用的随机源（由 store 在开局时注入可复现的 rng） */
+let engineRng: () => number = Math.random;
+
+export function setEngineRng(rng: () => number) {
+    engineRng = rng;
+}
+
 export const roll = (count: number, sides = 6): number[] =>
-    Array.from({ length: count }, () => randint(1, sides));
+    Array.from({ length: count }, () => randint(1, sides, engineRng));
 
 /** 2d6 相减：出对子则完全落空；`preset` 用于把 3D 骰盘落定的点数传进来 */
 export function enemyRoll(preset?: number[]): RollResult {
@@ -82,7 +91,7 @@ export interface Reduction {
 export function reductionOf(
     gear: GearSlots,
     skills: string[],
-    enemy: { ignoreShield?: boolean } | null,
+    enemy: { ignoreShield?: boolean; weak?: Weakness } | null,
     kind: "initial" | "counter",
     noDefense = false,
     morality = 0,
@@ -94,6 +103,10 @@ export function reductionOf(
         if (value > 0) flat += value;
         // 神圣板甲：初始与反击伤害减去「道德值 + N」（下限 0）
         if (item.reduceByMorality) flat += Math.max(0, morality + item.reduceByMorality);
+        // 欧鲁姆之护：对冰霜弱点敌人的初始与反击伤害额外 -1
+        if (item.reduceVs && enemy?.weak === item.reduceVs.weak) {
+            flat += kind === "initial" ? item.reduceVs.initial : item.reduceVs.counter;
+        }
     }
     if (!enemy?.ignoreShield) flat += shieldReduction(gear, skills);
     return kind === "initial" ? { initial: flat, counter: flat } : { initial: flat, counter: flat };
@@ -114,6 +127,8 @@ export interface AttackPlan {
     pairBonus: number;
     /** 对亡灵掷出对子的额外伤害（踩墓者） */
     pairBonusUndead: number;
+    /** 掷出特定点数、且敌人有对应弱点时每颗额外 +N 伤害（欧鲁姆之击） */
+    highDieVs: ItemDef["highDieVs"];
     weapon: ItemDef | null;
 }
 
@@ -142,8 +157,11 @@ export function attackPlan(
     if (hasSkill(skills, "base-skill-frenzy") && isTwoHand === false && weapon?.id === "base-item-axe") {
         bonus += 5;
     }
-    // 狂人盔：攻击总和额外 +1
-    bonus += weapon?.attackBonus ?? 0;
+    // 狂人盔（头部）：攻击总和额外 +1
+    const head = gear.HD ? findItem(gear.HD) : null;
+    // 塔尔霍夫小圆盾（副手）：攻击总和额外 +1（可与双手武器同装）
+    const off = gear.OH ? findItem(gear.OH) : null;
+    bonus += (weapon?.attackBonus ?? 0) + (head?.attackBonus ?? 0) + (off?.attackBonus ?? 0);
     return {
         dice: energy + (frenzyDie && weapon ? 1 : 0),
         bonus,
@@ -154,6 +172,10 @@ export function attackPlan(
         rerollLowAxe: Boolean(weapon) && hasSkill(skills, "a1-skill-axe-mastery") && isAxe(weapon),
         pairBonus: weapon?.pairBonus ?? 0,
         pairBonusUndead: weapon?.pairBonusUndead && undead ? weapon.pairBonusUndead : 0,
+        highDieVs:
+            weapon?.highDieVs && weapon.highDieVs.weak === enemy?.weak
+                ? weapon.highDieVs
+                : undefined,
         weapon,
     };
 }
@@ -170,16 +192,16 @@ function settleDie(
     let note = "";
     let current = value;
     if (!noReroll && plan.rerollSix && current === 6) {
-        current = randint(1, 6);
+        current = randint(1, 6, engineRng);
         note += `匕首重掷 6 → ${current}；`;
     }
     if (!noReroll && plan.rerollLowUndead && (current === 1 || current === 2)) {
-        current = randint(1, 6);
+        current = randint(1, 6, engineRng);
         note += `钉头锤重掷 ${value} → ${current}；`;
     }
     if (!noReroll && plan.rerollLowAxe && (current === 1 || current === 2)) {
         const before = current;
-        current = randint(1, 6);
+        current = randint(1, 6, engineRng);
         note += `斧技精通重掷 ${before} → ${current}；`;
     }
     if (plan.oneToSix && current === 1) {
@@ -222,6 +244,15 @@ export function playerAttack(
         total += pairBonus;
         notes.push(`对子加伤 +${pairBonus}`);
     }
+    // 欧鲁姆之击：掷出 5 或 6 的每颗骰子，对火焰弱点敌人额外 +3 伤害
+    if (plan.highDieVs) {
+        const hits = dice.filter((value) => plan.highDieVs!.faces.includes(value)).length;
+        const extra = hits * plan.highDieVs.value;
+        if (extra > 0) {
+            total += extra;
+            notes.push(`${plan.highDieVs.faces.join("/")} 点共 ${hits} 颗，弱点加伤 +${extra}`);
+        }
+    }
     return { dice, total, note: notes.join(" ") };
 }
 
@@ -237,6 +268,10 @@ export interface RerollOffer {
     flip?: boolean;
     /** 本掷还可以免费重掷全部骰子（法尔扎德，每层一次） */
     farzad?: boolean;
+    /** 本掷还可以用头骨重掷全部骰子（每层一次） */
+    skull?: boolean;
+    /** 本掷还可以弃掉幸运药水重掷全部骰子 */
+    lucky?: boolean;
 }
 
 /** 这一掷有哪些骰子可以（由玩家选择是否）重掷 */
@@ -248,6 +283,8 @@ export const rerollOffer = (
     const indices: number[] = [];
     const reasons: string[] = [];
     dice.forEach((value, index) => {
+        // 「掷出 6 点必须重掷」（匕首 / 短弓 / 朝圣者之杖）不是可选重掷，
+        // 由 forcedRerollSix 在结算前自动执行，不进本提示。
         if (plan.rerollLowAxe && (value === 1 || value === 2)) {
             indices.push(index);
             if (!reasons.includes("斧技精通")) reasons.push("斧技精通");
@@ -257,14 +294,18 @@ export const rerollOffer = (
         } else if (extra.rerollOnes && value === 1) {
             indices.push(index);
             if (!reasons.includes("弯刀")) reasons.push("弯刀");
-        } else if (plan.rerollSix && value === 6) {
-            indices.push(index);
-            if (!reasons.includes("匕首")) reasons.push("匕首");
         }
     });
     if (!indices.length) return null;
     return { indices, reasons };
 };
+
+/**
+ * 「掷出 6 点必须重掷」的骰子下标（匕首 / 短弓 / 朝圣者之杖）。
+ * 这类重掷是强制的，不需要玩家确认；只重掷一次，重掷后又出 6 点按新点数结算。
+ */
+export const forcedRerollSix = (plan: AttackPlan, dice: number[]): number[] =>
+    plan.rerollSix ? dice.flatMap((value, index) => (value === 6 ? [index] : [])) : [];
 
 export const weaponDamage = (total: number, armor: number) => Math.max(0, total - armor);
 
@@ -283,7 +324,7 @@ export interface EnemyDamageOptions {
 }
 
 export function enemyDamage(
-    combat: Pick<CombatState, "damage">,
+    combat: Pick<CombatState, "damage" | "weak">,
     gear: GearSlots,
     skills: string[],
     kind: "initial" | "counter",
@@ -309,7 +350,7 @@ export function enemyDamage(
     }
     const red = options.noDefense
         ? 0
-        : reductionOf(gear, skills, { ignoreShield: options.ignoreShield }, kind, false, options.morality ?? 0).initial;
+        : reductionOf(gear, skills, { ignoreShield: options.ignoreShield, weak: combat.weak }, kind, false, options.morality ?? 0).initial;
     const taken = Math.max(0, raw - red);
     return {
         roll: result,
@@ -327,7 +368,7 @@ export function enemyDamage(
 
 /** 击败敌人中出现最多的弱点决定 BOSS；并列时冰 > 亡灵 > 火焰 */
 export function pickBoss(defeated: string[]): EnemyDef {
-    const count: Record<Weakness, number> = { undead: 0, fire: 0, ice: 0 };
+    const count: Record<Weakness, number> = { undead: 0, fire: 0, ice: 0, none: 0 };
     for (const id of defeated) {
         const def = findEnemy(id);
         if (def) count[def.weak] += 1;
@@ -338,12 +379,13 @@ export function pickBoss(defeated: string[]): EnemyDef {
         ice: "base-boss-evil-eye",
         fire: "base-boss-naga",
         undead: "base-boss-lich",
+        none: "base-boss-evil-eye",
     };
     return BOSSES.find((boss) => boss.id === map[best])!;
 }
 
 export function weaknessTally(defeated: string[]): Record<Weakness, number> {
-    const count: Record<Weakness, number> = { undead: 0, fire: 0, ice: 0 };
+    const count: Record<Weakness, number> = { undead: 0, fire: 0, ice: 0, none: 0 };
     for (const id of defeated) {
         const def = findEnemy(id);
         if (def) count[def.weak] += 1;
@@ -387,45 +429,84 @@ const BASE_DOUBLE = [
     "base-enemy-zombie",
     "base-enemy-lizardling",
     "base-enemy-winged-serpent",
-    "base-enemy-wolf-2",
     "base-enemy-skeleton-archer",
 ];
 
 const inPacks = (pack: string | undefined, packs: string[]) =>
     !pack || packs.includes(pack);
 
-/** 敌人牌堆：基础敌人常驻，扩展敌人按启用包并入（卡面 copies 决定份数） */
-export const buildEnemyDeck = (packs: string[] = []) =>
+/**
+ * 敌人牌堆：基础敌人常驻，扩展敌人按启用包并入（卡面 copies 决定份数）。
+ * 冒险包的敌人（含关卡 Boss 卡）登记在 BOSSES 数组里，也要一起并入；
+ * BOSSES 中无 pack 的三张基础 Boss 由 pickBoss 决定，不进牌堆。
+ */
+const ENEMY_POOL: EnemyDef[] = [
+    ...ENEMIES,
+    ...BOSSES.filter((enemy) => enemy.pack && !enemy.miniBoss),
+];
+export const buildEnemyDeck = (packs: string[] = [], rng: () => number = Math.random) =>
     shuffle(
-        ENEMIES.filter((enemy) => inPacks(enemy.pack, packs)).flatMap((enemy) => {
+        ENEMY_POOL.filter((enemy) => inPacks(enemy.pack, packs)).flatMap((enemy) => {
             const copies = enemy.copies ?? (BASE_DOUBLE.includes(enemy.id) ? 2 : 1);
             return Array.from({ length: copies }, () => enemy.id);
         }),
+        rng,
     );
 
-export const buildSkillDeck = (packs: string[] = []) =>
-    shuffle(SKILLS.filter((skill) => inPacks(skill.pack, packs)).map((skill) => skill.id));
+export const buildSkillDeck = (packs: string[] = [], rng: () => number = Math.random) =>
+    shuffle(
+        SKILLS.filter((skill) => inPacks(skill.pack, packs)).map((skill) => skill.id),
+        rng,
+    );
 
-export const buildLootDeck = (packs: string[] = []) =>
+export const buildLootDeck = (packs: string[] = [], rng: () => number = Math.random) =>
     shuffle(
         ITEMS.filter(
             (item) => item.kind === "loot" && !item.relic && inPacks(item.pack, packs),
-        ).map((item) => item.id),
+        ).flatMap((item) =>
+            Array.from({ length: item.copies ?? 1 }, () => item.id),
+        ),
+        rng,
     );
-export const buildPotionDeck = () =>
-    shuffle(ITEMS.filter((item) => item.kind === "potion").map((item) => item.id));
+export const buildPotionDeck = (rng: () => number = Math.random) =>
+    shuffle(
+        ITEMS.filter((item) => item.kind === "potion").map((item) => item.id),
+        rng,
+    );
 
-export const buildStoryDeck = (packs: string[] = []) =>
-    shuffle(STORIES.filter((story) => inPacks(story.pack, packs)).map((story) => story.id));
+export const buildStoryDeck = (packs: string[] = [], rng: () => number = Math.random) =>
+    shuffle(
+        STORIES.filter((story) => inPacks(story.pack, packs)).map((story) => story.id),
+        rng,
+    );
 
 /** 神器牌库（S3 领域与遗迹）：只能支付祝福抽取，不进入普通战利品牌堆 */
-export const buildRelicDeck = (packs: string[] = []) =>
+export const buildRelicDeck = (packs: string[] = [], rng: () => number = Math.random) =>
     shuffle(
         ITEMS.filter((item) => item.relic && inPacks(item.pack, packs)).map((item) => item.id),
+        rng,
+    );
+
+/** 地牢牌堆：基础 14 张 + 扩展包追加的地牢卡（如腰包扩展的陷阱陷阱 ×2） */
+export const buildDungeonDeck = (packs: string[] = [], rng: () => number = Math.random) => {
+    const extra = DUNGEONS.filter((dungeon) => dungeon.pack && packs.includes(dungeon.pack)).flatMap(
+        (dungeon) => Array.from({ length: dungeon.copies ?? 1 }, () => dungeon.id),
+    );
+    return shuffle([...DUNGEON_DECK, ...extra], rng);
+};
+
+/** 地下城牌组 #2（哀嚎深渊）：独立牌堆，主地牢牌堆洗空后接续使用 */
+export const buildDungeonDeck2 = (packs: string[] = [], rng: () => number = Math.random) =>
+    shuffle(
+        DUNGEONS.filter(
+            (dungeon) => dungeon.pack === "d2-howling-abyss" && packs.includes("d2-howling-abyss"),
+        ).flatMap((dungeon) => Array.from({ length: dungeon.copies ?? 1 }, () => dungeon.id)),
+        rng,
     );
 
 /** 环境牌库（S3 领域与遗迹）：每层开始抽一张 */
-export const buildEnvironmentDeck = (packs: string[] = []) =>
+export const buildEnvironmentDeck = (packs: string[] = [], rng: () => number = Math.random) =>
     shuffle(
         ENVIRONMENTS.filter((env) => inPacks(env.pack, packs)).map((env) => env.id),
+        rng,
     );

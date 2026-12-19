@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
+import type { StrongReplayV2 } from "../game/store";
 
 export interface StrongRecord {
 	time: number;
@@ -16,6 +17,8 @@ export interface StrongRecord {
 	kills: number;
 	/** 本局使用的难度等级 */
 	level?: number;
+	/** 可逐步回放的对局数据 */
+	replayV2?: StrongReplayV2;
 }
 
 const MAX_RECORDS = 50;

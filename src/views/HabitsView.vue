@@ -22,11 +22,7 @@ void cloud.ready();
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
-		<div class="pointer-events-none absolute inset-0">
-			<div
-				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-500/12 blur-[130px]" />
-			<div class="absolute inset-0 bg-grid-fade" />
-		</div>
+		<div class="page-backdrop" style="--lamp: 52 211 153" aria-hidden="true" />
 
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col px-5 py-3 sm:px-6"
@@ -134,17 +130,17 @@ void cloud.ready();
 												padding: '3px 12px',
 												borderRadius: '6px',
 												fontSize: '14px',
-												// 绿色 / 红色主题
+												// 深色底上用亮一档的语义色，保证 4.5:1 对比度
 												color: isSuccess
-													? '#16a34a'
-													: '#dc2626',
+													? '#34d399'
+													: '#f87171',
 												backgroundColor: isSuccess
-													? 'rgba(22, 163, 74, 0.1)'
-													: 'rgba(220, 38, 38, 0.1)',
+													? 'rgba(52, 211, 153, 0.1)'
+													: 'rgba(248, 113, 113, 0.1)',
 												border: `1px solid ${
 													isSuccess
-														? 'rgba(22, 163, 74, 0.3)'
-														: 'rgba(220, 38, 38, 0.3)'
+														? 'rgba(52, 211, 153, 0.3)'
+														: 'rgba(248, 113, 113, 0.3)'
 												}`,
 											},
 										},

@@ -134,26 +134,66 @@ const cloudDotClass = computed(() => {
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
+		<div class="page-backdrop" aria-hidden="true" />
+
 		<div class="relative flex min-h-dvh flex-col">
 			<header
-				class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-6 py-6">
+				class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-6 sm:px-6 sm:py-7">
 				<div class="flex items-center gap-3">
-					<div>
+					<span
+						class="grid h-10 w-10 place-items-center rounded-2xl border border-brass-400/30 bg-gradient-to-b from-brass-300/[0.16] to-brass-500/[0.04] text-brass-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_-14px_rgba(220,181,107,0.55)]"
+						aria-hidden="true">
+						<svg
+							viewBox="0 0 24 24"
+							class="h-[18px] w-[18px]"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.6"
+							stroke-linejoin="round">
+							<rect x="4" y="4" width="16" height="16" rx="3.5" />
+							<circle cx="9" cy="9" r="1" fill="currentColor" stroke="none" />
+							<circle cx="15" cy="9" r="1" fill="currentColor" stroke="none" />
+							<circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+							<circle cx="9" cy="15" r="1" fill="currentColor" stroke="none" />
+							<circle cx="15" cy="15" r="1" fill="currentColor" stroke="none" />
+						</svg>
+					</span>
+					<div class="leading-tight">
 						<h1
-							class="text-base font-semibold tracking-tight text-white">
+							class="font-display text-[17px] font-semibold tracking-[-0.01em] text-bone">
 							游戏广场
 						</h1>
+						<p class="eyebrow mt-1 text-bone/35">Tabletop Archive</p>
 					</div>
 				</div>
 
 				<div class="flex items-center gap-2">
 					<button
 						type="button"
-						class="flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="press flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white/[0.03] px-3.5 py-1.5 text-[12.5px] whitespace-nowrap text-bone/60 hover:border-line-strong hover:bg-white/[0.06] hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						title="我的数据统计与游戏记录"
+						@click="router.push('/me')">
+						<svg
+							viewBox="0 0 24 24"
+							class="h-3.5 w-3.5"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.7"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true">
+							<circle cx="12" cy="8" r="3.4" />
+							<path d="M5 19.5c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" />
+						</svg>
+						我的
+					</button>
+					<button
+						type="button"
+						class="press flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						:class="
 							cloud.loggedIn
-								? 'border-emerald-400/30 bg-emerald-400/[0.08] text-emerald-100/85 hover:border-emerald-400/55'
-								: 'border-white/10 bg-white/5 text-white/60 hover:border-white/25 hover:text-white'
+								? 'border-emerald-400/30 bg-emerald-400/[0.07] text-emerald-100/85 hover:border-emerald-400/55'
+								: 'border-line bg-white/[0.03] text-bone/60 hover:border-line-strong hover:bg-white/[0.06] hover:text-bone'
 						"
 						:title="
 							cloud.loggedIn
@@ -177,23 +217,50 @@ const cloudDotClass = computed(() => {
 			</header>
 
 			<main
-				class="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 pb-10">
-				<section class="mt-6 mb-8 text-center sm:mt-10">
+				class="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-14 sm:px-6">
+				<section
+					class="mx-auto mt-4 mb-10 flex max-w-3xl flex-col items-center text-center sm:mt-8 sm:mb-12">
+					<p class="eyebrow rise-in flex items-center gap-3 text-brass-300/80">
+						<span class="hairline h-px w-8 rotate-180" aria-hidden="true" />
+						Nocturne Tabletop
+						<span class="hairline h-px w-8" aria-hidden="true" />
+					</p>
 					<h2
-						class="text-3xl font-semibold tracking-tight text-balance text-white sm:text-[2.6rem] sm:leading-[1.1]">
-						挑一个游戏，
-						<span
-							class="bg-gradient-to-r from-emerald-300 via-teal-200 to-cyan-300 bg-clip-text text-transparent">
-							立刻欢度美妙时光。
-						</span>
+						class="rise-in font-display mt-5 text-[2rem] leading-[1.2] font-semibold tracking-[-0.03em] text-balance text-bone sm:text-[3.05rem] sm:leading-[1.12]"
+						style="animation-delay: 60ms">
+						挑一个游戏，<br class="hidden sm:block" />立刻<span
+							class="relative inline-block text-brass-300"
+							>欢度美妙时光<span
+								class="absolute inset-x-0 -bottom-0.5 h-px bg-gradient-to-r from-transparent via-brass-400/80 to-transparent"
+								aria-hidden="true" /></span
+						>。
 					</h2>
 					<p
-						class="mx-auto mt-3 max-w-xl text-sm leading-6 text-white/45">
-						点击卡片进入游戏。
+						class="rise-in mt-5 max-w-xl text-[14px] leading-7 text-bone/45"
+						style="animation-delay: 120ms">
+						{{ playableCount }} 款单人桌游，点开即玩。每一局都会留下记录，随时可以逐步回放。
 					</p>
+					<div
+						class="rise-in eyebrow mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-bone/35"
+						style="animation-delay: 180ms">
+						<span>单人</span>
+						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
+						<span>离线可玩</span>
+						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
+						<span>逐步回放</span>
+						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
+						<span>云存档</span>
+					</div>
 				</section>
 
 				<div class="relative mx-auto w-full max-w-5xl">
+					<div class="mb-4 flex items-center gap-4">
+						<span class="eyebrow shrink-0 text-bone/40">Index · 游戏目录</span>
+						<span class="hairline flex-1" aria-hidden="true" />
+						<span class="eyebrow shrink-0 text-bone/30 tabular-nums">
+							01 — {{ String(games.length).padStart(2, "0") }}
+						</span>
+					</div>
 					<ChromaGrid
 						:items="games"
 						:radius="320"

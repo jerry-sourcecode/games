@@ -1,8 +1,13 @@
-import { computed, ref, watch } from "vue";
+import { computed, markRaw, ref, shallowRef, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { DIE_FACES, damageOf, shuffle } from "../../core/dice";
 import type { DieColor, DieFace, DieState } from "../../core/types";
 import { rollDiceTable, type DiceRollRequest } from "../../data/diceTable";
+import {
+    strongRandom,
+    setStrongRandomSink,
+    setStrongRandomSource,
+} from "../../core/rng";
 import {
     TGT_CONFLICTS,
     TGT_HEROES,
@@ -89,7 +94,7 @@ export interface TgtItem {
     tacticKind?: TgtTactic["kind"];
 }
 
-interface Snapshot {
+export interface Snapshot {
     phase: TgtPhase;
     round: number;
     hp: number;
@@ -149,6 +154,58 @@ interface Snapshot {
     calRecruited?: boolean;
     hydraOffered?: boolean;
     campPicks?: { kind: "bloodshed" | "sport" | "conflict" | "opportunity"; reason: string }[];
+    /** 反应式物品 / 战术的待询问队列（回放帧需要还原界面提示） */
+    reactionOffers?: { uid: string; kind: "heal2" | "daze" | "regeneration" | "rerollRecover"; title: string }[];
+    pendingDrain?: { cardName: string; amount: number; options: ("hp" | "strategy" | "recover")[] }[];
+    dazeIgnoreUid?: string | null;
+    regenIgnoreUid?: string | null;
+    spectateState?: {
+        cardNo: number;
+        campIndex: number;
+        step: "roll" | "choose";
+        color?: DieColor;
+        hit?: boolean;
+    } | null;
+    spectateReward?: boolean;
+}
+
+/** 回放中的一步：动作名、参数、展示文案、随机数与骰盘落点 */
+export interface TgtReplayAction {
+    fn: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    args: any[];
+    label: string;
+    rand: number[];
+    rolls: (number[] | null)[];
+}
+
+/** 崇高胜利回放数据（存进战绩记录） */
+export interface TgtReplayV2 {
+    version: 1;
+    hero: number;
+    scion: number;
+    primus: number[];
+    tactic: number;
+    rank: number;
+    startRand: number[];
+    actions: TgtReplayAction[];
+}
+
+export interface TgtReplayFrame {
+    label: string;
+    state: Snapshot;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function cloneArgs(args: unknown[]): any[] {
+    return args.map((arg) => {
+        if (arg === undefined) return undefined;
+        try {
+            return JSON.parse(JSON.stringify(arg)) as unknown;
+        } catch {
+            return arg;
+        }
+    });
 }
 
 const COLORS: DieColor[] = ["yellow", "green", "blue", "purple", "red"];
@@ -329,6 +386,238 @@ export const useTgtGame = defineStore("tgtGame", () => {
     const notice = ref<{ id: number; text: string } | null>(null);
     let noticeSeed = 0;
 
+    /* ---------- 回放 ---------- */
+    const replayMode = ref(false);
+    const replayIndex = ref(0);
+    const replayFrames = shallowRef<TgtReplayFrame[]>([]);
+    let liveStartRand: number[] = [];
+    let liveActions: TgtReplayAction[] = [];
+    let replayAvailable = false;
+    let liveHeroNo = 1;
+    let liveScionNo = 1;
+    let livePrimus: number[] = [];
+    let liveTacticNo = 1;
+    let liveRank = 1;
+    let recCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    let replayCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    let applyingFrame = false;
+    let restoringState = false;
+
+    function resetRandomEnv() {
+        setStrongRandomSource(null);
+        setStrongRandomSink(null);
+        recCtx = null;
+        replayCtx = null;
+    }
+
+    /** 清掉不属于 newGame 重置范围的临时选择 / 询问状态 */
+    function resetTransientChoices() {
+        campPickQueue.value = [];
+        reactionOffers.value = [];
+        pendingDrain.value = [];
+        dazeIgnoreUid.value = null;
+        regenIgnoreUid.value = null;
+        spectateState.value = null;
+        spectateReward.value = false;
+    }
+
+    /** 骰盘封装：录制时记录落点；回放时按记录直接回调，跳过 3D 动画 */
+    async function rollOnTable(
+        requests: DiceRollRequest[],
+        onSettled: (landed: number[]) => void,
+    ): Promise<boolean> {
+        if (replayCtx) {
+            const landed = replayCtx.rolls.shift();
+            if (!landed) return false;
+            onSettled([...landed]);
+            return true;
+        }
+        const ctx = recCtx;
+        let settled = false;
+        const ok = await rollDiceTable(requests, (landed) => {
+            settled = true;
+            ctx?.rolls.push([...landed]);
+            onSettled(landed);
+        });
+        if (!ok && !settled) ctx?.rolls.push(null);
+        return ok;
+    }
+
+    function actionLabel(name: string, args: unknown[]): string {
+        const allDice = () => [
+            ...pool.value,
+            ...invested.value,
+            ...spent.value,
+            ...training.value,
+            ...scionStore.value,
+        ];
+        const dieName = (id: unknown) => {
+            const die = allDice().find((item) => item.id === id);
+            return die ? `${COLOR_CN[die.color]}骰` : "骰子";
+        };
+        const cardName = (uid: unknown) =>
+            active.value.find((card) => card.uid === uid)?.name ?? "敌人";
+        const itemName = (uid: unknown) =>
+            inventory.value.find((item) => item.uid === uid)?.name ?? "物品";
+        const attrName = (kind: unknown) =>
+            kind === "hp" ? "生命" : kind === "strategy" ? "策略" : kind === "recover" ? "恢复" : String(kind);
+        switch (name) {
+            case "resolveStartChoice":
+                return `交战开始：${args[0] === "hp" ? "失去 1 生命" : "弃置 1 个物品"}`;
+            case "resolveSportChoice":
+                return `竞技奖励：${args[0] === "reward" ? "原奖励" : args[0] === "recruit" ? "招募 1 骰" : "取 1 战术"}`;
+            case "jiumaAbsorb":
+                return `九马：以${attrName(args[0])}承受伤害`;
+            case "jiumaAbsorbAll":
+                return "九马：全部由生命承受";
+            case "hydraBulkHeal":
+                return "九头蛇：批量治疗";
+            case "calRecruit":
+                return "卡利俄佩：招募骰子";
+            case "moveCampTop":
+                return `火山泥流：营地 ${Number(args[0]) + 1} → 营地 ${Number(args[1]) + 1}`;
+            case "burnHitForInfluence":
+                return "焚烧命中换取头目影响";
+            case "clearCalDice":
+                return "清空卡利俄佩上的骰子";
+            case "useFlail":
+                return "使用流星锤";
+            case "useJavelin":
+                return "使用标枪";
+            case "useSpikedArmor":
+                return "使用尖刺护甲";
+            case "withdrawDie":
+                return `撤回${dieName((args[0] as DieState | undefined)?.id)}`;
+            case "autoGainAttr":
+                return `${String(args[1] ?? "属性提升")}：+${Number(args[0])} 属性`;
+            case "autoDropAllAttr":
+                return `${String(args[1] ?? "属性下降")}：全属性 -${Number(args[0])}`;
+            case "moveTo":
+                return `移动到营地 ${Number(args[0]) + 1}`;
+            case "activateCamp":
+                return `激活营地 ${pos.value === null ? "?" : pos.value + 1} 顶牌`;
+            case "activateExtra":
+                return `额外激活营地 ${Number(args[0]) + 1}`;
+            case "skipExtra":
+                return "跳过额外激活";
+            case "spectate":
+                return `观战营地 ${pos.value === null ? "?" : pos.value + 1} 顶牌`;
+            case "spectateRoll":
+                return `观战判定：投${COLOR_CN[args[0] as DieColor] ?? "?"}骰`;
+            case "spectatePenalty":
+                return `观战惩罚：${attrName(args[0])}`;
+            case "finishSpectate":
+                return "完成观战";
+            case "takeSpectateReward":
+                return `观战奖励：${String(args[0])}`;
+            case "startStrategy":
+                return "开始策略阶段";
+            case "toggleInvest":
+                return pool.value.some((die) => die.id === args[0])
+                    ? `投入${dieName(args[0])}`
+                    : `撤回${dieName(args[0])}`;
+            case "rollInvested":
+                return `投掷骰子（第 ${throwsUsed.value + 1} 次）`;
+            case "applyDice":
+                return `应用骰子 → ${cardName(args[1])}`;
+            case "toSettlement":
+                return "进入结算阶段";
+            case "recoverPick":
+                return `恢复${dieName(args[0])}`;
+            case "settleNext":
+                return "结算：继续下一步";
+            case "recruit":
+                return `训练场：招募${dieName(args[0])}`;
+            case "abolish":
+                return `废除${dieName(args[0])}`;
+            case "shiftDie":
+                return `${args[1] === "up" ? "强化" : "弱化"}${dieName(args[0])}`;
+            case "weakenForHp":
+                return `以生命为代价弱化${dieName(args[0])}`;
+            case "useItem":
+                return `使用物品「${itemName(args[0])}」`;
+            case "discardItem":
+                return `弃置物品「${itemName(args[0])}」`;
+            case "gainTactic":
+                return "获得战术牌";
+            case "completeOpportunity":
+                return `完成机遇「${itemName(args[0])}」`;
+            case "acceptReaction":
+                return `使用反应牌：${reactionOffer.value?.title ?? ""}`;
+            case "declineReaction":
+                return "放弃反应牌";
+            case "resolveDrain":
+                return `属性流失：选择${attrName(args[0])}`;
+            case "resolveCampPick":
+                return `营地选择：营地 ${Number(args[0]) + 1}`;
+            case "skipCampPick":
+                return "跳过营地选择";
+            default:
+                return name;
+        }
+    }
+
+    function act<T extends (...args: any[]) => any>(name: string, raw: T): T {
+        const wrapped = (...args: Parameters<T>): ReturnType<T> => {
+            if (replayMode.value) return raw(...args) as ReturnType<T>;
+            let entry: TgtReplayAction | null = null;
+            if (replayAvailable) {
+                entry = {
+                    fn: name,
+                    args: cloneArgs(args),
+                    label: actionLabel(name, args),
+                    rand: [],
+                    rolls: [],
+                };
+                liveActions.push(entry);
+                recCtx = entry;
+                setStrongRandomSource(null);
+                const target = entry;
+                setStrongRandomSink((value) => {
+                    target.rand.push(value);
+                });
+            }
+            const cleanup = () => {
+                if (!entry) return;
+                if (recCtx === entry) recCtx = null;
+                setStrongRandomSink(null);
+            };
+            let result: ReturnType<T>;
+            try {
+                result = raw(...args) as ReturnType<T>;
+            } catch (error) {
+                cleanup();
+                throw error;
+            }
+            if (
+                result &&
+                typeof (result as { then?: unknown }).then === "function"
+            ) {
+                return (result as Promise<unknown>).then(
+                    (value) => {
+                        cleanup();
+                        return value;
+                    },
+                    (error) => {
+                        cleanup();
+                        throw error;
+                    },
+                ) as ReturnType<T>;
+            }
+            cleanup();
+            return result;
+        };
+        return wrapped as T;
+    }
+
+    function wrapAll<T extends Record<string, (...args: any[]) => any>>(fns: T): T {
+        const out: Record<string, (...args: any[]) => any> = {};
+        for (const key of Object.keys(fns)) {
+            out[key] = act(key, fns[key]!);
+        }
+        return out as T;
+    }
+
     /** 观战状态机 */
     const spectateState = ref<{
         cardNo: number;
@@ -455,7 +744,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             const unapplied = invested.value.filter((die) => !die.used);
             for (const die of unapplied) {
                 const faces = DIE_FACES[die.color];
-                die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                die.face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
             }
             say(`肾上腺素：重掷了 ${unapplied.length} 颗未应用骰子`);
             recoverPickAny(2);
@@ -478,6 +767,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             if (now >= prev) return;
             if (!now || result.value) return;
             if (suppressHeal2) return;
+            if (restoringState || applyingFrame) return;
             if (phase.value === "activate" && round.value === 0) return;
             offerReaction("heal2", "生命减少后：+2【生命】");
         },
@@ -591,6 +881,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
     }
 
     function notify(text: string) {
+        if (replayMode.value) return;
         noticeSeed += 1;
         notice.value = { id: noticeSeed, text };
     }
@@ -628,9 +919,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (pick?.scion) scionNo.value = pick.scion;
         if (pick?.primus) primusNos.value = [...pick.primus];
         if (pick?.tactic) tacticNo.value = pick.tactic;
+        uidSeed = 0;
         if (pick?.rank) {
             rank.value = Math.max(1, Math.min(MAX_TGT_RANK, pick.rank));
-            rankPersist.set(rank.value);
+            if (!replayMode.value) rankPersist.set(rank.value);
         }
 
         const deck = shuffle(TGT_CONFLICTS).map((card) => card.no);
@@ -1160,7 +1452,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 const die: DieState = {
                     id: uid("cal"),
                     color: "yellow",
-                    face: Math.random() < 0.5 ? "hit" : "miss",
+                    face: strongRandom() < 0.5 ? "hit" : "miss",
                     used: false,
                 };
                 if (die.face === "hit") scionStore.value = [...scionStore.value, { ...die, face: null }];
@@ -1191,7 +1483,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             const count = Math.max(1, demonFoes.value);
             const pool2 = TGT_CONFLICTS.filter((card) => card.kind !== "opportunity");
             for (let i = 0; i < count; i += 1) {
-                const pick = pool2[Math.floor(Math.random() * pool2.length)]!;
+                const pick = pool2[Math.floor(strongRandom() * pool2.length)]!;
                 const foe = spawnConflict(pick);
                 foe.foe = true;
                 enemies.push(foe);
@@ -1363,7 +1655,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             const pool2 = no === undefined
                 ? TGT_CONFLICTS.filter((card) => card.kind !== "opportunity")
                 : null;
-            if (pool2) no = pool2[Math.floor(Math.random() * pool2.length)]!.no;
+            if (pool2) no = pool2[Math.floor(strongRandom() * pool2.length)]!.no;
             const card = no === undefined ? null : getConflict(no);
             if (!card) return;
             if (card.kind === "opportunity") {
@@ -1500,9 +1792,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
         const ids = dice.map((die) => die.id);
         const requests: DiceRollRequest[] = dice.map((die) => ({
             color: die.color,
-            value: Math.floor(Math.random() * 6) + 1,
+            value: Math.floor(strongRandom() * 6) + 1,
         }));
-        const landedOk = await rollDiceTable(requests, (landed) => {
+        const landedOk = await rollOnTable(requests, (landed) => {
             ids.forEach((id, index) => {
                 const die = invested.value.find((item) => item.id === id);
                 if (!die) return;
@@ -1514,7 +1806,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (!landedOk) {
             for (const die of dice) {
                 const faces = DIE_FACES[die.color];
-                die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                die.face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                 die.used = false;
             }
         }
@@ -2057,14 +2349,14 @@ export const useTgtGame = defineStore("tgtGame", () => {
         let face: DieFace = "miss";
         try {
             const requests: DiceRollRequest[] = [
-                { color, value: Math.floor(Math.random() * 6) + 1 },
+                { color, value: Math.floor(strongRandom() * 6) + 1 },
             ];
-            const landedOk = await rollDiceTable(requests, (landed) => {
+            const landedOk = await rollOnTable(requests, (landed) => {
                 face = DIE_FACES[color][(landed[0] ?? 1) - 1] ?? "miss";
             });
             if (!landedOk) {
                 const faces = DIE_FACES[color];
-                face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
             }
         } finally {
             spectateRolling.value = false;
@@ -2294,7 +2586,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                             .slice(0, 2);
                         const facesKind = strong.map((die) => {
                             const faces = DIE_FACES[die.color];
-                            return faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                            return faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                         });
                         if (facesKind.every((face) => face === "miss")) {
                             total -= card.damage;
@@ -2310,7 +2602,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                     if (!card.rule?.damageCheck) continue;
                     const die = pool.value[0] ?? training.value[0];
                     const faces = die ? DIE_FACES[die.color] : DIE_FACES.yellow;
-                    const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                    const face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                     if (damageOf(face) <= 0) {
                         total -= card.damage;
                         say(`　${card.name}：判定未命中 ⇒ 其伤害为 0`);
@@ -3190,7 +3482,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 const unapplied = invested.value.filter((die) => !die.used);
                 for (const die of unapplied) {
                     const faces = DIE_FACES[die.color];
-                    die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                    die.face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                 }
                 say(`　重掷了 ${unapplied.length} 颗未应用骰子`);
                 recoverPickAny(2);
@@ -3742,10 +4034,28 @@ export const useTgtGame = defineStore("tgtGame", () => {
             calRecruited: calRecruited.value,
             hydraOffered: hydraOffered.value,
             campPicks: campPickQueue.value.map((entry) => ({ ...entry })),
+            reactionOffers: reactionOffers.value.map((entry) => ({ ...entry })),
+            pendingDrain: pendingDrain.value.map((entry) => ({
+                ...entry,
+                options: [...entry.options],
+            })),
+            dazeIgnoreUid: dazeIgnoreUid.value,
+            regenIgnoreUid: regenIgnoreUid.value,
+            spectateState: spectateState.value ? { ...spectateState.value } : null,
+            spectateReward: spectateReward.value,
         };
     }
 
     function restore(state: Snapshot) {
+        restoringState = true;
+        try {
+            restoreInner(state);
+        } finally {
+            restoringState = false;
+        }
+    }
+
+    function restoreInner(state: Snapshot) {
         phase.value = state.phase;
         round.value = state.round;
         hp.value = state.hp;
@@ -3799,8 +4109,15 @@ export const useTgtGame = defineStore("tgtGame", () => {
         calRecruited.value = state.calRecruited ?? false;
         hydraOffered.value = state.hydraOffered ?? false;
         campPickQueue.value = (state.campPicks ?? []).map((entry) => ({ ...entry }));
-        spectateState.value = null;
-        spectateReward.value = false;
+        reactionOffers.value = (state.reactionOffers ?? []).map((entry) => ({ ...entry }));
+        pendingDrain.value = (state.pendingDrain ?? []).map((entry) => ({
+            ...entry,
+            options: [...entry.options],
+        }));
+        dazeIgnoreUid.value = state.dazeIgnoreUid ?? null;
+        regenIgnoreUid.value = state.regenIgnoreUid ?? null;
+        spectateState.value = state.spectateState ? { ...state.spectateState } : null;
+        spectateReward.value = state.spectateReward ?? false;
     }
 
     const SAVE_VERSION = 1;
@@ -3815,10 +4132,24 @@ export const useTgtGame = defineStore("tgtGame", () => {
     }
 
     function writeSave() {
+        if (replayMode.value) return;
         const store = storage();
         if (!store || phase.value === "setup" || result.value) return;
         try {
-            const file = {
+            const file: {
+                v: number;
+                at: number;
+                heroNo: number;
+                scionNo: number;
+                primusNos: number[];
+                tacticNo: number;
+                state: Snapshot;
+                replay?: {
+                    rank: number;
+                    startRand: number[];
+                    actions: TgtReplayAction[];
+                };
+            } = {
                 v: SAVE_VERSION,
                 at: Date.now(),
                 heroNo: heroNo.value,
@@ -3827,6 +4158,19 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 tacticNo: tacticNo.value,
                 state: snapshot(),
             };
+            if (replayAvailable) {
+                file.replay = {
+                    rank: liveRank,
+                    startRand: [...liveStartRand],
+                    actions: liveActions.map((entry) => ({
+                        fn: entry.fn,
+                        args: cloneArgs(entry.args),
+                        label: entry.label,
+                        rand: [...entry.rand],
+                        rolls: entry.rolls.map((roll) => (roll ? [...roll] : null)),
+                    })),
+                };
+            }
             store.setItem(TGT_SAVE_KEY, JSON.stringify(file));
             savedInfo.value = {
                 at: file.at,
@@ -3840,6 +4184,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
     }
 
     function clearSave() {
+        if (replayMode.value) return;
         try {
             storage()?.removeItem(TGT_SAVE_KEY);
         } catch {
@@ -3895,12 +4240,43 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 primusNos: number[];
                 tacticNo: number;
                 state: Snapshot;
+                replay?: {
+                    rank: number;
+                    startRand: number[];
+                    actions: TgtReplayAction[];
+                };
             };
             if (file?.v !== SAVE_VERSION || !file.state) return false;
             heroNo.value = file.heroNo;
             scionNo.value = file.scionNo;
             primusNos.value = [...file.primusNos];
             tacticNo.value = file.tacticNo;
+            replayMode.value = false;
+            replayFrames.value = [];
+            replayIndex.value = 0;
+            resetRandomEnv();
+            if (file.replay) {
+                liveStartRand = [...file.replay.startRand];
+                liveActions = (file.replay.actions ?? []).map((entry) => ({
+                    fn: entry.fn,
+                    args: cloneArgs(entry.args ?? []),
+                    label: entry.label,
+                    rand: [...(entry.rand ?? [])],
+                    rolls: (entry.rolls ?? []).map((roll) =>
+                        roll ? [...roll] : null,
+                    ),
+                }));
+                liveHeroNo = file.heroNo;
+                liveScionNo = file.scionNo;
+                livePrimus = [...file.primusNos];
+                liveTacticNo = file.tacticNo;
+                liveRank = file.replay.rank;
+                replayAvailable = true;
+            } else {
+                liveStartRand = [];
+                liveActions = [];
+                replayAvailable = false;
+            }
             restore(file.state);
             notify("已读取存档，继续上局");
             return true;
@@ -3913,6 +4289,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
     watch(
         () => snapshot(),
         () => {
+            if (replayMode.value) return;
             if (saveTimer) clearTimeout(saveTimer);
             saveTimer = setTimeout(() => {
                 saveTimer = null;
@@ -3927,8 +4304,26 @@ export const useTgtGame = defineStore("tgtGame", () => {
         result.value = outcome;
         phase.value = "over";
         say(outcome === "win" ? "击败头目，胜利！" : "生命低于 1，失败");
+        // 回放中只还原胜负画面与日志，不写记录、不改难度等级
+        if (replayMode.value) {
+            const played = rank.value;
+            const next = Math.max(
+                1,
+                Math.min(MAX_TGT_RANK, played + (outcome === "win" ? 1 : -1)),
+            );
+            if (next !== played) {
+                say(
+                    outcome === "win"
+                        ? `难度等级 ${played} → ${next}（下一局更硬）`
+                        : `难度等级 ${played} → ${next}（退回上一级）`,
+                );
+            }
+            return;
+        }
         clearSave();
         // 难度等级 Rank：赢一局升一级、输一局降一级（1~5）
+        const playedRank = rank.value;
+        const replayData = exportReplay(playedRank);
         const nextRank = Math.max(
             1,
             Math.min(MAX_TGT_RANK, rank.value + (outcome === "win" ? 1 : -1)),
@@ -3952,10 +4347,257 @@ export const useTgtGame = defineStore("tgtGame", () => {
             win: outcome === "win",
             primus: defeatedPrimus.value.length,
             influence: influenceCount.value,
-            rank: rank.value,
+            rank: playedRank,
+            replayV2: replayData ?? undefined,
         });
     }
 
+
+    /* ---------- 回放接口 ---------- */
+    function startNewGame(pick?: {
+        hero?: number;
+        scion?: number;
+        primus?: number[];
+        tactic?: number;
+        rank?: number;
+    }) {
+        resetRandomEnv();
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        liveActions = [];
+        liveStartRand = [];
+        resetRandomEnv();
+        resetTransientChoices();
+        setStrongRandomSource(null);
+        setStrongRandomSink((value) => {
+            liveStartRand.push(value);
+        });
+        applyingFrame = true;
+        try {
+            newGame(pick);
+        } finally {
+            applyingFrame = false;
+            setStrongRandomSink(null);
+        }
+        replayAvailable = true;
+        liveHeroNo = heroNo.value;
+        liveScionNo = scionNo.value;
+        livePrimus = [...primusNos.value];
+        liveTacticNo = tacticNo.value;
+        liveRank = rank.value;
+    }
+
+    function exportReplay(rankOverride?: number): TgtReplayV2 | null {
+        if (!replayAvailable) return null;
+        return {
+            version: 1,
+            hero: liveHeroNo,
+            scion: liveScionNo,
+            primus: [...livePrimus],
+            tactic: liveTacticNo,
+            rank: rankOverride ?? liveRank,
+            startRand: [...liveStartRand],
+            actions: liveActions.map((entry) => ({
+                fn: entry.fn,
+                args: cloneArgs(entry.args),
+                label: entry.label,
+                rand: [...entry.rand],
+                rolls: entry.rolls.map((roll) => (roll ? [...roll] : null)),
+            })),
+        };
+    }
+
+    async function rebuildReplay(replay: TgtReplayV2): Promise<boolean> {
+        if (!replay || replay.version !== 1) return false;
+        resetRandomEnv();
+        replayMode.value = true;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        const frames: TgtReplayFrame[] = [];
+        try {
+            replayCtx = { rand: [...(replay.startRand ?? [])], rolls: [] };
+            resetTransientChoices();
+            setStrongRandomSink(null);
+            setStrongRandomSource(() => {
+                const value = replayCtx?.rand.shift();
+                return value === undefined ? 0.5 : value;
+            });
+            applyingFrame = true;
+            try {
+                newGame({
+                    hero: replay.hero,
+                    scion: replay.scion,
+                    primus: replay.primus,
+                    tactic: replay.tactic,
+                    rank: replay.rank,
+                });
+            } finally {
+                applyingFrame = false;
+            }
+            frames.push(markRaw({ label: "开局", state: snapshot() }));
+            for (const entry of replay.actions ?? []) {
+                const fn = rawApi[entry.fn];
+                if (typeof fn !== "function") break;
+                replayCtx = {
+                    rand: [...(entry.rand ?? [])],
+                    rolls: (entry.rolls ?? []).map((roll) =>
+                        roll ? [...roll] : null,
+                    ),
+                };
+                try {
+                    const result = fn(...entry.args);
+                    if (
+                        result &&
+                        typeof (result as { then?: unknown }).then === "function"
+                    ) {
+                        await result;
+                    }
+                } catch {
+                    break;
+                }
+                frames.push(
+                    markRaw({
+                        label: entry.label || entry.fn,
+                        state: snapshot(),
+                    }),
+                );
+            }
+        } finally {
+            resetRandomEnv();
+            applyingFrame = false;
+        }
+        if (!frames.length) {
+            replayMode.value = false;
+            return false;
+        }
+        replayFrames.value = frames;
+        replayIndex.value = 0;
+        replayMode.value = true;
+        // 回放从第一帧（开局）开始展示
+        applyingFrame = true;
+        try {
+            restore(frames[0]!.state);
+        } finally {
+            applyingFrame = false;
+        }
+        return true;
+    }
+
+    function showReplayFrame(index: number) {
+        const frames = replayFrames.value;
+        if (!frames.length) return;
+        const i = Math.max(0, Math.min(index, frames.length - 1));
+        replayIndex.value = i;
+        applyingFrame = true;
+        try {
+            restore(frames[i]!.state);
+        } finally {
+            applyingFrame = false;
+        }
+    }
+
+    /** 复位置为未开局状态（不碰存档、不写记录） */
+    function resetToSetup() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        liveActions = [];
+        liveStartRand = [];
+        replayAvailable = false;
+        result.value = null;
+        phase.value = "setup";
+        round.value = 0;
+        hp.value = 0;
+        pos.value = null;
+        pendingMove.value = false;
+        camps.value = [];
+        active.value = [];
+        pool.value = [];
+        invested.value = [];
+        spent.value = [];
+        training.value = [];
+        inventory.value = [];
+        tacticArea.value = [];
+        influence.value = [];
+        scionKept.value = [];
+        scionStore.value = [];
+        defeatedPrimus.value = [];
+        pendingStartChoice.value = [];
+        pendingSport.value = [];
+        hpLossPending.value = [];
+        attrDamage.value = null;
+        reactionOffers.value = [];
+        pendingDrain.value = [];
+        campPickQueue.value = [];
+        spectateState.value = null;
+        spectateReward.value = false;
+        log.value = [];
+        notice.value = null;
+    }
+
+    function exitReplay() {
+        resetRandomEnv();
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        replayMode.value = false;
+        resetToSetup();
+        // 恢复被回放重建改写的设置项（Rank 以跨对局存档为准）
+        rank.value = rankPersist.rank;
+        if (liveHeroNo) heroNo.value = liveHeroNo;
+        if (liveScionNo) scionNo.value = liveScionNo;
+        if (liveTacticNo) tacticNo.value = liveTacticNo;
+        primusNos.value = [...livePrimus];
+    }
+
+    const actionFns = {
+        resolveStartChoice,
+        resolveSportChoice,
+        jiumaAbsorb,
+        jiumaAbsorbAll,
+        hydraBulkHeal,
+        calRecruit,
+        moveCampTop,
+        burnHitForInfluence,
+        clearCalDice,
+        useFlail,
+        useJavelin,
+        useSpikedArmor,
+        withdrawDie,
+        autoGainAttr,
+        autoDropAllAttr,
+        moveTo,
+        activateCamp,
+        activateExtra,
+        skipExtra,
+        spectate,
+        spectateRoll,
+        spectatePenalty,
+        finishSpectate,
+        takeSpectateReward,
+        startStrategy,
+        toggleInvest,
+        rollInvested,
+        applyDice,
+        toSettlement,
+        recoverPick,
+        settleNext,
+        recruit,
+        abolish,
+        shiftDie,
+        weakenForHp,
+        useItem,
+        discardItem,
+        gainTactic,
+        completeOpportunity,
+        acceptReaction,
+        declineReaction,
+        resolveDrain,
+        resolveCampPick,
+        skipCampPick,
+    };
+    const rawApi: Record<string, (...args: any[]) => any> = actionFns;
+    const actions = wrapAll(actionFns);
     return {
         heroNo,
         scionNo,
@@ -4011,80 +4653,45 @@ export const useTgtGame = defineStore("tgtGame", () => {
         spectateReward,
         hpLossPending,
         pendingStartChoice,
-        resolveStartChoice,
         pendingSport,
-        resolveSportChoice,
         attrDamage,
-        jiumaAbsorb,
-        jiumaAbsorbAll,
-        hydraBulkHeal,
-        calRecruit,
         calRecruited,
         hydraOffered,
         demonFoes,
         heroDisabled,
         extraMove,
         markMoveItem,
-        moveCampTop,
-        burnHitForInfluence,
-        clearCalDice,
-        useFlail,
-        useJavelin,
-        useSpikedArmor,
-        withdrawDie,
         log,
         result,
         notice,
         savedInfo,
-        newGame,
-        autoGainAttr,
-        autoDropAllAttr,
-        moveTo,
+        newGame: startNewGame,
         canMoveTo,
-        activateCamp,
-        activateExtra,
-        skipExtra,
-        spectate,
         canSpectate,
-        spectateRoll,
         spectateRollColors,
         spectateRolling,
-        spectatePenalty,
         canCutStrategy,
         canCutRecover,
-        finishSpectate,
-        takeSpectateReward,
-        startStrategy,
         canInvest,
-        toggleInvest,
-        rollInvested,
         applyBlocked,
-        applyDice,
-        toSettlement,
-        recoverPick,
-        settleNext,
-        recruit,
-        abolish,
-        shiftDie,
-        weakenForHp,
-        useItem,
-        discardItem,
-        gainTactic,
-        completeOpportunity,
         reactionOffers,
         reactionOffer,
-        acceptReaction,
-        declineReaction,
         drainChoice,
-        resolveDrain,
         canDrain,
         campPick,
         campPickOptions,
-        resolveCampPick,
-        skipCampPick,
         refreshSave,
         resumeGame,
         clearSave,
+        ...actions,
+        replayMode,
+        replayIndex,
+        replayFrames,
+        rebuildReplay,
+        showReplayFrame,
+        exitReplay,
+        exportReplay,
+        resetToSetup,
         currentCamp,
         currentTopConflict,
         currentPrimus,

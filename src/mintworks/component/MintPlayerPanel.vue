@@ -63,7 +63,33 @@ const unbuilt = computed(() => props.cards.filter((card) => !card.built));
 			</span>
 		</div>
 
-		<div class="mt-2 grid grid-cols-2 gap-2">
+		<div class="mt-2 space-y-2">
+			<div>
+				<p
+					class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/25 uppercase">
+					计划 {{ unbuilt.length }}
+				</p>
+				<div
+					v-if="unbuilt.length"
+					class="mt-1 flex flex-wrap gap-1.5">
+					<div
+						v-for="card in unbuilt"
+						:key="card.uid"
+						class="w-20">
+						<MintPlanCard
+							:card="card"
+							size="md"
+							interactive
+							@pick="emit('inspect', card)" />
+					</div>
+				</div>
+				<p
+					v-else
+					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+					去供应商买计划
+				</p>
+			</div>
+
 			<div>
 				<p
 					class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/25 uppercase">
@@ -71,14 +97,14 @@ const unbuilt = computed(() => props.cards.filter((card) => !card.built));
 				</p>
 				<div
 					v-if="built.length"
-					class="mt-1 flex flex-wrap gap-1">
+					class="mt-1 flex flex-wrap gap-1.5">
 					<div
 						v-for="card in built"
 						:key="card.uid"
-						class="w-12">
+						class="w-20">
 						<MintPlanCard
 							:card="card"
-							size="sm"
+							size="md"
 							interactive
 							:points="cardPoints(card, cards)"
 							@pick="emit('inspect', card)" />
@@ -88,32 +114,6 @@ const unbuilt = computed(() => props.cards.filter((card) => !card.built));
 					v-else
 					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
 					还没有建筑
-				</p>
-			</div>
-
-			<div>
-				<p
-					class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/25 uppercase">
-					计划 {{ unbuilt.length }}
-				</p>
-				<div
-					v-if="unbuilt.length"
-					class="mt-1 flex flex-wrap gap-1">
-					<div
-						v-for="card in unbuilt"
-						:key="card.uid"
-						class="w-12">
-						<MintPlanCard
-							:card="card"
-							size="sm"
-							interactive
-							@pick="emit('inspect', card)" />
-					</div>
-				</div>
-				<p
-					v-else
-					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
-					去供应商买计划
 				</p>
 			</div>
 		</div>

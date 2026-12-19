@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { ZONE_ORDER, type ScoreDetail } from "@/sprawl/game/score";
+import type { SprawlReplayV2 } from "@/sprawl/game/store";
 import type { Zone } from "@/sprawl/game/types";
 
 export interface SprawlRecordObjective {
@@ -42,6 +43,8 @@ export interface SprawlRecord {
 	/** 名胜 */
 	poiScore?: number;
 	poiDetail?: string;
+	/** 可交互回放；旧记录没有这个字段 */
+	replayV2?: SprawlReplayV2;
 }
 
 /** 从存档记录里还原分数明细；老记录缺少明细时返回 null */
@@ -115,11 +118,13 @@ export const useSprawlRecord = defineStore(
 	() => {
 		const records = ref<SprawlRecord[]>([]);
 
-		function add(record: SprawlRecord) {
+		function add(record: SprawlRecord): SprawlRecord {
 			records.value.push(record);
 			if (records.value.length > MAX_RECORDS) {
 				records.value.splice(0, records.value.length - MAX_RECORDS);
 			}
+			// 回放额度与记录上限一致，记录被裁掉时回放自然一起消失
+			return records.value[records.value.length - 1]!;
 		}
 
 		function clear() {

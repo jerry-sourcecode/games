@@ -92,7 +92,7 @@ const stats = computed(() => [
                     <button
                         v-if="row.item"
                         type="button"
-                        class="block w-full truncate text-left text-[calc(11.5px*var(--ui-fs))] text-white/75 hover:text-white"
+                        class="block w-full cursor-pointer truncate text-left text-[calc(11.5px*var(--ui-fs))] text-white/75 hover:text-white"
                         :title="row.item.text"
                         @click="emit('zoom', row.item.id)">
                         {{ row.item.name }}
@@ -106,7 +106,7 @@ const stats = computed(() => [
                     v-for="skill in skillTags"
                     :key="skill.id"
                     type="button"
-                    class="rounded-md border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-emerald-200/80 transition-colors hover:border-emerald-300/50 hover:text-emerald-100 focus-visible:outline-none"
+                    class="cursor-pointer rounded-md border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-emerald-200/80 transition-colors hover:border-emerald-300/50 hover:text-emerald-100 focus-visible:outline-none"
                     :title="`查看 ${skill.name} 技能卡`"
                     @click="emit('zoom', skill.id)">
                     {{ skill.name }}

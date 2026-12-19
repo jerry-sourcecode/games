@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import ReplayBar from "@/components/ReplayBar.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
 import MintLog from "@/mintworks/component/MintLog.vue";
@@ -21,7 +23,64 @@ const record = useMintRecord();
 const logShow = ref(false);
 const logRecord = ref<MintRecord | null>(null);
 
+/** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
+
+/* ---------- 回放 ---------- */
+
+/**
+ * 是否处于回放模式。直接读 store 的 replayMode 作为唯一真相源，
+ * 避免组件与 store 两份状态不同步导致锁交互残留。
+ */
+const replayMode = computed(() => game.replayMode);
+/** 回放控制条是否暂时收起，收成右下角一个小胶囊，避免挡住画面 */
+const replayCollapsed = ref(false);
+/** 当前回放帧数 / 下标 / 描述（Pinia 自动解包 ref） */
+const replayCount = computed(() => game.replayFrames.length);
+const replayIndex = computed(() => game.replayIndex);
+/** 顶部显示「下一步将要做什么」 */
+const replayLabel = computed(() => {
+	const next = game.replayFrames[replayIndex.value + 1];
+	return next ? `下一步：${next.label}` : "本局结束";
+});
+
+/** 从记录进入回放 */
+function openReplay(item: MintRecord) {
+	if (!item.replayV2) return;
+	if (!game.rebuildReplay(item.replayV2)) return;
+	replayCollapsed.value = false;
+	started.value = true;
+}
+
+function replayStep(delta: number) {
+	game.showReplayFrame(replayIndex.value + delta);
+}
+
+function replayGoto(index: number) {
+	game.showReplayFrame(index);
+}
+
+/** 退出回放，回到记录列表 */
+function closeReplay() {
+	game.exitReplay();
+	// 兜底：即使退出回放后仍停留在终局帧，也不让结算弹窗弹到主页
+	game.resetToSetup();
+	replayCollapsed.value = false;
+	started.value = false;
+}
+
+const route = useRoute();
+const router = useRouter();
+
+// 从「我的」页面点回放进入：按记录时间定位并自动开始回放
+onMounted(() => {
+	const raw = route.query.replay;
+	if (typeof raw !== "string" || !raw) return;
+	const target = Number(raw);
+	const item = record.records.find((rec) => rec.time === target);
+	if (item) openReplay(item);
+	void router.replace({ path: route.path });
+});
 
 function pad(value: number) {
 	return String(value).padStart(2, "0");
@@ -40,9 +99,12 @@ function start() {
 }
 
 function exit() {
+	// 结算后返回主页：确保已结束的局面被清掉，避免常驻组件的结算弹窗残留
+	if (game.finished) game.resetToSetup();
 	started.value = false;
 }
 
+/** 旧版行动记录只读查看（老记录才有 log，新记录只保留回放） */
 function openLog(item: MintRecord) {
 	if (!item.log?.length) return;
 	logRecord.value = item;
@@ -70,11 +132,7 @@ const RESULT_META = {
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
-		<div class="pointer-events-none absolute inset-0">
-			<div
-				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-emerald-500/12 blur-[130px]" />
-			<div class="absolute inset-0 bg-grid-fade" />
-		</div>
+		<div class="page-backdrop" style="--lamp: 52 211 153" aria-hidden="true" />
 
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col"
@@ -84,7 +142,7 @@ const RESULT_META = {
 			</div>
 
 			<main class="flex-1">
-				<GameIntro v-if="!started" :game="mintworksGame" @start="start">
+				<GameIntro v-show="!started" :game="mintworksGame" @start="start">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
@@ -104,10 +162,13 @@ const RESULT_META = {
 						<ul
 							v-if="rows.length"
 							class="mt-2 flex max-h-[268px] flex-col gap-1 overflow-y-auto pr-1">
-							<li v-for="item in rows" :key="item.id">
+							<li
+								v-for="item in rows"
+								:key="item.id"
+								class="flex items-center gap-1">
 								<button
 									type="button"
-									class="flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(14px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(14px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 									:class="
 										item.log?.length
 											? 'cursor-pointer border-white/[0.07] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.05]'
@@ -116,8 +177,8 @@ const RESULT_META = {
 									:disabled="!item.log?.length"
 									:title="
 										item.log?.length
-											? '查看这一局的行动记录'
-											: '这一局的记录已被清理'
+											? '查看旧版行动记录（只读）'
+											: '这一局没有旧版行动记录'
 									"
 									@click="openLog(item)">
 									<span
@@ -144,8 +205,25 @@ const RESULT_META = {
 									<span
 										v-if="item.log?.length"
 										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/45">
-										记录
+										旧记录
 									</span>
+								</button>
+								<button
+									type="button"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/40 focus-visible:outline-none"
+									:class="
+										item.replayV2
+											? 'cursor-pointer border-emerald-300/35 bg-emerald-300/[0.10] text-emerald-200/80 hover:bg-emerald-300/20'
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/25'
+									"
+									:disabled="!item.replayV2"
+									:title="
+										item.replayV2
+											? '逐步回放这一局'
+											: '这局没有留下回放'
+									"
+									@click="openReplay(item)">
+									回放
 								</button>
 							</li>
 						</ul>
@@ -158,8 +236,26 @@ const RESULT_META = {
 					</div>
 				</GameIntro>
 
-				<section v-else class="relative">
-					<MintWorksIndex @exit="exit" />
+				<section
+					v-show="started"
+					class="relative"
+					:class="replayMode ? 'cursor-not-allowed' : ''">
+					<MintWorksIndex
+						:replay-mode="replayMode"
+						@exit="replayMode ? closeReplay() : exit()" />
+
+					<ReplayBar
+						v-if="replayMode"
+						:collapsed="replayCollapsed"
+						:index="replayIndex"
+						:total="Math.max(0, replayCount - 1)"
+						:label="replayLabel"
+						accent="#34d399"
+						@step="replayStep"
+						@goto="replayGoto"
+						@collapse="replayCollapsed = true"
+						@expand="replayCollapsed = false"
+						@exit="closeReplay" />
 				</section>
 			</main>
 		</div>
@@ -169,9 +265,10 @@ const RESULT_META = {
 			:title="mintworksGame.name"
 			:markdown="mintworksGame.gameplay" />
 
+		<!-- 旧版行动记录（只读兼容） -->
 		<MintModal
 			v-model:show="logShow"
-			title="对局记录"
+			title="旧版行动记录（只读）"
 			:subtitle="logSubtitle"
 			max-width="560px">
 			<MintLog

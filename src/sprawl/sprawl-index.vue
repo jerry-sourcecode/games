@@ -5,6 +5,7 @@ import {
 	onBeforeUnmount,
 	onMounted,
 	ref,
+	shallowRef,
 	useTemplateRef,
 	watch,
 } from "vue";
@@ -13,13 +14,19 @@ import SprawlBoard from "./component/SprawlBoard.vue";
 import SprawlHand from "./component/SprawlHand.vue";
 import SprawlObjectivePanel from "./component/SprawlObjectivePanel.vue";
 import SprawlScoreDetail from "./component/SprawlScoreDetail.vue";
-import { cardImage, isBeachCard, isMonsterCard } from "./data/cards";import { useSprawlRecord } from "./data/sprawlRecord";
+import { cardImage, isBeachCard, isMonsterCard } from "./data/cards";
+import { useSprawlRecord } from "./data/sprawlRecord";
 import { useSprawlGame } from "./game/store";
 import { scoreDetailOf } from "./game/score";
 import { ZONE_NAME, type Zone } from "./game/types";
 
 const emit = defineEmits<{ exit: []; setup: [] }>();
 const exitShow = ref(false);
+
+/** 回放模式：局面由回放引擎驱动，锁交互、不写存档、不弹结算 */
+const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
+	replayMode: false,
+});
 
 const game = useSprawlGame();
 const record = useSprawlRecord();
@@ -81,9 +88,7 @@ const highlight = computed(() => {
 		(roadwork && 400 + roadwork.no === focused.value
 			? roadwork
 			: undefined) ??
-		(game.score.poi && focused.value === 500
-			? game.score.poi
-			: undefined);
+		(game.score.poi && focused.value === 500 ? game.score.poi : undefined);
 	if (!item) return undefined;
 	const set = new Set<string>();
 	const itemBlocks =
@@ -216,6 +221,7 @@ function rotate(cardNo: number) {
 /* ---------- 快捷键 ---------- */
 
 function onKeydown(event: KeyboardEvent) {
+	if (props.replayMode) return;
 	if (event.key === "r" || event.key === "R") {
 		const current = drag.value;
 		if (current) rotate(current.cardNo);
@@ -231,12 +237,14 @@ function onKeydown(event: KeyboardEvent) {
 /* ---------- 结算 ---------- */
 
 const recorded = ref(false);
+/** 本局刚写入的记录引用，供「保存回放」按钮补写 replayV2 */
+const pendingRecord = shallowRef<ReturnType<typeof record.add> | null>(null);
 
 function ensureRecord() {
 	if (recorded.value || !game.finished) return;
 	recorded.value = true;
 	const score = game.score;
-	record.add({
+	pendingRecord.value = record.add({
 		time: Date.now(),
 		total: score.total,
 		target: score.target,
@@ -266,19 +274,36 @@ function ensureRecord() {
 	});
 }
 
-function openResult() {
-	ensureRecord();
-	resultOpen.value = true;
+/** 结算弹窗里点「保存回放」：战绩已自动记录，这里只补写回放数据 */
+function saveReplay() {
+	if (pendingRecord.value && game.actions.length) {
+		pendingRecord.value.replayV2 = game.exportReplay();
+	}
+	pendingRecord.value = null;
+	saveReplayDone.value = true;
+}
+const saveReplayDone = ref(false);
+
+/** 回到游戏介绍页：结算弹窗与终局画面共用；终局后清掉存档，避免介绍页还提示「继续上次进度」 */
+function goHome() {
+	resultOpen.value = false;
+	if (game.finished) game.clearSave();
+	emit("exit");
 }
 
 watch(
 	() => game.finished,
 	(finished) => {
+		// 回放模式只驱动画面，不写战绩、不弹结算
+		if (props.replayMode) return;
 		if (!finished) {
 			recorded.value = false;
+			pendingRecord.value = null;
+			saveReplayDone.value = false;
 			return;
 		}
 		ensureRecord();
+		saveReplayDone.value = false;
 		resultOpen.value = true;
 	},
 );
@@ -296,10 +321,18 @@ function restart() {
 }
 
 onMounted(() => {
-	if (!game.running) game.newGame();
+	// 组件常驻：开新局由外层 startNew 显式调用，这里不再 newGame，避免提前覆盖存档
 	window.addEventListener("keydown", onKeydown);
 	void nextTick(() => boardRef.value?.resize());
 });
+
+// 组件常驻后 onMounted 只跑一次，进出回放改由 prop 驱动，切画面后重算棋盘尺寸
+watch(
+	() => props.replayMode,
+	() => {
+		void nextTick(() => boardRef.value?.resize());
+	},
+);
 
 onBeforeUnmount(() => {
 	stopDrag();
@@ -308,7 +341,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-	<div class="flex h-dvh flex-col overflow-hidden">
+	<div
+		class="flex h-dvh flex-col overflow-hidden"
+		:class="replayMode ? 'pointer-events-none' : ''">
 		<header class="flex shrink-0 flex-wrap items-center gap-2 px-2 py-2">
 			<button
 				type="button"
@@ -317,7 +352,8 @@ onBeforeUnmount(() => {
 				← 游戏介绍
 			</button>
 
-			<div class="flex items-center gap-2 text-[calc(12.5px*var(--ui-fs))] text-white/45">
+			<div
+				class="flex items-center gap-2 text-[calc(12.5px*var(--ui-fs))] text-white/45">
 				<span>已放 {{ game.turn }} / {{ game.totalCards }}</span>
 				<span class="text-white/15">|</span>
 				<span>牌库 {{ game.deck.length }}</span>
@@ -352,12 +388,12 @@ onBeforeUnmount(() => {
 
 			<div class="ml-auto flex items-center gap-1.5">
 				<div
-					class="flex rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[calc(12px*var(--ui-fs))]">
+					class="pointer-events-auto flex cursor-default rounded-full border border-white/10 bg-white/[0.03] p-0.5 text-[calc(12px*var(--ui-fs))]">
 					<button
 						v-for="item in ASSIST_MODES"
 						:key="item.id"
 						type="button"
-						class="rounded-full px-2 py-1 transition-colors"
+						class="cursor-pointer rounded-full px-2 py-1 transition-colors"
 						:class="
 							assist === item.id
 								? 'bg-white/12 text-white'
@@ -389,7 +425,8 @@ onBeforeUnmount(() => {
 		<main
 			class="mx-auto flex min-h-0 w-full max-w-[1920px] flex-1 gap-2 px-1 pb-1 sm:gap-3 sm:px-1.5">
 			<section class="flex min-h-0 min-w-0 flex-1 flex-col">
-				<div class="shrink-0 lg:hidden">
+				<!-- 目标面板：查看/展开明细是纯展示操作，回放模式也允许点击（父级 pointer-events-none，这里显式放开） -->
+				<div class="pointer-events-auto shrink-0 cursor-default lg:hidden">
 					<SprawlObjectivePanel
 						layout="row"
 						:score="game.score"
@@ -398,7 +435,8 @@ onBeforeUnmount(() => {
 						@focus="focused = $event" />
 				</div>
 
-				<div class="relative mt-2 min-h-0 flex-1">
+				<!-- 棋盘：缩放/平移只是视图操作，回放模式也允许交互 -->
+				<div class="pointer-events-auto relative mt-2 min-h-0 flex-1 cursor-default">
 					<SprawlBoard
 						ref="boardRef"
 						:placed="game.placed"
@@ -424,7 +462,9 @@ onBeforeUnmount(() => {
 				<div class="shrink-0 border-t border-white/10 pt-2">
 					<div class="flex items-end gap-2">
 						<!-- 工程订单：不在手牌里，随时可用一次行动打出 -->
-						<div v-if="game.roadworkPending" class="relative shrink-0">
+						<div
+							v-if="game.roadworkPending"
+							class="relative shrink-0">
 							<button
 								type="button"
 								class="relative block w-[22vw] max-w-[130px] min-w-[70px] cursor-grab overflow-hidden rounded-lg border-2 border-dashed border-amber-300/60 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.9)] transition-colors hover:border-amber-300 focus-visible:ring-2 focus-visible:ring-amber-300/70 focus-visible:outline-none active:cursor-grabbing"
@@ -435,12 +475,18 @@ onBeforeUnmount(() => {
 								"
 								style="touch-action: none"
 								:aria-label="`工程订单 ${game.roadworkPending}`"
-								@pointerdown="(event) => pick(game.roadworkPending, event)">
+								@pointerdown="
+									(event) => pick(game.roadworkPending, event)
+								">
 								<img
 									:src="cardImage(game.roadworkPending)"
 									alt="工程订单"
 									class="block h-auto w-full transition-transform duration-300"
-									:class="isFlipped(game.roadworkPending) ? 'rotate-180' : ''"
+									:class="
+										isFlipped(game.roadworkPending)
+											? 'rotate-180'
+											: ''
+									"
 									draggable="false" />
 								<span
 									class="pointer-events-none absolute bottom-1 left-1 rounded bg-amber-500/90 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-white shadow">
@@ -484,41 +530,25 @@ onBeforeUnmount(() => {
 							isBeachCard(game.forcedCard)
 								? "海滩卡必须立即打出：把海朝向城市外侧，铺到城市边缘"
 								: isMonsterCard(game.forcedCard)
-									? "破坏王必须立刻盖住上一张牌（整张覆盖）"
+									? "破坏王必须立刻整张盖住上一张牌"
 									: `工地卡必须立刻打出：${czJob}`
 						}}
 					</p>
 					<p
 						v-else-if="game.roadworkPending"
 						class="mt-1.5 text-center text-[calc(11.5px*var(--ui-fs))] text-amber-200/70">
-						工程订单：拖到棋盘上打出（所有道路端口都要接到已有道路），不打完结算时扣分
+						工程订单：需要拖到棋盘上打出，不打完结算时扣分
 					</p>
 					<p
 						v-else-if="game.stuck"
 						class="mt-1.5 text-center text-[calc(11.5px*var(--ui-fs))] font-medium text-amber-200/85">
 						手牌已经没有合法位置，本局到此结束
 					</p>
-					<p
-						v-else
-						class="mt-1.5 text-center text-[calc(11.5px*var(--ui-fs))] text-white/25">
-						拖到棋盘上放置（可压住已有卡）· 每张卡右上角 ⟳ / 拖动中按 R
-						旋转 180° · 滚轮缩放
-					</p>
-
-					<div class="mt-1 flex items-center justify-center gap-2">
-						<button
-							v-if="game.finished"
-							type="button"
-							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
-							@click="openResult">
-							查看结算
-						</button>
-					</div>
 				</div>
 			</section>
 
 			<aside
-				class="hidden min-h-0 w-[228px] shrink-0 flex-col py-2 lg:flex xl:w-[300px] 2xl:w-[340px]">
+				class="pointer-events-auto hidden min-h-0 w-[228px] shrink-0 cursor-default flex-col py-2 lg:flex xl:w-[300px] 2xl:w-[340px]">
 				<SprawlObjectivePanel
 					class="h-full w-full"
 					layout="column"
@@ -553,7 +583,8 @@ onBeforeUnmount(() => {
 				<div
 					class="w-[min(94vw,520px)] rounded-3xl border border-white/10 bg-[#0b0710] p-5 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)]">
 					<div class="flex items-baseline justify-between gap-3">
-						<h2 class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">
+						<h2
+							class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">
 							城市结算
 						</h2>
 						<span
@@ -572,7 +603,8 @@ onBeforeUnmount(() => {
 						<SprawlScoreDetail :detail="scoreOfResult" />
 					</div>
 
-					<details class="mt-2 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2">
+					<details
+						class="mt-2 rounded-xl border border-white/8 bg-white/[0.02] px-3 py-2">
 						<summary
 							class="cursor-pointer list-none text-[calc(12px*var(--ui-fs))] text-white/40 transition-colors hover:text-white/70">
 							三条任务的计分说明
@@ -581,9 +613,11 @@ onBeforeUnmount(() => {
 							<li
 								v-for="item in game.score.objectives"
 								:key="item.no">
-								<p class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+								<p
+									class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
 									<strong class="font-medium text-white/55"
-										>{{ item.no }}. {{ item.name }}：</strong
+										>{{ item.no }}.
+										{{ item.name }}：</strong
 									>
 									{{ item.detail }}
 								</p>
@@ -591,19 +625,34 @@ onBeforeUnmount(() => {
 						</ul>
 					</details>
 
-					<div class="mt-4 flex justify-end gap-2">
+					<div class="mt-4 flex items-center justify-between gap-2">
 						<button
+							v-if="game.actions.length && !saveReplayDone"
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 hover:text-white"
-							@click="resultOpen = false">
-							查看棋盘
+							class="rounded-full border border-sky-300/30 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-200 transition-colors hover:bg-sky-400/20"
+							@click="saveReplay">
+							保存本局回放
 						</button>
-						<button
-							type="button"
-							class="rounded-full bg-emerald-400 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#04120c]"
-							@click="restart">
-							再来一局
-						</button>
+						<span
+							v-else-if="saveReplayDone"
+							class="text-[calc(12px*var(--ui-fs))] text-sky-300/60">
+							回放已保存
+						</span>
+						<span v-else />
+						<div class="flex items-center gap-2">
+							<button
+								type="button"
+								class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 hover:text-white"
+								@click="goHome">
+								回到介绍
+							</button>
+							<button
+								type="button"
+								class="rounded-full bg-emerald-400 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+								@click="restart">
+								再来一局
+							</button>
+						</div>
 					</div>
 				</div>
 			</div>

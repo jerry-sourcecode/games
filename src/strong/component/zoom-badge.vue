@@ -10,7 +10,7 @@ const emit = defineEmits<{ zoom: [] }>();
 
 <template>
 	<span
-		class="absolute top-1 right-1 z-10 grid cursor-zoom-in place-items-center rounded bg-black/65 text-white/80 transition-colors hover:bg-black/90 hover:text-white"
+		class="replay-allow press absolute top-1 right-1 z-10 grid cursor-zoom-in place-items-center rounded-md bg-black/60 text-white/85 backdrop-blur-sm hover:bg-black/85 hover:text-white"
 		:class="compact ? 'h-5 w-5' : 'h-6 w-6'"
 		title="放大图片"
 		@click.stop="emit('zoom')">

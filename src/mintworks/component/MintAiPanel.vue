@@ -22,12 +22,8 @@ const emit = defineEmits<{
 	inspect: [card: CardInstance];
 }>();
 
-const built = computed(() =>
-	props.cards.filter((card) => card.built),
-);
-const unbuilt = computed(() =>
-	props.cards.filter((card) => !card.built),
-);
+const built = computed(() => props.cards.filter((card) => card.built));
+const unbuilt = computed(() => props.cards.filter((card) => !card.built));
 const portrait = computed(() => aiImage(props.persona.no));
 </script>
 
@@ -84,49 +80,59 @@ const portrait = computed(() => aiImage(props.persona.no));
 			<ZoomBadge compact @zoom="openZoom(portrait)" />
 		</div>
 
-		<div class="mt-2 flex items-center justify-between">
-			<p
-				class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.18em] text-white/25 uppercase">
-				建筑 {{ built.length }} · 计划 {{ unbuilt.length }}
-			</p>
-		</div>
-
-		<div
-			v-if="built.length || unbuilt.length"
-			class="mt-1.5 flex flex-wrap gap-1">
-			<div
-				v-for="card in built"
-				:key="card.uid"
-				class="w-10">
-				<MintPlanCard
-					:card="card"
-					size="xs"
-					interactive
-					:points="cardPoints(card, cards)"
-					@pick="emit('inspect', card)" />
+		<div class="mt-2 space-y-2">
+			<div>
+				<p
+					class="text-[calc(11px*var(--ui-fs))] tracking-[0.18em] text-white/25 uppercase">
+					计划 {{ unbuilt.length }}
+				</p>
+				<div
+					v-if="unbuilt.length"
+					class="mt-1 flex flex-wrap gap-1.5">
+					<div
+						v-for="card in unbuilt"
+						:key="card.uid"
+						class="w-14">
+						<MintPlanCard
+							:card="card"
+							size="sm"
+							interactive
+							@pick="emit('inspect', card)" />
+					</div>
+				</div>
+				<p
+					v-else
+					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+					AI 还没有计划
+				</p>
 			</div>
-			<div
-				v-for="card in unbuilt"
-				:key="card.uid"
-				class="w-10">
-				<MintPlanCard
-					:card="card"
-					size="xs"
-					interactive
-					@pick="emit('inspect', card)" />
+
+			<div>
+				<p
+					class="text-[calc(11px*var(--ui-fs))] tracking-[0.18em] text-white/25 uppercase">
+					建筑 {{ built.length }}
+				</p>
+				<div
+					v-if="built.length"
+					class="mt-1 flex flex-wrap gap-1.5">
+					<div
+						v-for="card in built"
+						:key="card.uid"
+						class="w-14">
+						<MintPlanCard
+							:card="card"
+							size="sm"
+							interactive
+							:points="cardPoints(card, cards)"
+							@pick="emit('inspect', card)" />
+					</div>
+				</div>
+				<p
+					v-else
+					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+					AI 还没有建筑
+				</p>
 			</div>
 		</div>
-
-		<p
-			v-else
-			class="mt-2 text-[calc(12px*var(--ui-fs))] text-white/25">
-				AI 还没有计划卡。
-		</p>
-
-		<p
-			v-if="unbuilt.length"
-			class="mt-1 text-[calc(11px*var(--ui-fs))] text-white/25">
-			AI 会用建筑工建造最早获得的计划
-		</p>
 	</section>
 </template>

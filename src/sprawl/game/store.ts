@@ -1,6 +1,7 @@
-import { computed, ref } from "vue";
-import { defineStore } from "pinia";
+import { computed, markRaw, ref, shallowRef } from "vue";
+import { acceptHMRUpdate, defineStore } from "pinia";
 import { shuffle } from "@/utils/utils";
+import { mulberry32, randomSeed } from "./rng";
 import {
 	BEACH_CARDS,
 	CARDS,
@@ -80,14 +81,46 @@ function isPlacedArray(value: unknown): value is PlacedCard[] {
 const DECK_MIN_INDEX = 6;
 
 /** 把扩展卡插到牌库靠后的位置，避免一开局就被迫处理它们 */
-function insertLate(deck: number[], nos: number[]): number[] {
+function insertLate(
+	deck: number[],
+	nos: number[],
+	rng: () => number = Math.random,
+): number[] {
 	const out = [...deck];
 	for (const no of nos) {
 		const min = Math.min(DECK_MIN_INDEX, out.length);
-		const at = min + Math.floor(Math.random() * (out.length - min + 1));
+		const at = min + Math.floor(rng() * (out.length - min + 1));
 		out.splice(at, 0, no);
 	}
 	return out;
+}
+
+/** 回放的一帧：操作描述 + 完整局面（markRaw 避免深度代理） */
+export interface SprawlReplayFrame {
+	label: string;
+	state: Snapshot;
+}
+
+/** 回放数据：seed + 局内扩展设置 + 落子序列 */
+export interface SprawlReplayV2 {
+	version: 1;
+	seed: number;
+	settings: {
+		beach: boolean;
+		cz: boolean;
+		monster: boolean;
+		roadwork: boolean;
+		poi: boolean;
+	};
+	actions: SprawlPlaceAction[];
+}
+
+/** 一次落子（Sprawl 唯一的玩家操作；undo 不记录，回放用下一步前进） */
+export interface SprawlPlaceAction {
+	cardNo: number;
+	bx: number;
+	by: number;
+	flipped: boolean;
 }
 
 export const useSprawlGame = defineStore("sprawlGame", () => {
@@ -114,6 +147,17 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	const startedAt = ref(0);
 
 	const history = ref<Snapshot[]>([]);
+
+	/* ---- 回放：seed + 落子序列 ---- */
+	const seed = ref(0);
+	const actions = ref<SprawlPlaceAction[]>([]);
+	/** 回放模式：只读驱动局面，禁交互、不写存档、不写战绩 */
+	const replayMode = ref(false);
+	/** 回放帧缓存：只在重建时整体写入、之后只读，shallowRef + markRaw 避免深度代理 */
+	const replayFrames = shallowRef<SprawlReplayFrame[]>([]);
+	const replayIndex = ref(0);
+	/** 重建期间：place 把帧写进 replayFrames，不写 history（单一帧来源） */
+	let rebuildingFrames = false;
 
 	const analysis = computed(() => analyze(placed.value));
 	/** 工程订单是否还没打出 */
@@ -349,15 +393,19 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		roadworkNo.value = state.roadworkNo ?? 0;
 	}
 
-	function newGame() {
-		const pool = shuffle(CARDS.map((card) => card.no));
+	function newGame(fixedSeed?: number) {
+		seed.value = fixedSeed ?? randomSeed();
+		const rng = mulberry32(seed.value);
+		replayMode.value = false;
+		actions.value = [];
+		const pool = shuffle(CARDS.map((card) => card.no), rng);
 		objectives.value = pool.slice(0, 3);
 		const rest = pool.slice(3);
 
 		let lateCards: number[] = [];
 		if (beachEnabled.value) {
 			// 1 张海滩卡当第 4 个目标，其余 3 张插到牌库靠后的位置
-			const beachPool = shuffle(BEACH_CARDS.map((card) => card.no));
+			const beachPool = shuffle(BEACH_CARDS.map((card) => card.no), rng);
 			const objectiveCard = beachPool[0];
 			beachObjective.value = objectiveCard ? objectiveCard - 100 : 0;
 			lateCards.push(...beachPool.slice(1));
@@ -367,7 +415,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 
 		if (czEnabled.value) {
 			// 同理：1 张当任务卡，其余 3 张插到牌库靠后的位置
-			const czPool = shuffle(CZ_CARDS.map((card) => card.no));
+			const czPool = shuffle(CZ_CARDS.map((card) => card.no), rng);
 			const taskCard = czPool[0];
 			czObjective.value = taskCard ? taskCard - CZ_BASE : 0;
 			lateCards.push(...czPool.slice(1));
@@ -382,21 +430,21 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 
 		// 道路工程：随机 1 张当工程订单，不进牌库
 		roadworkNo.value = roadworkEnabled.value
-			? shuffle(ROADWORK_CARDS.map((card) => card.no))[0] ?? 0
+			? shuffle(ROADWORK_CARDS.map((card) => card.no), rng)[0] ?? 0
 			: 0;
 
 		// 名胜：取代普通起始卡
 		const poiStart = poiEnabled.value
-			? shuffle(POI_CARDS.map((card) => card.no))[0]
+			? shuffle(POI_CARDS.map((card) => card.no), rng)[0]
 			: undefined;
 		const start = poiStart ?? rest.shift();
 		if (start === undefined) return;
 		placed.value = [{ cardNo: start, bx: 0, by: 0, flipped: false }];
-		deck.value = insertLate(shuffle(rest), lateCards);
+		deck.value = insertLate(shuffle(rest, rng), lateCards, rng);
 		hand.value = deck.value.splice(0, HAND_SIZE);
 		history.value = [];
 		startedAt.value = Date.now();
-		save();
+		if (!rebuildingFrames) save();
 	}
 
 	/** 落子；成功返回 true */
@@ -419,7 +467,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		}
 		if (!legalAt(cardNo, bx, by, flipped)) return false;
 
-		history.value.push(snapshot());
+		if (!rebuildingFrames) history.value.push(snapshot());
 		placed.value.push({ cardNo, bx, by, flipped });
 		if (!isOrder) {
 			hand.value = hand.value.filter((no) => no !== cardNo);
@@ -427,7 +475,21 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		// 打完工程卡同样结束这一个行动，照常补 1 张
 		const drawn = deck.value.shift();
 		if (drawn !== undefined) hand.value.push(drawn);
-		save();
+
+		const action: SprawlPlaceAction = { cardNo, bx, by, flipped };
+		if (rebuildingFrames) {
+			// 回放重建：只写回放帧，不写 history / actions / 存档
+			replayFrames.value.push(
+				markRaw({
+					label: `放置 #${cardNo}（${bx},${by}）${flipped ? " · 翻转" : ""}`,
+					state: snapshot(),
+				}),
+			);
+		} else if (!replayMode.value) {
+			// 正常对局：记录操作供回放，并写存档
+			actions.value.push(action);
+			save();
+		}
 		return true;
 	}
 
@@ -438,7 +500,84 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		save();
 	}
 
+	/* ------------------------------------------------------------ 回放 */
+
+	/** 把扩展设置写入局面（回放重建时直接赋值，不走会写 localStorage 的 setter） */
+	function applyReplaySettings(settings: SprawlReplayV2["settings"]) {
+		beachEnabled.value = settings.beach;
+		czEnabled.value = settings.cz;
+		monsterEnabled.value = settings.monster;
+		roadworkEnabled.value = settings.roadwork;
+		poiEnabled.value = settings.poi;
+	}
+
+	/**
+	 * 从一份回放数据重建所有帧。每步落子后 snapshot 一帧，帧只在内存里。
+	 * 全程 replayMode=true：禁交互、不写存档、不写战绩。
+	 */
+	function rebuildReplay(replay: SprawlReplayV2): boolean {
+		if (replay.version !== 1) return false;
+		replayMode.value = true;
+		replayIndex.value = 0;
+		applyReplaySettings(replay.settings);
+		rebuildingFrames = true;
+		newGame(replay.seed); // newGame 内部会置 replayMode=false、清 actions
+		replayMode.value = true;
+		rebuildingFrames = false;
+		// 开局帧
+		replayFrames.value = [
+			markRaw({ label: "开局", state: snapshot() }),
+		];
+		for (const action of replay.actions) {
+			rebuildingFrames = true;
+			const ok = place(action.cardNo, action.bx, action.by, action.flipped);
+			rebuildingFrames = false;
+			if (!ok) break; // 单步失败：保留此前帧，中止后续
+		}
+		// 回放从第一帧（开局）开始展示，而不是直接跳到终局帧
+		const first = replayFrames.value[0];
+		if (first) {
+			replayIndex.value = 0;
+			restore(first.state);
+		}
+		if (!replayFrames.value.length) replayMode.value = false;
+		return replayFrames.value.length > 0;
+	}
+
+	/** 跳到某一帧并把局面渲染出来 */
+	function showReplayFrame(index: number) {
+		if (!replayFrames.value.length) return;
+		const i = Math.max(0, Math.min(index, replayFrames.value.length - 1));
+		replayIndex.value = i;
+		restore(replayFrames.value[i]!.state);
+	}
+
+	/** 退出回放：清标记与帧，避免残留状态影响下一局 */
+	function exitReplay() {
+		replayMode.value = false;
+		replayFrames.value = [];
+		replayIndex.value = 0;
+	}
+
+	/** 导出当前对局的回放数据 */
+	function exportReplay(): SprawlReplayV2 {
+		return {
+			version: 1,
+			seed: seed.value,
+			settings: {
+				beach: beachEnabled.value,
+				cz: czEnabled.value,
+				monster: monsterEnabled.value,
+				roadwork: roadworkEnabled.value,
+				poi: poiEnabled.value,
+			},
+			actions: actions.value.map((action) => ({ ...action })),
+		};
+	}
+
 	function save() {
+		// 回放模式：局面由回放驱动，绝不写真实存档
+		if (replayMode.value) return;
 		const payload: SaveFile = {
 			version: SAVE_VERSION,
 			savedAt: Date.now(),
@@ -482,6 +621,10 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	function load(): boolean {
 		const file = readSave();
 		if (!file) return false;
+		// 从回放/设置页恢复真实对局时，确保退出回放状态，避免交互被锁
+		replayMode.value = false;
+		replayFrames.value = [];
+		replayIndex.value = 0;
 		restore(file);
 		startedAt.value = file.startedAt ?? Date.now();
 		history.value = [];
@@ -595,6 +738,15 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		legalAt,
 		legalPositions,
 		startedAt,
+		seed,
+		actions,
+		replayMode,
+		replayFrames,
+		replayIndex,
+		rebuildReplay,
+		showReplayFrame,
+		exitReplay,
+		exportReplay,
 		newGame,
 		place,
 		undo,
@@ -609,3 +761,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		setPoiEnabled,
 	};
 });
+
+if (import.meta.hot) {
+    import.meta.hot.accept(acceptHMRUpdate(useSprawlGame, import.meta.hot));
+}

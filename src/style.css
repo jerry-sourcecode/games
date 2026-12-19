@@ -1,29 +1,75 @@
 @import 'tailwindcss';
 
+@theme {
+    /* 夜读牌桌（Nocturne Tabletop）设计令牌：墨色桌布 + 黄铜 + 骨白 */
+    --color-ink-950: #07080a;
+    --color-ink-900: #0b0c10;
+    --color-ink-850: #101216;
+    --color-ink-800: #16181e;
+    --color-bone: #f2efe7;
+    --color-brass-100: #fbf3dc;
+    --color-brass-200: #f7e6bd;
+    --color-brass-300: #eed08f;
+    --color-brass-400: #dcb56b;
+    --color-brass-500: #bf9650;
+    --color-line: rgb(242 239 231 / 0.1);
+    --color-line-strong: rgb(242 239 231 / 0.2);
+    --font-display:
+        "Segoe UI Variable Display", "SF Pro Display", -apple-system,
+        BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+        system-ui, sans-serif;
+    --font-mono:
+        ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo,
+        Consolas, monospace;
+    --font-serif: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+}
+
 @layer base {
     :root {
         color-scheme: dark;
         /* 全站字号倍率，由右下角「Aa」控件写入 */
         --ui-fs: 1;
+        --bg-ink: #07080a;
+        --bone: #f2efe7;
+        --brass: #dcb56b;
     }
 
     html,
     body,
     #app {
         min-height: 100%;
+        background: var(--bg-ink);
     }
 
     body {
         margin: 0;
-        background: #05060a;
-        color: #e8eaf2;
+        background: var(--bg-ink);
+        color: var(--bone);
+        /* Apple 系统字体栈（apple-ui §1），不打包字体文件 */
+        font-family:
+            -apple-system, BlinkMacSystemFont, "SF Pro Text",
+            "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei",
+            system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+    }
+
+    /* 纸张颗粒：固定覆盖全站，给纯色深底一点桌面织物的触感 */
+    body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: 9990;
+        pointer-events: none;
+        opacity: 0.045;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        background-size: 180px 180px;
     }
 
     ::selection {
-        background: #34d399;
-        color: #04120c;
+        background: #dcb56b;
+        color: #15110a;
     }
 
     /* 图片一律不可选中、不可拖拽出幽灵图 */
@@ -33,15 +79,341 @@
         -webkit-user-drag: none;
         -khtml-user-drag: none;
     }
+
+    /* 原生滑块统一成黄铜色（各视图内嵌回放进度条） */
+    input[type="range"] {
+        accent-color: #dcb56b;
+    }
+}
+
+@layer components {
+    /* 页底背光：各视图共用的台灯光斑 + 刻度网格。用 --lamp: r g b 指定光色 */
+    .page-backdrop {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        --lamp: 220 181 107;
+    }
+
+    .page-backdrop::before {
+        content: "";
+        position: absolute;
+        top: -300px;
+        left: 50%;
+        width: min(1180px, 140vw);
+        height: 720px;
+        transform: translateX(-50%);
+        background: radial-gradient(
+            closest-side,
+            rgb(var(--lamp) / 0.17),
+            rgb(var(--lamp) / 0.055) 52%,
+            transparent 100%
+        );
+    }
+
+    .page-backdrop::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image:
+            linear-gradient(to right, rgb(242 239 231 / 0.045) 1px, transparent 1px),
+            linear-gradient(to bottom, rgb(242 239 231 / 0.045) 1px, transparent 1px);
+        background-size: 72px 72px;
+        -webkit-mask-image: radial-gradient(
+            ellipse 78% 56% at 50% 0%,
+            #000 8%,
+            transparent 78%
+        );
+        mask-image: radial-gradient(
+            ellipse 78% 56% at 50% 0%,
+            #000 8%,
+            transparent 78%
+        );
+    }
+
+    /* 等宽大写小标：档案 / 目录 / 规格标签 */
+    .eyebrow {
+        font-family: var(--font-mono);
+        font-size: calc(10.5px * var(--ui-fs));
+        line-height: 1.4;
+        letter-spacing: 0.26em;
+        text-transform: uppercase;
+    }
+
+    /* 渐隐细分隔线 */
+    .hairline {
+        height: 1px;
+        background: linear-gradient(
+            90deg,
+            rgb(242 239 231 / 0.22),
+            rgb(242 239 231 / 0.05) 70%,
+            transparent
+        );
+    }
+
+    /* 纸面板：一档微亮到透明的渐变 + 暖色发丝边 */
+    .surface {
+        border: 1px solid rgb(242 239 231 / 0.1);
+        background: linear-gradient(
+            180deg,
+            rgb(255 255 255 / 0.035),
+            rgb(255 255 255 / 0.012)
+        );
+    }
 }
 
 .bg-grid-fade {
     background-image:
-        linear-gradient(to right, rgb(255 255 255 / 0.055) 1px, transparent 1px),
-        linear-gradient(to bottom, rgb(255 255 255 / 0.055) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 25%, transparent 100%);
-    mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 25%, transparent 100%);
+        linear-gradient(to right, rgb(242 239 231 / 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgb(242 239 231 / 0.05) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 95%);
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 30%, #000 20%, transparent 95%);
+}
+
+/* 回放模式锁定交互时，仍允许点开大图：放大镜角标（cursor-zoom-in）与纯放大卡片（.replay-zoom） */
+.replay-zoom-allowed .cursor-zoom-in,
+.replay-zoom-allowed .replay-zoom {
+    pointer-events: auto;
+}
+
+/* 回放锁定（20 强）：根节点不接收指针事件，但面板本身要能滚轮/触摸滚动，
+   否则滚轮落到 document 上，栏内不滚、反而出现全局滚动条 */
+.replay-lock {
+    pointer-events: none;
+    cursor: not-allowed;
+}
+
+/* 锁定区域全覆盖（根节点 + 所有后代，含浮层、大图遮罩、固定定位元素），
+   只允许滚动的栏与只读可点入口在后面各自豁免 */
+.replay-lock,
+.replay-lock * {
+    cursor: not-allowed;
+}
+
+.replay-lock .replay-scroll {
+    pointer-events: auto;
+    cursor: not-allowed;
+    overscroll-behavior: contain;
+    /* 回放条悬浮在底部，给栏内末尾留出可滚出来的余量，面板本身仍垂到底 */
+    padding-bottom: 7.5rem;
+}
+
+/* 注意：Chromium 一旦设置 scrollbar-width/scrollbar-color 就会忽略 ::-webkit-scrollbar，
+   Windows 11 的悬浮滚动条平时看不见，所以 Chromium 走自定义滚动条（常驻可见），
+   Firefox 用标准属性兜底。 */
+@supports (-moz-appearance: none) {
+    .replay-lock .replay-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgb(220 181 107 / 0.4) transparent;
+    }
+}
+
+/* 面板内部默认仍不可交互，只有标记 .replay-allow 的只读元素（放大镜、图标对照表等）可点 */
+.replay-lock .replay-scroll * {
+    pointer-events: none;
+}
+
+.replay-lock .replay-allow,
+.replay-lock .replay-scroll .replay-allow {
+    pointer-events: auto;
+}
+
+/* 只读可点入口（含内部图标 / 文字）保留手型 / 放大镜光标，其余一律 not-allowed */
+.replay-lock .replay-allow.cursor-pointer,
+.replay-lock .replay-allow.cursor-pointer * {
+    cursor: pointer;
+}
+
+.replay-lock .replay-allow.cursor-zoom-in,
+.replay-lock .replay-allow.cursor-zoom-in * {
+    cursor: zoom-in;
+}
+
+.replay-lock .replay-allow.cursor-zoom-out,
+.replay-lock .replay-allow.cursor-zoom-out * {
+    cursor: zoom-out;
+}
+
+/* 大图 Quick Look 内部：图片普通箭头、关闭按钮手型，遮罩其余区域仍是可关闭的缩小光标 */
+.replay-lock .replay-allow[data-zoom-overlay] img {
+    cursor: default;
+}
+
+.replay-lock .replay-allow[data-zoom-overlay] button {
+    cursor: pointer;
+}
+
+.replay-lock .replay-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.replay-lock .replay-scroll::-webkit-scrollbar-track {
+    background: rgb(255 255 255 / 0.03);
+}
+
+.replay-lock .replay-scroll::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: rgb(220 181 107 / 0.55);
+    background-clip: padding-box;
+}
+
+.replay-lock .replay-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgb(220 181 107 / 0.72);
+    background-clip: padding-box;
+}
+
+/* 回放进度条：细轨 + 琥珀滑块 */
+.replay-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 18px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.replay-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+        to right,
+        rgb(220 181 107 / 0.85) 0%,
+        rgb(220 181 107 / 0.85) var(--replay-progress, 0%),
+        rgb(255 255 255 / 0.12) var(--replay-progress, 0%),
+        rgb(255 255 255 / 0.12) 100%
+    );
+}
+
+.replay-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 999px;
+    border: 2px solid #16120a;
+    background: #dcb56b;
+    box-shadow: 0 0 0 3px rgb(220 181 107 / 0.2);
+    transition:
+        transform 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.replay-range:hover::-webkit-slider-thumb,
+.replay-range:focus-visible::-webkit-slider-thumb {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 5px rgb(220 181 107 / 0.24);
+}
+
+.replay-range::-moz-range-track {
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+}
+
+.replay-range::-moz-range-progress {
+    height: 4px;
+    border-radius: 999px;
+    background: rgb(220 181 107 / 0.85);
+}
+
+.replay-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    border: 2px solid #16120a;
+    background: #dcb56b;
+}
+
+.replay-range:focus-visible {
+    outline: none;
+}
+
+/* 按压反馈：进/出各 160ms，scale(0.97)，主缓动 cubic-bezier(0.32, 0.72, 0, 1) */
+.press {
+    transition:
+        transform 160ms cubic-bezier(0.32, 0.72, 0, 1),
+        background-color 200ms cubic-bezier(0.32, 0.72, 0, 1),
+        border-color 200ms cubic-bezier(0.32, 0.72, 0, 1),
+        color 200ms cubic-bezier(0.32, 0.72, 0, 1),
+        opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.press:not(:disabled):active {
+    transform: scale(0.97);
+}
+
+/* 回放条：上浮 12px + 淡入，260ms 主缓动 */
+.replay-bar-enter-active,
+.replay-bar-leave-active {
+    transition:
+        opacity 260ms cubic-bezier(0.32, 0.72, 0, 1),
+        transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.replay-bar-enter-from,
+.replay-bar-leave-to {
+    opacity: 0;
+    transform: translateY(12px);
+}
+
+/* 大图查看（Quick Look）：遮罩淡入，图片 0.96 → 1 */
+.quicklook-enter-active,
+.quicklook-leave-active {
+    transition: opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.quicklook-enter-from,
+.quicklook-leave-to {
+    opacity: 0;
+}
+
+.quicklook-enter-active img {
+    animation: quicklook-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.quicklook-leave-active img {
+    transform: scale(0.97);
+    transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes quicklook-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .press:not(:disabled):active {
+        transform: none;
+    }
+
+    .replay-bar-enter-active,
+    .replay-bar-leave-active,
+    .quicklook-enter-active,
+    .quicklook-leave-active,
+    .quicklook-leave-active img {
+        transition-duration: 0.01ms;
+    }
+
+    .replay-bar-enter-from,
+    .replay-bar-leave-to,
+    .quicklook-leave-from,
+    .quicklook-leave-to {
+        transform: none;
+    }
+
+    .quicklook-enter-active img {
+        animation-duration: 0.01ms;
+    }
 }
 
 /* 可滚动但不显示滚动条（拼图区缩放/平移用） */
@@ -84,5 +456,22 @@
     .fade-enter-from,
     .fade-leave-to {
         transform: none;
+    }
+}
+/* 入场：卡片依次上浮。只用 backwards，动画结束后不占用 transform，避免压住 hover 位移 */
+@media (prefers-reduced-motion: no-preference) {
+    .rise-in {
+        animation: rise-in 720ms cubic-bezier(0.22, 0.8, 0.24, 1) backwards;
+    }
+
+    @keyframes rise-in {
+        from {
+            opacity: 0;
+            transform: translateY(18px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 }

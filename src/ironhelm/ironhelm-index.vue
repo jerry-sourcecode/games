@@ -31,8 +31,17 @@ import IhTrack from "./component/ih-track.vue";
 import IhZoom from "./component/ih-zoom.vue";
 import GameExitDialog from "@/components/GameExitDialog.vue";
 
+const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
+	replayMode: false,
+});
 const game = useIronHelmGame();
 const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
+
+/** 结算弹窗里「保存本局回放」是否已点过 */
+const saveReplayDone = ref(false);
+function saveReplay() {
+	if (game.saveReplayToLastRecord()) saveReplayDone.value = true;
+}
 
 const zoomId = ref<string | null>(null);
 const exitShow = ref(false);
@@ -40,6 +49,18 @@ const learnShow = ref(false);
 const bagOpen = ref(false);
 /** 选人页当前点选的英雄：选中后再点「开始游戏」才真正开局 */
 const selectedHero = ref<string | null>(null);
+
+/** 倈儒扩展：是否启用扩展、当前选中的种族、职业可给的初始技能 */
+const s5Enabled = computed(() => game.pendingExpansions.includes("s5-liuru"));
+const selectedRace = computed(() => {
+	if (!selectedHero.value) return null;
+	const hero = game.HEROES.find((item) => item.id === selectedHero.value);
+	return hero?.race ? hero : null;
+});
+const creationSkills = computed(() => {
+	const cls = game.classes.find((item) => item.id === game.creationClassId);
+	return cls?.skills ?? [];
+});
 
 watch(
 	() => game.availableHeroes.map((hero) => hero.id),
@@ -238,8 +259,13 @@ function openBagMenu(entry: BagEntry) {
 	};
 }
 
-/** 点卡面：开菜单；再点同一张就收起 */
+/** 点卡面：开菜单；再点同一张就收起；回放时只读，直接看大图 */
 function toggleBagMenu(entry: BagEntry) {
+	if (props.replayMode) {
+		bagMenu.value = null;
+		zoomId.value = entry.id;
+		return;
+	}
 	if (bagMenu.value?.key === entry.key) {
 		bagMenu.value = null;
 		return;
@@ -285,6 +311,20 @@ watch(zoomId, (value) => {
 onBeforeUnmount(() => {
 	window.removeEventListener("keydown", onZoomKey);
 });
+
+// 进入 / 退出回放时复位界面浮动层，避免旧弹窗挡住回放画面
+watch(
+	() => props.replayMode,
+	(active) => {
+		selectedHero.value = null;
+		exitShow.value = false;
+		learnShow.value = false;
+		bagOpen.value = false;
+		bagMenu.value = null;
+		zoomId.value = null;
+		if (active) saveReplayDone.value = false;
+	},
+);
 
 watch(
 	() => game.phase,
@@ -333,9 +373,151 @@ const storyPickView = computed(() => {
 	return { a: detail(pick.a), b: detail(pick.b) };
 });
 
-/** 酒馆里还能雇佣的随从 */
+/** 莫特巴尔之球：正在查看的敌人牌堆顶（不抽走） */
+const enemyPeekCard = computed(() => {
+	const id = game.enemyPeek;
+	if (!id) return null;
+	const def = findEnemy(id);
+	return {
+		id,
+		name: def?.name ?? id,
+		life: def?.life ?? 0,
+		damage: def?.damage ?? 0,
+		armor: def?.armor ?? 0,
+		weak: def ? WEAKNESS_META[def.weak].label : "",
+	};
+});
+
+/** 先知之刃（A7）：击败敌人后查看的敌人牌堆顶 */
+const seersPeekCard = computed(() => {
+	const id = game.seersPeek;
+	if (!id) return null;
+	const def = findEnemy(id);
+	return {
+		id,
+		name: def?.name ?? id,
+		life: def?.life ?? 0,
+		damage: def?.damage ?? 0,
+		armor: def?.armor ?? 0,
+		weak: def ? WEAKNESS_META[def.weak].label : "",
+	};
+});
+
+/** 汲取之盾（A7）：初始阶段可完全格挡 */
+const drainShieldReady = computed(
+	() =>
+		game.combat?.step === "initial" &&
+		game.allItems.includes("a7-item-shield-of-drain") &&
+		game.perLevel.drainShield < 1,
+);
+
+/** 邪教徒斗篷（A7）：可避开基础生命 ≤5 的敌人 */
+const cloakReady = computed(() => {
+	const c = game.combat;
+	if (!c) return false;
+	if (
+		!game.allItems.includes("a7-item-cultist-cloak") ||
+		game.perLevel.cloak >= 1
+	)
+		return false;
+	const def = findEnemy(c.enemyId);
+	return Boolean(def && def.life <= 5);
+});
+
+/** 贪婪双手剑（F1）：有金币时可在攻击时多掷 1 骰 */
+const greedyReady = computed(
+	() => Boolean(game.weapon?.greedyStrike) && game.gold >= 1,
+);
+/** 相位移动（倈儒扩展）：敌人反击前可消耗 1 能量尝试闪避 */
+const phaseShiftReady = computed(
+	() =>
+		game.skills.includes("s5-liuru-skill-phase-shift") &&
+		game.perLevel.phaseShift < 1 &&
+		game.combat?.step === "counter",
+);
+/** 狂怒拳（倈儒扩展）：敌人生命 ≤3 时可消耗 1 能量一击击败 */
+const rageFistReady = computed(
+	() =>
+		game.skills.includes("s5-liuru-skill-rage-fist") &&
+		game.perLevel.rageFist < 1 &&
+		Boolean(game.combat) &&
+		(game.combat?.life ?? 99) <= 3,
+);
+/** 莫洛克（腰包扩展）：弃火把 / 用油灯可直接击败 */
+const torchKillReady = computed(() => {
+	const c = game.combat;
+	if (!c) return false;
+	const def = game.findEnemy(c.enemyId);
+	if (!def?.torchKill) return false;
+	return (
+		game.backpack.includes("base-item-torch") ||
+		game.allItems.includes("base-item-oil-lamp")
+	);
+});
+
+/** 亡灵药水（F1）：背包里有时可在战斗中弃掉 */
+const undeadPotionReady = computed(() =>
+	Boolean(game.combat && game.backpack.includes("f1-item-undead-potion")),
+);
+
+/** 亡灵药水的「消灭」分支是否可用：亡灵且基础生命 ≤5 */
+const undeadKillOk = computed(() => {
+	const c = game.combat;
+	if (!c) return false;
+	const def = findEnemy(c.enemyId);
+	return Boolean(def && def.weak === "undead" && def.life <= 5);
+});
+
+/** 魔法橡果（F1）：非首领战时可在战斗中弃掉 */
+const magicAcornReady = computed(() =>
+	Boolean(
+		game.combat &&
+			!game.combat.boss &&
+			game.backpack.includes("f1-item-magic-acorn"),
+	),
+);
+
+/** 基础包封面卡 id（基础包常驻，无需勾选，仅作展示） */
+const BASE_PACK_COVER = "base-separator-cover";
+
+/** 选人页的扩展分类：基础（常驻）+ 冒险 / 补充 / 粉丝，共四类 */
+const expansionGroups = computed(() => [
+	{
+		id: "base",
+		label: "基础",
+		note: "始终启用",
+		packs: [] as typeof EXPANSIONS,
+	},
+	{
+		id: "adventure",
+		label: "冒险扩展",
+		note: "整套地牢 · 可选多包叠加",
+		packs: EXPANSIONS.filter((pack) => pack.kind === "adventure"),
+	},
+	{
+		id: "supplement",
+		label: "补充扩展",
+		note: "往牌堆里加料",
+		packs: EXPANSIONS.filter((pack) => pack.kind === "supplement"),
+	},
+	{
+		id: "fan",
+		label: "粉丝扩展",
+		note: "玩家创作合集",
+		packs: EXPANSIONS.filter((pack) => pack.kind === "fan"),
+	},
+]);
+
+/** 翡翠（战利品传说）：背包里有翡翠时，商人处可免费换购一件商品 */
+const hasEmerald = computed(() => game.backpack.includes("s1-item-emerald"));
+
+/** 酒馆里还能雇佣的随从（只显示已启用扩展包的随从） */
 const hireableFollowers = computed(() =>
-	FOLLOWERS.filter((def) => !game.followers.some((own) => own.id === def.id)),
+	FOLLOWERS.filter(
+		(def) =>
+			(!def.pack || game.expansions.includes(def.pack)) &&
+			!game.followers.some((own) => own.id === def.id),
+	),
 );
 
 /** 已装备「以生命代能量」类武器（厄运承负者） */
@@ -446,6 +628,7 @@ const bossInfo = computed(() => game.bossPreview);
 const scoreRows = computed(() => game.scoreBreakdown.rows);
 
 function start(heroId: string) {
+	saveReplayDone.value = false;
 	game.newGame(heroId);
 }
 
@@ -455,10 +638,12 @@ function startSelected() {
 }
 
 function resume() {
+	saveReplayDone.value = false;
 	game.load();
 }
 
 function restart() {
+	saveReplayDone.value = false;
 	game.reset();
 }
 
@@ -487,7 +672,9 @@ function useBagItem(id: string) {
 </script>
 
 <template>
-	<div class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
+	<div
+		class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh"
+		:class="replayMode ? 'pointer-events-none replay-zoom-allowed' : ''">
 		<div class="pointer-events-none absolute inset-0">
 			<div
 				class="absolute -top-40 left-1/2 h-[520px] w-[860px] -translate-x-1/2 rounded-full bg-amber-500/12 blur-[130px]" />
@@ -499,9 +686,6 @@ function useBagItem(id: string) {
 			<header class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
 					<BackHome />
-					<span class="text-[calc(13px*var(--ui-fs))] text-white/35"
-						>铁盔</span
-					>
 				</div>
 
 				<div
@@ -510,7 +694,7 @@ function useBagItem(id: string) {
 					<button
 						v-if="game.envDef"
 						type="button"
-						class="rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 hover:text-sky-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 hover:text-sky-100 focus-visible:outline-none"
 						:title="`${game.envDef.red} ${game.envDef.white}`"
 						@click="zoomId = game.envDef.id">
 						环境 {{ game.envDef.name }}
@@ -519,7 +703,7 @@ function useBagItem(id: string) {
 						v-for="f in game.followerList"
 						:key="f.id"
 						type="button"
-						class="rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-violet-200/85 transition-colors hover:border-violet-300/60 hover:text-violet-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-violet-200/85 transition-colors hover:border-violet-300/60 hover:text-violet-100 focus-visible:outline-none"
 						:title="`${f.def.text} ${f.def.penalty}`"
 						@click="zoomId = f.id">
 						{{ f.def.name }} {{ f.morale }}/{{ f.cap }}
@@ -527,7 +711,7 @@ function useBagItem(id: string) {
 					<button
 						v-if="game.burdenDef"
 						type="button"
-						class="rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-rose-200/85 transition-colors hover:border-rose-300/60 hover:text-rose-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-rose-200/85 transition-colors hover:border-rose-300/60 hover:text-rose-100 focus-visible:outline-none"
 						:title="game.burdenDef.text"
 						@click="zoomId = game.burdenDef.id">
 						重担 {{ game.burdenDef.name }}
@@ -541,7 +725,8 @@ function useBagItem(id: string) {
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white"
+						title="查看背包（回放中只读）"
 						@click="bagOpen = true">
 						背包 {{ bagTotalCount }}
 					</button>
@@ -565,6 +750,133 @@ function useBagItem(id: string) {
 						选择你的冒险家
 					</h1>
 
+					<!-- 倈儒扩展：职业（种族卡翻面）与初始技能 -->
+					<div
+						v-if="s5Enabled && selectedRace"
+						class="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
+						<div class="flex flex-wrap items-baseline justify-between gap-2">
+							<p class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+								职业
+							</p>
+							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								{{ selectedRace.name }} · 翻到职业面
+							</p>
+						</div>
+						<div class="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+							<button
+								v-for="cls in game.classes"
+								:key="cls.id"
+								type="button"
+								class="rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
+								:class="
+									game.creationClassId === cls.id
+										? 'border-amber-300/50 bg-amber-300/[0.08]'
+										: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+								"
+								@click="game.chooseClass(cls.id)">
+								<p
+									class="text-[calc(12.5px*var(--ui-fs))] font-medium"
+									:class="
+										game.creationClassId === cls.id
+											? 'text-amber-200'
+											: 'text-white/70'
+									">
+									{{ cls.name }}
+								</p>
+								<p class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+									{{ cls.code }} · 生命 +{{ cls.life }} / 能量 +{{ cls.energy }} ·
+									负重 {{ cls.encumbrance }} · 口粮 {{ cls.rations }} · 金币
+									{{ cls.gold }}
+								</p>
+							</button>
+						</div>
+						<div v-if="creationSkills.length" class="mt-2">
+							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+								初始技能四选一：
+							</p>
+							<div class="mt-1 flex flex-wrap gap-2">
+								<button
+									v-for="sid in creationSkills"
+									:key="sid"
+									type="button"
+									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+									:class="
+										game.creationSkillId === sid
+											? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
+											: 'border-white/10 bg-white/[0.02] text-white/50 hover:text-white/75'
+									"
+									@click="game.chooseCreationSkill(sid)">
+									{{ game.findSkill(sid)?.name ?? sid }}
+								</button>
+							</div>
+						</div>
+					</div>
+
+					<!-- 倈儒扩展：星座（熟练度 / 初始道德值 / 初始装备） -->
+					<div
+						v-if="game.pendingExpansions.includes('s5-liuru')"
+						class="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
+						<div class="flex flex-wrap items-baseline justify-between gap-2">
+							<p class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+								星座
+							</p>
+							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								决定熟练度、初始道德值与初始装备
+							</p>
+						</div>
+						<div class="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+							<button
+								v-for="c in game.constellations"
+								:key="c.id"
+								type="button"
+								class="rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
+								:class="
+									game.constellationId === c.id
+										? 'border-amber-300/50 bg-amber-300/[0.08]'
+										: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+								"
+								@click="game.chooseConstellation(c.id, null)">
+								<p
+									class="text-[calc(12.5px*var(--ui-fs))] font-medium"
+									:class="
+										game.constellationId === c.id
+											? 'text-amber-200'
+											: 'text-white/70'
+									">
+									{{ c.name }}
+								</p>
+								<p class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+									{{ c.text }}
+								</p>
+							</button>
+						</div>
+						<div v-if="game.constellation" class="mt-2">
+							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+								初始装备三选一：
+							</p>
+							<div class="mt-1 flex flex-wrap gap-2">
+								<button
+									v-for="item in game.constellation.items"
+									:key="item.id"
+									type="button"
+									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+									:class="
+										game.constellationItemId === item.id
+											? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
+											: 'border-white/10 bg-white/[0.02] text-white/50 hover:text-white/75'
+									"
+									@click="
+										game.chooseConstellation(
+											game.constellation?.id ?? '',
+											item.id,
+										)
+									">
+									{{ item.name }}
+								</button>
+							</div>
+						</div>
+					</div>
+
 					<!-- 扩展：勾选后包内卡牌并入牌堆，专属英雄可上场；冒险包与补充包可叠加 -->
 					<div
 						class="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
@@ -580,9 +892,40 @@ function useBagItem(id: string) {
 								已启用 {{ game.pendingExpansions.length }}
 							</p>
 						</div>
-						<div class="mt-2 flex flex-wrap gap-2">
+						<div
+							v-for="(group, groupIndex) in expansionGroups"
+							:key="group.id"
+							:class="
+								groupIndex > 0
+									? 'mt-2.5 border-t border-white/10 pt-2.5'
+									: 'mt-2'
+							">
+							<div class="flex flex-wrap items-baseline gap-2">
+								<p
+									class="text-[calc(11.5px*var(--ui-fs))] font-medium tracking-wide text-white/55">
+									{{ group.label }}
+								</p>
+								<span
+									class="text-[calc(10.5px*var(--ui-fs))] text-white/30">
+									{{ group.note }}
+								</span>
+							</div>
+							<div
+								v-if="!group.packs.length"
+								class="mt-1.5 flex items-center gap-2.5">
+								<img
+									:src="cardImage(BASE_PACK_COVER)"
+									alt="基础包封面"
+									class="w-[46px] shrink-0 rounded border border-white/10"
+									draggable="false" />
+								<p
+									class="text-[calc(11px*var(--ui-fs))] text-white/35">
+									基础包英雄与基础牌堆常驻，无需勾选。
+								</p>
+							</div>
+							<div v-else class="mt-1.5 flex flex-wrap gap-2">
 							<button
-								v-for="pack in EXPANSIONS"
+								v-for="pack in group.packs"
 								:key="pack.id"
 								type="button"
 								class="relative flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
@@ -640,6 +983,7 @@ function useBagItem(id: string) {
 									</span>
 								</span>
 							</button>
+							</div>
 						</div>
 					</div>
 
@@ -882,6 +1226,34 @@ function useBagItem(id: string) {
 							</div>
 						</div>
 
+						<!-- 先知之刃（A7）：击败敌人后查看的敌人牌堆顶 -->
+						<div
+							v-if="
+								seersPeekCard &&
+								game.phase !== 'combat' &&
+								game.phase !== 'over'
+							"
+							class="mb-2.5 flex items-center gap-2.5 rounded-xl border border-sky-400/25 bg-sky-400/[0.06] px-2.5 py-2">
+							<img
+								:src="cardImage(seersPeekCard.id)"
+								:alt="seersPeekCard.name"
+								class="w-[52px] shrink-0 rounded-lg border border-white/10"
+								draggable="false" />
+							<div
+								class="min-w-0 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
+								<p
+									class="text-[calc(12.5px*var(--ui-fs))] font-medium text-sky-200">
+									先知之刃 · 敌人牌堆下一张：{{ seersPeekCard.name }}
+								</p>
+								<p class="mt-0.5">
+									生命 {{ seersPeekCard.life }} · 伤害
+									{{ seersPeekCard.damage }} · 护甲
+									{{ seersPeekCard.armor }} · 弱点
+									{{ seersPeekCard.weak }}（只是查看，不抽走）
+								</p>
+							</div>
+						</div>
+
 						<!-- 抽牌阶段：两张背面朝上，点开一张再执行 -->
 						<div
 							v-if="game.phase === 'draw'"
@@ -1098,6 +1470,47 @@ function useBagItem(id: string) {
 											">
 											{{ option.label }}
 										</button>
+										<button
+											v-if="
+												revealedDef?.kind ===
+													'skirmish' &&
+												game.allItems.includes(
+													'a2-item-mortelba-orb',
+												) &&
+												!game.enemyPeek
+											"
+											type="button"
+											class="rounded-full border border-violet-400/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200/90 transition-colors hover:border-violet-300/70 focus-visible:outline-none"
+											@click="game.peekEnemyTop()">
+											莫特巴尔之球：查看牌堆顶敌人
+										</button>
+									</div>
+									<div
+										v-if="enemyPeekCard"
+										class="mt-2 flex items-start gap-2.5 rounded-xl border border-violet-400/25 bg-violet-400/[0.06] p-2">
+										<img
+											:src="cardImage(enemyPeekCard.id)"
+											:alt="enemyPeekCard.name"
+											class="w-[72px] shrink-0 rounded-lg border border-white/10"
+											draggable="false" />
+										<div
+											class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/60">
+											<p
+												class="text-[calc(12.5px*var(--ui-fs))] font-medium text-violet-200">
+												牌堆顶：{{ enemyPeekCard.name }}
+											</p>
+											<p class="mt-0.5">
+												生命 {{ enemyPeekCard.life }}
+												· 伤害
+												{{ enemyPeekCard.damage }} ·
+												护甲 {{ enemyPeekCard.armor }} ·
+												弱点
+												{{ enemyPeekCard.weak }}
+											</p>
+											<p class="mt-0.5 text-white/35">
+												只是查看，不抽走这张敌人卡
+											</p>
+										</div>
 									</div>
 								</div>
 							</div>
@@ -1121,30 +1534,182 @@ function useBagItem(id: string) {
 									) && game.perLevel.ogreBelt < 1
 								"
 								:pay-life="equippedPayLife"
+								:sting="
+									game.combat?.step === 'initial' &&
+									game.allItems.includes(
+										'a5-item-glasgow-thorn',
+									) &&
+									game.perLevel.sting < 1
+								"
+								:life-drain="
+									game.combat?.step === 'initial' &&
+									game.skills.includes(
+										'a6-skill-life-drain',
+									) &&
+									game.energy >= 2
+								"
+								:blessing-avoid="
+									game.blessings.length > 0 &&
+									Boolean(
+										game.findEnemy(
+											game.combat?.enemyId ?? '',
+										)?.blessingAvoid,
+									)
+								"
+								:extra-strike="game.extraStrike"
+								:tax="game.combat?.tax ?? 0"
+								:drain-shield="drainShieldReady"
+								:cloak-avoid="cloakReady"
+								:undead-potion="undeadPotionReady"
+								:undead-kill-ok="undeadKillOk"
+								:magic-acorn="magicAcornReady"
+								:greedy="greedyReady"
+								:torch-kill="torchKillReady"
+								:phase-shift="phaseShiftReady"
+								:rage-fist="rageFistReady"
+								@sting="game.fireSting()"
+								@life-drain="game.useLifeDrain()"
+								@blessing-avoid="game.avoidWithBlessing()"
+								@whip-again="game.whipAgain()"
+								@drain-shield="game.drainBlock()"
+								@torch-kill="game.useTorchKill()"
+								@phase-shift="game.usePhaseShift()"
+								@rage-fist="game.useRageFist()"
+								@cloak-avoid="game.avoidWithCloak()"
+								@undead-kill="game.useUndeadPotion('kill')"
+								@undead-mark="game.useUndeadPotion('mark')"
+								@magic-acorn="game.useMagicAcorn()"
+								@lucky-self="game.useLuckySelf()"
 								@initial="game.enemyInitial()"
 								@block="game.blockInitial()"
 								@strike="
-									(n, f, belt, life) =>
+									(n, f, belt, life, greedy) =>
 										game.strike(n, f, {
 											belt,
 											payLife: life,
+											greedy,
 										})
 								"
 								:reroll="game.rerollAsk"
 								@reroll="
-									(again, flip, farzad) =>
-										game.resolveReroll(again, flip, farzad)
+									(again, flip, farzad, skull) =>
+										game.resolveReroll(
+											again,
+											flip,
+											farzad,
+											skull,
+										)
 								"
 								@counter="game.enemyCounter()"
 								@use-item="game.useItem"
 								@zoom="zoomId = $event" />
+							<div
+								v-if="game.luckyAsk"
+								class="mt-2.5 rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/[0.08] px-3 py-2.5">
+								<p
+									class="text-[calc(12.5px*var(--ui-fs))] font-semibold text-fuchsia-100">
+									幸运药水
+								</p>
+								<p
+									class="mt-0.5 text-[calc(12px*var(--ui-fs))] leading-5 text-white/55">
+									{{
+										game.luckyAsk.step === "initial"
+											? "敌人的初始攻击"
+											: "敌人的反击"
+									}}掷出 [{{ game.luckyAsk.values.join(" ") }}]，预计命中。可以弃掉背包里的幸运药水，重掷它的全部攻击骰；也可以保留药水照常结算。
+								</p>
+								<div class="mt-2 flex flex-wrap gap-2">
+									<button
+										type="button"
+										class="rounded-full bg-fuchsia-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										@click="game.resolveLuckyEnemy(true)">
+										弃掉幸运药水 · 重掷敌方骰子
+									</button>
+									<button
+										type="button"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										@click="game.resolveLuckyEnemy(false)">
+										保留药水 · 照常结算
+									</button>
+								</div>
+							</div>
 						</div>
 
 						<!-- 剧情 -->
 						<div
 							v-else-if="game.phase === 'story'"
 							class="rounded-2xl border border-violet-400/25 bg-violet-500/[0.05] p-3">
-							<template v-if="bossInfo && game.pendingBoss">
+							<div
+								v-if="
+									game.skills.includes('s5-liuru-skill-blur') &&
+									game.perLevel.blur < 1
+								"
+								class="mb-2">
+								<button
+									type="button"
+									class="rounded-full border border-sky-300/40 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
+									@click="game.useBlur()">
+									迅不可视：移除一张只有 1 只眼睛的剧情卡（每层一次）
+								</button>
+							</div>
+							<template v-if="game.coinAsk">
+								<p
+									class="text-[calc(16px*var(--ui-fs))] font-semibold text-violet-200">
+									命运硬币
+								</p>
+								<p
+									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+									即将抽取剧情卡。可以弃掉背包里的命运硬币，改为抽
+									2 张剧情卡并保留其中 1
+									张；也可以留着硬币，按正常流程抽 1 张。
+								</p>
+								<div
+									class="mt-3 flex flex-wrap items-center gap-2">
+									<button
+										type="button"
+										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										@click="game.useCoinOfFate()">
+										弃掉硬币 · 抽 2 选 1
+									</button>
+									<button
+										type="button"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										@click="game.declineCoinOfFate()">
+										保留硬币 · 抽 1 张
+									</button>
+								</div>
+							</template>
+
+							<template v-else-if="game.climbAsk">
+								<p
+									class="text-[calc(16px*var(--ui-fs))] font-semibold text-violet-200">
+									险峻陡坡 · 攀爬中
+								</p>
+								<p
+									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+									再掷 1d6 尝试攀爬：1 失去「层数
+									+2」生命；2/3 失去 1 点能量；4/5 获得 1
+									枚金币；6 登顶获得等同层数的金币、1
+									张战利品与 1 瓶药剂。可随时收手离开。
+								</p>
+								<div
+									class="mt-3 flex flex-wrap items-center gap-2">
+									<button
+										type="button"
+										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										@click="game.climbAgain()">
+										再攀一次（掷 1d6）
+									</button>
+									<button
+										type="button"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										@click="game.stopClimb()">
+										收手离开
+									</button>
+								</div>
+							</template>
+
+							<template v-else-if="bossInfo && game.pendingBoss">
 								<p
 									class="text-[calc(16px*var(--ui-fs))] font-semibold text-violet-200">
 									最终决战
@@ -1241,7 +1806,7 @@ function useBagItem(id: string) {
 							<template v-else-if="storyPickView">
 								<p
 									class="text-[calc(16px*var(--ui-fs))] font-semibold text-violet-200">
-									亡者墓穴 · 选择剧情
+									抽取 2 张剧情卡 · 选择 1 张
 								</p>
 								<p
 									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/50">
@@ -1352,11 +1917,38 @@ function useBagItem(id: string) {
 									@click="game.eatGoldenMorel()">
 									吃金羊肚菌：不耗行动，回满生命
 								</button>
+								<div class="mt-2 flex flex-wrap gap-2">
+									<button
+										v-if="
+											game.skills.includes('s5-liuru-skill-dark-arts') &&
+											game.perLevel.darkArts < 1
+										"
+										type="button"
+										class="rounded-full border border-violet-300/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+										@click="game.useDarkArts()">
+										黑暗技艺：把一瓶药剂换成另一瓶（道德 −1，每层一次）
+									</button>
+									<button
+										v-if="game.followers.some((f) => f.id === 's5-follower-rim')"
+										type="button"
+										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
+										@click="game.giftRim()">
+										给魅魔莉姆送礼物（2 金币，好感 {{ game.rimHearts }}/3）
+									</button>
+									<button
+										v-if="game.followers.some((f) => f.id === 's5-follower-rim')"
+										type="button"
+										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
+										@click="game.rimHeal()">
+										魅魔莉姆：在营地消耗 1 点体力回 2 点生命
+									</button>
+								</div>
 								<div
 									v-if="
 										game.expansions.includes(
 											's4-troll-tavern',
-										)
+										) ||
+										game.expansions.includes('s5-liuru')
 									"
 									class="mt-2.5 rounded-xl border border-amber-300/20 bg-amber-300/[0.03] p-2.5">
 									<p
@@ -1372,7 +1964,7 @@ function useBagItem(id: string) {
 											class="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-white/[0.03] px-2 py-1">
 											<button
 												type="button"
-												class="text-left text-[calc(12px*var(--ui-fs))] text-white/75 hover:text-amber-200 focus-visible:outline-none"
+												class="replay-zoom text-left text-[calc(12px*var(--ui-fs))] text-white/75 hover:text-amber-200 focus-visible:outline-none"
 												@click="zoomId = f.id">
 												{{ f.def.name }}
 												<span
@@ -1569,6 +2161,18 @@ function useBagItem(id: string) {
 													v-if="!lot.sold"
 													class="flex items-center gap-1">
 													<button
+														v-if="hasEmerald"
+														type="button"
+														class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/80 focus-visible:outline-none"
+														:title="`弃掉翡翠，免费获得「${lot.name}」`"
+														@click="
+															game.takeWithEmerald(
+																lot.id,
+															)
+														">
+														翡翠兑换
+													</button>
+													<button
 														type="button"
 														class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-fs))] leading-none text-white/60 transition-colors hover:border-white/30 hover:text-white disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
 														:disabled="
@@ -1688,6 +2292,11 @@ function useBagItem(id: string) {
 					<IhStatus
 						v-if="game.hero"
 						class="shrink-0"
+						:class="
+							replayMode
+								? 'pointer-events-auto cursor-default'
+								: ''
+						"
 						:hero-id="game.hero.id"
 						:hero-name="game.hero.name"
 						:specialty="game.hero.specialty"
@@ -1960,7 +2569,7 @@ function useBagItem(id: string) {
 
 		<!-- 结算 -->
 		<IhModal
-			:show="game.phase === 'over'"
+			:show="!replayMode && game.phase === 'over'"
 			:closable="false"
 			max-width="520px"
 			:title="game.life > 0 ? '退休' : '倒在地下城'"
@@ -1996,26 +2605,46 @@ function useBagItem(id: string) {
 				</div>
 			</div>
 			<template #footer>
-				<div class="flex items-center justify-end gap-2">
-					<button
-						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 hover:border-white/25 hover:text-white"
-						@click="restart">
-						返回选人
-					</button>
-					<button
-						type="button"
-						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] hover:-translate-y-0.5"
-						@click="restart">
-						再来一局
-					</button>
+				<div class="flex items-center justify-between gap-2">
+					<div class="flex items-center gap-2">
+						<button
+							v-if="
+								game.lastRecord &&
+								game.actions.length &&
+								!saveReplayDone
+							"
+							type="button"
+							class="rounded-full border border-amber-300/35 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/85 transition-colors hover:border-amber-200/70 hover:text-amber-100 focus-visible:outline-none"
+							@click="saveReplay">
+							保存本局回放
+						</button>
+						<span
+							v-else-if="saveReplayDone"
+							class="text-[calc(12px*var(--ui-fs))] text-emerald-300/70">
+							回放已保存
+						</span>
+					</div>
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 hover:border-white/25 hover:text-white"
+							@click="restart">
+							返回选人
+						</button>
+						<button
+							type="button"
+							class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] hover:-translate-y-0.5"
+							@click="restart">
+							再来一局
+						</button>
+					</div>
 				</div>
 			</template>
 		</IhModal>
 
 		<!-- 退出确认 -->
 		<GameExitDialog
-			:show="exitShow"
+			:show="exitShow && !replayMode"
 			title="退出游戏"
 			subtitle="当前进度会自动保存，可随时从设置页继续。"
 			@cancel="exitShow = false"

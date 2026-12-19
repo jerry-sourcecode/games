@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import GameExitDialog from "@/components/GameExitDialog.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useDialog, useMessage } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
 import { DIE_META } from "../core/dice";
@@ -47,7 +47,10 @@ watch(
 	},
 );
 
+const props = defineProps<{ replayMode?: boolean }>();
+const replayMode = computed(() => Boolean(props.replayMode));
 const started = ref(false);
+
 const pickHero = ref(1);
 const pickDictator = ref(1);
 /** 难度等级 1~5 */
@@ -67,6 +70,25 @@ const levelMarks = Object.fromEntries(
 const levelTooltip = (value: number) => `等级 ${value}「${LEVEL_NAMES[value - 1]}」`;
 const selected = ref<string[]>([]);
 const zoom = ref<string | null>(null);
+// 回放：不需要点开局，直接展示对局画面并锁定交互
+watch(
+	replayMode,
+	(value) => {
+		if (!value) return;
+		zoom.value = null;
+		exitShow.value = false;
+		started.value = true;
+	},
+	{ immediate: true },
+);
+
+/** 大图查看：Esc 关闭（阻止冒泡语义：父级回放快捷键会检查 defaultPrevented） */
+function onZoomKeydown(event: KeyboardEvent) {
+	if (event.key !== "Escape" || !zoom.value) return;
+	event.preventDefault();
+	zoom.value = null;
+}
+
 /** 危险的飞镖：要投掷的骰子数 */
 const dartCount = ref(3);
 /** 待选即时奖励里已勾选的骰子（按奖励 uid 分组） */
@@ -353,13 +375,21 @@ onMounted(() => {
 	pickHero.value = game.heroNo;
 	pickDictator.value = game.dictatorNo;
 	game.refreshSave();
+	window.addEventListener("keydown", onZoomKeydown);
+});
+
+onUnmounted(() => {
+	window.removeEventListener("keydown", onZoomKeydown);
 });
 </script>
 
 <template>
 	<div
 		class="bg-[#05070c] text-white"
-		:class="started ? 'lg:h-full lg:overflow-hidden' : ''">
+		:class="[
+			started ? 'lg:h-full lg:overflow-hidden' : '',
+			replayMode ? 'replay-lock select-none' : '',
+		]">
 		<div
 			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
 			:class="started ? 'lg:h-full lg:min-h-0' : ''">
@@ -567,19 +597,21 @@ onMounted(() => {
 					</span>
 					<div class="ml-auto flex items-center gap-1.5">
 						<span
+							v-if="!replayMode"
 							class="text-[calc(13.5px*var(--ui-fs))] text-white/25"
 							>已自动存档</span
 						>
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))]"
+							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none"
 							title="查看卡面图标对照表"
 							@click="zoom = STRONG_ICON_CHART">
 							图标
 						</button>
 						<button
+							v-if="!replayMode"
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))]"
+							class="press rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="exitShow = true">
 							退出
 						</button>
@@ -590,7 +622,7 @@ onMounted(() => {
 					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[260px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 备用计划 + 骰池 -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<HeroSummary
 							:image="heroArt()"
 							:name="game.hero.name"
@@ -765,7 +797,7 @@ onMounted(() => {
 
 					<!-- 中：天数 + 牌堆 + 激活区 -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<div
 							class="space-y-1.5 rounded-xl border p-2.5"
 							:class="
@@ -1968,7 +2000,7 @@ onMounted(() => {
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
 						<div
-							class="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<div
 								v-if="game.unlockCards.length"
 								class="shrink-0 rounded-xl border border-sky-400/30 bg-sky-400/[0.06] p-3">
@@ -2118,7 +2150,7 @@ onMounted(() => {
 						</div>
 
 						<div
-							class="min-h-[96px] shrink-0 rounded-xl border border-white/10 bg-black/30 p-2 lg:min-h-0 lg:basis-[30%] lg:overflow-y-auto">
+							class="replay-scroll min-h-[96px] shrink-0 rounded-xl border border-white/10 bg-black/30 p-2 lg:min-h-0 lg:basis-[30%] lg:overflow-y-auto">
 							<p
 								class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 								战斗日志
@@ -2139,11 +2171,11 @@ onMounted(() => {
 			</template>
 		</div>
 
-		<DiceTable v-if="started" />
+		<DiceTable v-if="started && !replayMode" />
 
 		<!-- 对局结束 -->
 		<div
-			v-if="started && game.result"
+			v-if="started && game.result && !replayMode"
 			class="fixed inset-0 z-40 grid place-items-center bg-black/70 p-6">
 			<div
 				class="w-full max-w-sm rounded-2xl border p-5 text-center"
@@ -2182,18 +2214,37 @@ onMounted(() => {
 			</div>
 		</div>
 
-		<div
-			v-if="zoom"
-			class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6"
-			@click="zoom = null">
-			<img
-				:src="zoom"
-				alt=""
-				class="max-h-[86vh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl" />
-		</div>
+		<Transition name="quicklook">
+			<div
+				v-if="zoom"
+				data-zoom-overlay
+				class="replay-allow fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/80 p-4 backdrop-blur-md sm:p-8"
+				@click.self="zoom = null">
+				<img
+					:src="zoom"
+					alt=""
+					class="max-h-[86vh] w-auto max-w-full cursor-default rounded-2xl border border-white/15 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.95)]" />
+				<button
+					type="button"
+					class="press absolute top-4 right-4 grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur-md hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+					aria-label="关闭大图"
+					@click="zoom = null">
+					<svg
+						viewBox="0 0 24 24"
+						class="h-[18px] w-[18px]"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.2"
+						stroke-linecap="round"
+						aria-hidden="true">
+						<path d="M6 6l12 12M18 6L6 18" />
+					</svg>
+				</button>
+			</div>
+		</Transition>
 
 		<GameExitDialog
-			:show="exitShow"
+			:show="exitShow && !replayMode"
 			title="退出游戏"
 			subtitle="当前进度会自动保存，可随时从设置页继续。"
 			@cancel="exitShow = false"

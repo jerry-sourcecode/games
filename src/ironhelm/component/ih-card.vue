@@ -29,8 +29,8 @@ const height = computed(() => Math.round(props.width * 1.399));
     <div class="flex flex-col items-center gap-1" :style="{ width: `${props.width}px` }">
         <button
             type="button"
-            class="group relative block w-full overflow-hidden rounded-[10px] border border-white/12 bg-black/40 transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-            :class="[props.dim ? 'opacity-45 saturate-50' : '', props.clickable ? 'hover:-translate-y-0.5 hover:border-white/30' : 'cursor-default']"
+            class="replay-zoom group relative block w-full overflow-hidden rounded-[10px] border border-white/12 bg-black/40 transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+            :class="[props.dim ? 'opacity-45 saturate-50' : '', props.clickable ? 'cursor-pointer hover:-translate-y-0.5 hover:border-white/30' : 'cursor-default']"
             :style="{ height: `${height}px` }"
             @click="props.clickable && emit('zoom', props.id)">
             <img

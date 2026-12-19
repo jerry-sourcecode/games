@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import type { AiId } from "../data/cards";
+import type { MintReplayV2 } from "../game/store";
 import type { GameResult, LogEntry } from "../game/types";
 
 export interface MintRecord {
@@ -18,7 +19,10 @@ export interface MintRecord {
     /** 莫特为 null（无限薄荷） */
     aiMints: number | null;
     reason: string;
+    /** 旧版行动记录；新记录不再写入，老记录只读兼容 */
     log?: LogEntry[];
+    /** 新版可交互回放；旧记录没有这个字段 */
+    replayV2?: MintReplayV2;
 }
 
 const MAX_RECORDS = 50;
@@ -29,7 +33,7 @@ export const useMintRecord = defineStore(
     () => {
         const records = ref<MintRecord[]>([]);
 
-        function add(record: MintRecord) {
+        function add(record: MintRecord): MintRecord {
             records.value.push(record);
             if (records.value.length > MAX_RECORDS) {
                 records.value.splice(
@@ -48,6 +52,8 @@ export const useMintRecord = defineStore(
                     old.log = undefined;
                 }
             }
+            // 返回数组里的响应式引用，供结算弹窗「保存本局回放」补写 replayV2
+            return records.value[records.value.length - 1]!;
         }
 
         function clear() {

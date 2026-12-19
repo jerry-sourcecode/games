@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import ReplayBar from "@/components/ReplayBar.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
 import SprawlScoreDetail from "@/sprawl/component/SprawlScoreDetail.vue";
@@ -28,6 +30,67 @@ const review = ref<SprawlRecord | null>(null);
 
 const game = useSprawlGame();
 const record = useSprawlRecord();
+
+/* ---------- 回放 ---------- */
+/**
+ * 是否处于回放模式。直接读 store 的 replayMode 作为唯一真相源：
+ * rebuildReplay / exitReplay / newGame / load 都会同步它，避免组件与 store
+ * 两份状态不同步导致新局残留 pointer-events-none、所有牌都点不动。
+ */
+const replayMode = computed(() => game.replayMode);
+/** 回放控制条是否暂时收起，收成右下角一个小胶囊，避免挡住画面 */
+const replayCollapsed = ref(false);
+/** SprawlIndex 常驻实例，用于普通开局前复位 */
+const sprawlIndexRef = ref<InstanceType<typeof SprawlIndex> | null>(null);
+/** 当前回放帧数 / 下标 / 描述（Pinia 自动解包 ref） */
+const replayCount = computed(() => game.replayFrames.length);
+const replayIndex = computed(() => game.replayIndex);
+/** 顶部显示「下一步将要做什么」 */
+const replayLabel = computed(() => {
+	const next = game.replayFrames[replayIndex.value + 1];
+	return next ? `下一步：${next.label}` : "本局结束";
+});
+
+/** 从记录进入回放 */
+function openReplay(item: SprawlRecord) {
+	if (!item.replayV2) return;
+	// rebuildReplay 内部全程保持 store.replayMode=true，组件别名随之更新，
+	// 因此 finished watch 在末帧触发时看到的就是回放态，不会误弹结算。
+	if (!game.rebuildReplay(item.replayV2)) return;
+	replayCollapsed.value = false;
+	setupOpen.value = false;
+	started.value = true;
+}
+
+function replayStep(delta: number) {
+	game.showReplayFrame(replayIndex.value + delta);
+}
+
+function replayGoto(index: number) {
+	game.showReplayFrame(index);
+}
+
+/** 退出回放，回到记录列表 */
+function closeReplay() {
+	game.exitReplay();
+	replayCollapsed.value = false;
+	started.value = false;
+	setupOpen.value = false;
+	resumable.value = game.hasSave();
+}
+
+const route = useRoute();
+const router = useRouter();
+
+// 从「我的」页面点回放进入：按记录时间定位并自动开始回放
+onMounted(() => {
+	const raw = route.query.replay;
+	if (typeof raw !== "string" || !raw) return;
+	const target = Number(raw);
+	const item = record.records.find((rec) => rec.time === target);
+	if (item) openReplay(item);
+	void router.replace({ path: route.path });
+});
 
 const reviewDetail = computed(() =>
 	review.value ? detailOfRecord(review.value) : null,
@@ -91,11 +154,7 @@ function backToSetup() {
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
-		<div class="pointer-events-none absolute inset-0">
-			<div
-				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-amber-500/10 blur-[130px]" />
-			<div class="absolute inset-0 bg-grid-fade" />
-		</div>
+		<div class="page-backdrop" style="--lamp: 245 181 66" aria-hidden="true" />
 
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col"
@@ -105,7 +164,7 @@ function backToSetup() {
 			</div>
 
 			<main class="flex-1">
-				<GameIntro v-if="!started && !setupOpen" :game="sprawlGame" @start="start">
+				<GameIntro v-show="!started && !setupOpen" :game="sprawlGame" @start="start">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
@@ -124,10 +183,10 @@ function backToSetup() {
 						<ul
 							v-if="rows.length"
 							class="mt-2 flex max-h-[268px] flex-col gap-1 overflow-y-auto pr-1">
-							<li v-for="item in rows" :key="item.time">
+							<li v-for="item in rows" :key="item.time" class="flex items-center gap-1">
 								<button
 									type="button"
-									class="flex w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 									:class="
 										detailOfRecord(item)
 											? 'cursor-pointer border-white/[0.07] bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
@@ -200,6 +259,19 @@ function backToSetup() {
 										</span>
 									</span>
 								</button>
+								<button
+									type="button"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
+									:class="
+										item.replayV2
+											? 'cursor-pointer border-amber-300/35 bg-amber-300/[0.10] text-amber-200/80 hover:bg-amber-300/20'
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/25'
+									"
+									:disabled="!item.replayV2"
+									:title="item.replayV2 ? '逐步回放这一局' : '这局没有留下回放'"
+									@click="openReplay(item)">
+									回放
+								</button>
 							</li>
 						</ul>
 
@@ -212,7 +284,7 @@ function backToSetup() {
 				</GameIntro>
 
 				<!-- 开局设置 -->
-				<div v-else-if="setupOpen" class="mx-auto max-w-3xl px-1 py-2">
+				<div v-show="setupOpen && !started" class="mx-auto max-w-3xl px-1 py-2">
 					<div
 						class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 					<h2 class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">开新的一局</h2>
@@ -243,7 +315,7 @@ function backToSetup() {
 					<div class="mt-4 flex flex-col gap-2">
 						<button
 							type="button"
-							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							class="relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							:class="
 								pickBeach
 									? 'border-sky-300/70 bg-sky-400/[0.1] focus-visible:ring-sky-300/60'
@@ -252,15 +324,11 @@ function backToSetup() {
 							:aria-pressed="pickBeach"
 							@click="pickBeach = !pickBeach">
 							<span
-								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[calc(11px*var(--ui-fs))] font-bold"
-								:class="
-									pickBeach
-										? 'border-sky-300 bg-sky-400 text-[#04120c]'
-										: 'border-white/25 text-transparent'
-								">
-								✓
+								v-if="pickBeach"
+								class="absolute top-0 right-0 rounded-bl-xl bg-sky-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#04120c]">
+								已选
 							</span>
-							<span class="min-w-0 flex-1">
+							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									海滩扩展
 								</span>
@@ -272,7 +340,7 @@ function backToSetup() {
 
 						<button
 							type="button"
-							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							class="relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							:class="
 								pickCz
 									? 'border-amber-300/70 bg-amber-400/[0.1] focus-visible:ring-amber-300/60'
@@ -281,15 +349,11 @@ function backToSetup() {
 							:aria-pressed="pickCz"
 							@click="pickCz = !pickCz">
 							<span
-								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[calc(11px*var(--ui-fs))] font-bold"
-								:class="
-									pickCz
-										? 'border-amber-300 bg-amber-400 text-[#1a1204]'
-										: 'border-white/25 text-transparent'
-								">
-								✓
+								v-if="pickCz"
+								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								已选
 							</span>
-							<span class="min-w-0 flex-1">
+							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									施工区域
 								</span>
@@ -301,7 +365,7 @@ function backToSetup() {
 
 						<button
 							type="button"
-							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							class="relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							:class="
 								pickMonster
 									? 'border-rose-300/70 bg-rose-400/[0.1] focus-visible:ring-rose-300/60'
@@ -310,15 +374,11 @@ function backToSetup() {
 							:aria-pressed="pickMonster"
 							@click="pickMonster = !pickMonster">
 							<span
-								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[calc(11px*var(--ui-fs))] font-bold"
-								:class="
-									pickMonster
-										? 'border-rose-300 bg-rose-400 text-[#1a0407]'
-										: 'border-white/25 text-transparent'
-								">
-								✓
+								v-if="pickMonster"
+								class="absolute top-0 right-0 rounded-bl-xl bg-rose-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a0407]">
+								已选
 							</span>
-							<span class="min-w-0 flex-1">
+							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									破坏王
 								</span>
@@ -330,7 +390,7 @@ function backToSetup() {
 
 						<button
 							type="button"
-							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							class="relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							:class="
 								pickRoadwork
 									? 'border-amber-300/70 bg-amber-400/[0.1] focus-visible:ring-amber-300/60'
@@ -339,15 +399,11 @@ function backToSetup() {
 							:aria-pressed="pickRoadwork"
 							@click="pickRoadwork = !pickRoadwork">
 							<span
-								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[calc(11px*var(--ui-fs))] font-bold"
-								:class="
-									pickRoadwork
-										? 'border-amber-300 bg-amber-400 text-[#1a1204]'
-										: 'border-white/25 text-transparent'
-								">
-								✓
+								v-if="pickRoadwork"
+								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								已选
 							</span>
-							<span class="min-w-0 flex-1">
+							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									道路工程
 								</span>
@@ -359,7 +415,7 @@ function backToSetup() {
 
 						<button
 							type="button"
-							class="flex items-start gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+							class="relative overflow-hidden rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
 							:class="
 								pickPoi
 									? 'border-yellow-300/70 bg-yellow-400/[0.1] focus-visible:ring-yellow-300/60'
@@ -368,15 +424,11 @@ function backToSetup() {
 							:aria-pressed="pickPoi"
 							@click="pickPoi = !pickPoi">
 							<span
-								class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border text-[calc(11px*var(--ui-fs))] font-bold"
-								:class="
-									pickPoi
-										? 'border-yellow-300 bg-yellow-400 text-[#1a1204]'
-										: 'border-white/25 text-transparent'
-								">
-								✓
+								v-if="pickPoi"
+								class="absolute top-0 right-0 rounded-bl-xl bg-yellow-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								已选
 							</span>
-							<span class="min-w-0 flex-1">
+							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									名胜
 								</span>
@@ -417,8 +469,28 @@ function backToSetup() {
 					</div>
 				</div>
 
-				<section v-else class="relative">
-					<SprawlIndex @exit="exit" @setup="backToSetup" />
+				<section
+					v-show="started"
+					class="relative"
+					:class="replayMode ? 'cursor-not-allowed' : ''">
+					<SprawlIndex
+						ref="sprawlIndexRef"
+						:replay-mode="replayMode"
+						@exit="replayMode ? closeReplay() : exit()"
+						@setup="backToSetup" />
+
+					<ReplayBar
+						v-if="replayMode"
+						:collapsed="replayCollapsed"
+						:index="replayIndex"
+						:total="Math.max(0, replayCount - 1)"
+						:label="replayLabel"
+						accent="#f5b942"
+						@step="replayStep"
+						@goto="replayGoto"
+						@collapse="replayCollapsed = true"
+						@expand="replayCollapsed = false"
+						@exit="closeReplay" />
 				</section>
 			</main>
 		</div>

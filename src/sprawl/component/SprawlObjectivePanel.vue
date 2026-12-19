@@ -165,7 +165,7 @@ function signed(value: number) {
 				:class="vertical ? 'w-full shrink-0' : 'min-w-0'">
 				<button
 					type="button"
-					class="relative block overflow-hidden rounded-lg border text-left transition-all focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
+					class="relative block cursor-pointer overflow-hidden rounded-lg border text-left transition-all focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
 					:class="[
 						vertical ? 'w-full rounded-xl' : '',
 						focused === item.key
@@ -236,7 +236,7 @@ function signed(value: number) {
 			<template v-if="assist === 'detail'">
 				<button
 					type="button"
-					class="flex w-full items-center justify-between gap-2 text-left focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					class="flex w-full cursor-pointer items-center justify-between gap-2 text-left focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					:aria-expanded="scoreOpen"
 					@click="scoreOpen = !scoreOpen">
 					<span class="flex items-baseline gap-1.5">
@@ -276,7 +276,7 @@ function signed(value: number) {
 			<button
 				v-if="assist === 'detail'"
 				type="button"
-				class="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.025] px-3 py-1.5 text-left text-[calc(12px*var(--ui-fs))] transition-colors hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.025] px-3 py-1.5 text-left text-[calc(12px*var(--ui-fs))] transition-colors hover:border-white/25 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				:aria-expanded="expanded"
 				@click="expanded = !expanded">
 				<span class="flex items-center gap-2">

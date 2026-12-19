@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, markRaw, ref, shallowRef, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import {
     BOSSES,
@@ -21,6 +21,11 @@ import {
 import { createPool, damageOf, rollDice, shuffle } from "./engine";
 import { mergeRules, ENEMY_RULES, type CombatRules } from "../data/rules";
 import { rollDiceTable, type DiceRollRequest } from "../data/diceTable";
+import {
+    strongRandom,
+    setStrongRandomSink,
+    setStrongRandomSource,
+} from "../core/rng";
 import { useStrongRecord } from "../data/strongRecord";
 import { useStrongLevel } from "../data/strongLevel";
 import {
@@ -70,7 +75,7 @@ export interface TaskState extends TaskDef {
     status: "todo" | "done" | "abandoned";
 }
 
-interface Snapshot {
+export interface Snapshot {
     hp: number;
     round: number;
     phase: Phase;
@@ -145,6 +150,43 @@ const DIE_COLOR_NAME: Record<DieColor, string> = {
     purple: "紫",
     red: "红",
 };
+
+/** 回放中的一步：调用的 store 动作名、参数、展示文案，以及该步消耗的随机数 / 骰盘结果 */
+export interface StrongReplayAction {
+    fn: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    args: any[];
+    label: string;
+    rand: number[];
+    rolls: (number[] | null)[];
+}
+
+/** 太阳哨兵回放数据（存进战绩记录） */
+export interface StrongReplayV2 {
+    version: 1;
+    hero: number;
+    level: number;
+    startRand: number[];
+    actions: StrongReplayAction[];
+}
+
+export interface StrongReplayFrame {
+    label: string;
+    state: Snapshot;
+}
+
+/** 深拷贝动作参数，避免调用方后续修改影响回放记录 */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function cloneArgs(args: unknown[]): any[] {
+    return args.map((arg) => {
+        if (arg === undefined) return undefined;
+        try {
+            return JSON.parse(JSON.stringify(arg)) as unknown;
+        } catch {
+            return arg;
+        }
+    });
+}
 
 export const useStrongGame = defineStore("strongGame", () => {
     /* ---------- 设置 ---------- */
@@ -280,6 +322,211 @@ export const useStrongGame = defineStore("strongGame", () => {
     /** 需要弹提示给玩家的消息（界面 watch 后清空） */
     const notice = ref<{ id: number; text: string } | null>(null);
 
+    /* ---------- 回放 ---------- */
+    const replayMode = ref(false);
+    const replayIndex = ref(0);
+    const replayFrames = shallowRef<StrongReplayFrame[]>([]);
+    /** 本局 newGame 期间的随机数 */
+    let liveStartRand: number[] = [];
+    /** 本局玩家动作序列（含随机数 / 骰盘结果） */
+    let liveActions: StrongReplayAction[] = [];
+    /** 本局是否可导出回放（中途读档且旧存档里没有回放数据时为 false） */
+    let replayAvailable = false;
+    /** 本局开局时的英雄与难度等级（结束后 level 会升降，回放重建要用开局值） */
+    let liveHeroNo = 0;
+    let liveLevel = 1;
+    /** 录制当前动作的随机数收集器 */
+    let recCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    /** 重放当前动作的随机数来源 */
+    let replayCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    /** 正在执行的顶层动作（pushHistory 计算撤销点用） */
+    let activeEntry: StrongReplayAction | null = null;
+    /** 与 history 一一对应的动作数，撤销时回退动作日志 */
+    let historyActionCounts: number[] = [];
+    /** 正在把某一帧的存档灌回 store（避免触发依赖 watch 的副作用） */
+    let applyingFrame = false;
+
+    function resetRandomEnv() {
+        setStrongRandomSource(null);
+        setStrongRandomSink(null);
+        recCtx = null;
+        replayCtx = null;
+    }
+
+    /** 骰盘封装：录制时记录落点；回放时按记录直接回调，跳过 3D 动画 */
+    async function rollOnTable(
+        requests: DiceRollRequest[],
+        onSettled: (landed: number[]) => void,
+    ): Promise<boolean> {
+        if (replayCtx) {
+            const landed = replayCtx.rolls.shift();
+            if (!landed) return false;
+            onSettled([...landed]);
+            return true;
+        }
+        const ctx = recCtx;
+        let settled = false;
+        const ok = await rollDiceTable(requests, (landed) => {
+            settled = true;
+            ctx?.rolls.push([...landed]);
+            onSettled(landed);
+        });
+        if (!ok && !settled) ctx?.rolls.push(null);
+        return ok;
+    }
+
+    function actionLabel(name: string, args: unknown[]): string {
+        const dieName = (id: unknown) => {
+            const die = [...pool.value, ...invested.value, ...spent.value].find(
+                (item) => item.id === id,
+            );
+            return die ? `${DIE_COLOR_NAME[die.color]}骰` : "骰子";
+        };
+        const cardName = (uid: unknown) =>
+            active.value.find((card) => card.uid === uid)?.name ?? "目标";
+        switch (name) {
+            case "toggleSetupTask":
+                return "设置：调整要完成的任务";
+            case "setSetupMode":
+                return `设置：削减方式改为${args[0] === "spend" ? "消耗" : "废除"}`;
+            case "toggleSetupDie":
+                return "设置：选择要削减的骰子";
+            case "confirmSetupCost":
+                return "设置：确认削减骰子";
+            case "beginGame":
+                return "开始第 1 轮";
+            case "activateFrom":
+                return `激活牌堆 ${Number(args[0]) + 1}：${piles.value[Number(args[0])]?.[0]?.name ?? "?"}`;
+            case "toggleInvest": {
+                const inPool = pool.value.some((die) => die.id === args[0]);
+                return inPool ? `投入${dieName(args[0])}` : `撤回${dieName(args[0])}`;
+            }
+            case "rollInvested":
+                return `投掷骰子（第 ${throwsUsed.value + 1} 次）`;
+            case "applyDie":
+                return `${dieName(args[0])} → ${cardName(args[1])}`;
+            case "applyDice":
+                return `应用选中的骰子 → ${cardName(args[1])}`;
+            case "toSettlement":
+                return "进入结算阶段";
+            case "settleNext":
+                return "结算：继续下一步";
+            case "recoverPick":
+                return `恢复${dieName(args[0])}`;
+            case "cleanupDiscard":
+                return `清理：弃置牌堆 ${Number(args[0]) + 1} 顶部`;
+            case "endCleanupEarly":
+                return "清理：结束弃牌";
+            case "consumeCrit":
+                return "建立月球基地：消耗暴击骰";
+            case "markPile":
+                return `搜索与歼灭：标记牌堆 ${Number(args[0]) + 1}`;
+            case "takeInstant":
+                return "获得即时奖励";
+            case "ignoreInstant":
+                return "忽略即时奖励";
+            case "chooseReturnColor":
+                return `绿色能源：选择${DIE_COLOR_NAME[args[0] as DieColor] ?? "?"}骰`;
+            case "confirmReturnCrit":
+                return "自动标枪：归还暴击骰";
+            case "resolveItemTarget":
+                return `物品目标 → ${cardName(args[0])}`;
+            case "cancelItemTarget":
+                return "取消物品目标";
+            case "useItem":
+                return `使用物品「${inventory.value[Number(args[0])]?.name ?? "?"}」`;
+            case "fireLaser":
+                return `太阳镭射 → ${cardName(args[1])}`;
+            case "discardItem":
+                return `弃置物品「${inventory.value[Number(args[0])]?.name ?? "?"}」`;
+            case "takePendingItem":
+                return `收下物品「${pendingItems.value[Number(args[0])]?.name ?? "?"}」`;
+            case "discardPendingItem":
+                return `放弃物品「${pendingItems.value[Number(args[0])]?.name ?? "?"}」`;
+            case "takeAllPendingItems":
+                return "收下全部待收物品";
+            case "discardAllPendingItems":
+                return "放弃全部待收物品";
+            case "completeTask":
+                return `完成任务「${currentTask.value?.name ?? "?"}」`;
+            case "abandonTask":
+                return `放弃任务「${currentTask.value?.name ?? "?"}」`;
+            case "enterEndgame":
+                return "进入终局";
+            case "quit":
+                return "退出对局（判负）";
+            default:
+                return name;
+        }
+    }
+
+    /**
+     * 把 store 动作包一层：游玩时记录「动作 + 参数 + 随机数 + 骰盘落点」，
+     * 回放时这些动作直接透传（不做录制）。
+     */
+    function act<T extends (...args: any[]) => any>(name: string, raw: T): T {
+        const wrapped = (...args: Parameters<T>): ReturnType<T> => {
+            if (replayMode.value) return raw(...args) as ReturnType<T>;
+            let entry: StrongReplayAction | null = null;
+            if (replayAvailable) {
+                entry = {
+                    fn: name,
+                    args: cloneArgs(args),
+                    label: actionLabel(name, args),
+                    rand: [],
+                    rolls: [],
+                };
+                liveActions.push(entry);
+                recCtx = entry;
+                activeEntry = entry;
+                setStrongRandomSource(null);
+                const target = entry;
+                setStrongRandomSink((value) => {
+                    target.rand.push(value);
+                });
+            }
+            const cleanup = () => {
+                if (!entry) return;
+                if (recCtx === entry) recCtx = null;
+                setStrongRandomSink(null);
+                if (activeEntry === entry) activeEntry = null;
+            };
+            let result: ReturnType<T>;
+            try {
+                result = raw(...args) as ReturnType<T>;
+            } catch (error) {
+                cleanup();
+                throw error;
+            }
+            if (
+                result &&
+                typeof (result as { then?: unknown }).then === "function"
+            ) {
+                return (result as Promise<unknown>).then(
+                    (value) => {
+                        cleanup();
+                        return value;
+                    },
+                    (error) => {
+                        cleanup();
+                        throw error;
+                    },
+                ) as ReturnType<T>;
+            }
+            cleanup();
+            return result;
+        };
+        return wrapped as T;
+    }
+
+    function wrapAll<T extends Record<string, (...args: any[]) => any>>(fns: T): T {
+        const out: Record<string, (...args: any[]) => any> = {};
+        for (const key of Object.keys(fns)) {
+            out[key] = act(key, fns[key]!);
+        }
+        return out as T;
+    }
+
     /* ---------- 派生 ---------- */
     const running = computed(() => phase.value !== "setup" && result.value === null);
     const canUndo = computed(() => history.value.length > 0);
@@ -351,6 +598,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     let noticeSeed = 0;
     /** 让界面弹一条提示 */
     function notify(text: string) {
+        if (replayMode.value) return;
         noticeSeed += 1;
         notice.value = { id: noticeSeed, text };
     }
@@ -441,7 +689,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             1,
             Math.min(MAX_STRONG_LEVEL, state.level ?? level.value),
         );
-        levelStore.set(level.value);
+        if (!replayMode.value) levelStore.set(level.value);
         draftTasks.value = [...(state.draftTasks ?? [])];
         draftKeep.value = [...(state.draftKeep ?? [])];
         setupMode.value = state.setupMode ?? "abolish";
@@ -482,7 +730,11 @@ export const useStrongGame = defineStore("strongGame", () => {
     }
 
     function pushHistory() {
+        if (replayMode.value) return;
         history.value = [...history.value.slice(-30), snapshot()];
+        const actionCount =
+            liveActions.length - (activeEntry ? 1 : 0);
+        historyActionCounts = [...historyActionCounts.slice(-30), actionCount];
     }
 
     /* ---------- 存档 ---------- */
@@ -498,6 +750,12 @@ export const useStrongGame = defineStore("strongGame", () => {
         taskNos: number[];
         bossNo: number | null;
         state: Snapshot;
+        /** 回放录制进度（读档后可继续录回放） */
+        replay?: {
+            level: number;
+            startRand: number[];
+            actions: StrongReplayAction[];
+        };
     }
 
     /** 存档摘要，供开局界面显示「继续上局」 */
@@ -530,6 +788,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     }
 
     function writeSave() {
+        if (replayMode.value) return;
         const store = storage();
         if (!store || phase.value === "setup" || result.value) return;
         try {
@@ -542,6 +801,19 @@ export const useStrongGame = defineStore("strongGame", () => {
                 bossNo: boss.value?.no ?? null,
                 state: snapshot(),
             };
+            if (replayAvailable) {
+                file.replay = {
+                    level: liveLevel,
+                    startRand: [...liveStartRand],
+                    actions: liveActions.map((entry) => ({
+                        fn: entry.fn,
+                        args: cloneArgs(entry.args),
+                        label: entry.label,
+                        rand: [...entry.rand],
+                        rolls: entry.rolls.map((roll) => (roll ? [...roll] : null)),
+                    })),
+                };
+            }
             store.setItem(SAVE_KEY, JSON.stringify(file));
             savedInfo.value = summarize(file);
         } catch {
@@ -550,6 +822,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     }
 
     function clearSave() {
+        if (replayMode.value) return;
         try {
             storage()?.removeItem(SAVE_KEY);
         } catch {
@@ -599,6 +872,31 @@ export const useStrongGame = defineStore("strongGame", () => {
                     ? null
                     : BOSSES.find((item) => item.no === file.bossNo) ?? null;
             history.value = [];
+            historyActionCounts = [];
+            replayMode.value = false;
+            replayFrames.value = [];
+            replayIndex.value = 0;
+            resetRandomEnv();
+            activeEntry = null;
+            if (file.replay) {
+                liveStartRand = [...file.replay.startRand];
+                liveActions = (file.replay.actions ?? []).map((entry) => ({
+                    fn: entry.fn,
+                    args: cloneArgs(entry.args ?? []),
+                    label: entry.label,
+                    rand: [...(entry.rand ?? [])],
+                    rolls: (entry.rolls ?? []).map((roll) =>
+                        roll ? [...roll] : null,
+                    ),
+                }));
+                liveHeroNo = file.heroNo;
+                liveLevel = file.replay.level;
+                replayAvailable = true;
+            } else {
+                liveStartRand = [];
+                liveActions = [];
+                replayAvailable = false;
+            }
             restore(file.state);
             savedInfo.value = summarize(file);
             notify("已读取存档，继续上局");
@@ -613,6 +911,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     watch(
         () => snapshot(),
         () => {
+            if (replayMode.value) return;
             if (saveTimer) clearTimeout(saveTimer);
             saveTimer = setTimeout(() => {
                 saveTimer = null;
@@ -633,13 +932,16 @@ export const useStrongGame = defineStore("strongGame", () => {
     }
 
     function newGame(pick?: { hero?: number; level?: number }) {
+        uidSeed = 0;
         if (pick?.hero) heroNo.value = pick.hero;
         if (pick?.level) {
             level.value = Math.max(1, Math.min(MAX_STRONG_LEVEL, pick.level));
         }
-        levelStore.set(level.value);
-        // 新开局会重建牌堆，旧存档不再适用
-        clearSave();
+        if (!replayMode.value) {
+            levelStore.set(level.value);
+            // 新开局会重建牌堆，旧存档不再适用
+            clearSave();
+        }
 
         const deck = shuffle(ENEMIES);
         const size = Math.ceil(deck.length / 3);
@@ -956,11 +1258,11 @@ export const useStrongGame = defineStore("strongGame", () => {
             const index =
                 keepMiss || keepHit
                     ? Math.max(0, DIE_FACES[die.color].indexOf(die.face ?? "miss"))
-                    : Math.floor(Math.random() * 6);
+                    : Math.floor(strongRandom() * 6);
             return { color: die.color, value: index + 1 };
         });
         if (keepHits) say("吐真剂：已有的命中结果不重掷");
-        return rollDiceTable(requests, (landed) => {
+        return rollOnTable(requests, (landed) => {
             ids.forEach((id, index) => {
                 const die = invested.value.find((item) => item.id === id);
                 if (!die) return;
@@ -1285,7 +1587,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                 .slice(0, misses);
             for (const die of reroll) {
                 const faces = DIE_FACES[die.color];
-                die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                die.face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
             }
             if (reroll.length) say(`孤蜂：重掷 ${reroll.length} 颗命中骰子`);
         }
@@ -1419,7 +1721,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             let hits = 0;
             for (const die of weakest) {
                 const faces = DIE_FACES[die.color];
-                const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                const face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                 if (damageOf(face) > 0) hits += 1;
             }
             say(`重投 ${weakest.length} 颗骰子，命中 ${hits} 个`);
@@ -2198,7 +2500,7 @@ export const useStrongGame = defineStore("strongGame", () => {
             const recovered: DieState[] = [];
             for (const die of [...spent.value]) {
                 const faces = DIE_FACES[die.color];
-                const face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+                const face = faces[Math.floor(strongRandom() * faces.length)] ?? "miss";
                 if (damageOf(face) > 0) recovered.push(die);
             }
             if (recovered.length) {
@@ -2379,8 +2681,23 @@ export const useStrongGame = defineStore("strongGame", () => {
         result.value = outcome;
         phase.value = "over";
         say(outcome === "win" ? "击败头目，胜利！" : "生命低于 1，失败");
+        // 回放中只还原胜负画面与日志，不写记录、不改难度等级
+        if (replayMode.value) {
+            const played = level.value;
+            const next = Math.max(
+                1,
+                Math.min(MAX_STRONG_LEVEL, played + (outcome === "win" ? 1 : -1)),
+            );
+            if (next !== played) {
+                say(
+                    `难度等级：${played}「${getStrongLevel(played).title}」→ ${next}「${getStrongLevel(next).title}」`,
+                );
+            }
+            return;
+        }
         // 难度等级：赢一局升一级、输一局降一级（1~6），并跨对局保留
         const playedLevel = level.value;
+        const replayData = exportReplay(playedLevel);
         const nextLevel = Math.max(
             1,
             Math.min(MAX_STRONG_LEVEL, playedLevel + (outcome === "win" ? 1 : -1)),
@@ -2405,11 +2722,13 @@ export const useStrongGame = defineStore("strongGame", () => {
             task: tasks.value[0]?.name,
             kills: kills.value,
             level: playedLevel,
+            replayV2: replayData ?? undefined,
         });
     }
 
     function undo() {
         const previous = history.value.pop();
+        historyActionCounts.pop();
         if (!previous) return;
         restore(previous);
     }
@@ -2417,6 +2736,231 @@ export const useStrongGame = defineStore("strongGame", () => {
     function quit() {
         finish("lose");
     }
+
+
+    /* ---------- 回放接口 ---------- */
+    function startNewGame(pick?: { hero?: number; level?: number }) {
+        resetRandomEnv();
+        activeEntry = null;
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        liveActions = [];
+        historyActionCounts = [];
+        liveStartRand = [];
+        liveStartRand = [];
+        setStrongRandomSource(null);
+        setStrongRandomSink((value) => {
+            liveStartRand.push(value);
+        });
+        try {
+            newGame(pick);
+        } finally {
+            setStrongRandomSink(null);
+        }
+        replayAvailable = true;
+        liveHeroNo = heroNo.value;
+        liveLevel = level.value;
+    }
+
+    function undoAction() {
+        if (replayMode.value) return;
+        if (!history.value.length) return;
+        const target = historyActionCounts[historyActionCounts.length - 1];
+        undo();
+        resetRandomEnv();
+        activeEntry = null;
+        if (typeof target === "number") {
+            liveActions = liveActions.slice(0, target);
+        }
+        // 被撤销动作的骰盘记录不需要保留，后续动作继续追加即可
+    }
+
+    function exportReplay(levelOverride?: number): StrongReplayV2 | null {
+        if (!replayAvailable) return null;
+        return {
+            version: 1,
+            hero: liveHeroNo,
+            level: levelOverride ?? liveLevel,
+            startRand: [...liveStartRand],
+            actions: liveActions.map((entry) => ({
+                fn: entry.fn,
+                args: cloneArgs(entry.args),
+                label: entry.label,
+                rand: [...entry.rand],
+                rolls: entry.rolls.map((roll) => (roll ? [...roll] : null)),
+            })),
+        };
+    }
+
+    async function rebuildReplay(replay: StrongReplayV2): Promise<boolean> {
+        if (!replay || replay.version !== 1) return false;
+        resetRandomEnv();
+        activeEntry = null;
+        replayMode.value = true;
+        applyingFrame = true;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        const frames: StrongReplayFrame[] = [];
+        try {
+            replayCtx = { rand: [...(replay.startRand ?? [])], rolls: [] };
+            setStrongRandomSink(null);
+            setStrongRandomSource(() => {
+                const value = replayCtx?.rand.shift();
+                return value === undefined ? 0.5 : value;
+            });
+            newGame({ hero: replay.hero, level: replay.level });
+            frames.push(markRaw({ label: "开局", state: snapshot() }));
+            for (const entry of replay.actions ?? []) {
+                const fn = rawApi[entry.fn];
+                if (typeof fn !== "function") break;
+                replayCtx = {
+                    rand: [...(entry.rand ?? [])],
+                    rolls: (entry.rolls ?? []).map((roll) =>
+                        roll ? [...roll] : null,
+                    ),
+                };
+                try {
+                    const result = fn(...entry.args);
+                    if (
+                        result &&
+                        typeof (result as { then?: unknown }).then === "function"
+                    ) {
+                        await result;
+                    }
+                } catch {
+                    break;
+                }
+                frames.push(
+                    markRaw({
+                        label: entry.label || entry.fn,
+                        state: snapshot(),
+                    }),
+                );
+            }
+        } finally {
+            resetRandomEnv();
+            activeEntry = null;
+            applyingFrame = false;
+        }
+        if (!frames.length) {
+            replayMode.value = false;
+            return false;
+        }
+        replayFrames.value = frames;
+        replayIndex.value = 0;
+        replayMode.value = true;
+        // 回放从第一帧（开局）开始展示
+        applyingFrame = true;
+        try {
+            restore(frames[0]!.state);
+        } finally {
+            applyingFrame = false;
+        }
+        return true;
+    }
+
+    function showReplayFrame(index: number) {
+        const frames = replayFrames.value;
+        if (!frames.length) return;
+        const i = Math.max(0, Math.min(index, frames.length - 1));
+        replayIndex.value = i;
+        applyingFrame = true;
+        try {
+            restore(frames[i]!.state);
+        } finally {
+            applyingFrame = false;
+        }
+    }
+
+    /** 复位置为未开局状态（不碰存档、不写记录） */
+    function resetToSetup() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        liveActions = [];
+        liveStartRand = [];
+        replayAvailable = false;
+        history.value = [];
+        historyActionCounts = [];
+        result.value = null;
+        phase.value = "setup";
+        hp.value = 0;
+        round.value = 0;
+        active.value = [];
+        piles.value = [[], [], []];
+        bossDeck.value = [];
+        boss.value = null;
+        pool.value = [];
+        invested.value = [];
+        spent.value = [];
+        inventory.value = [];
+        pendingItems.value = [];
+        pendingInstants.value = [];
+        tasks.value = [];
+        taskNos.value = [];
+        draftTasks.value = [];
+        draftKeep.value = [];
+        log.value = [];
+        notice.value = null;
+        endgame.value = false;
+        cleanupPending.value = false;
+        pendingItemTarget.value = null;
+        pendingReturnColor.value = null;
+        pendingReturnCrit.value = null;
+    }
+
+    function exitReplay() {
+        resetRandomEnv();
+        activeEntry = null;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        replayMode.value = false;
+        const heroBefore = liveHeroNo;
+        resetToSetup();
+        // 恢复被回放重建改写的设置项（难度等级以跨对局存档为准）
+        level.value = levelStore.level;
+        if (heroBefore) heroNo.value = heroBefore;
+    }
+
+    const actionFns = {
+        toggleSetupTask,
+        setSetupMode,
+        toggleSetupDie,
+        confirmSetupCost,
+        beginGame,
+        activateFrom,
+        toggleInvest,
+        rollInvested,
+        applyDie,
+        applyDice,
+        toSettlement,
+        settleNext,
+        recoverPick,
+        cleanupDiscard,
+        endCleanupEarly,
+        consumeCrit,
+        markPile,
+        takeInstant,
+        ignoreInstant,
+        chooseReturnColor,
+        confirmReturnCrit,
+        resolveItemTarget,
+        cancelItemTarget,
+        useItem,
+        fireLaser,
+        discardItem,
+        discardPendingItem,
+        takePendingItem,
+        takeAllPendingItems,
+        discardAllPendingItems,
+        completeTask,
+        abandonTask,
+        enterEndgame,
+        quit,
+    };
+    const rawApi: Record<string, (...args: any[]) => any> = actionFns;
+    const actions = wrapAll(actionFns);
 
     return {
         heroNo,
@@ -2433,11 +2977,6 @@ export const useStrongGame = defineStore("strongGame", () => {
         setupCostLeft,
         setupPickSize,
         setupReady,
-        toggleSetupTask,
-        setSetupMode,
-        toggleSetupDie,
-        confirmSetupCost,
-        beginGame,
         hero,
         boss,
         tasks,
@@ -2490,47 +3029,26 @@ export const useStrongGame = defineStore("strongGame", () => {
         unfinishedTasks,
         rules,
         canActivatePile,
-        activateFrom,
         canInvest,
-        toggleInvest,
-        rollInvested,
         commitBlocked,
         applyBlocked,
         canApply,
-        applyDie,
-        applyDice,
         bossBlocked,
-        toSettlement,
-        settleNext,
-        recoverPick,
-        cleanupDiscard,
-        endCleanupEarly,
-        consumeCrit,
-        markPile,
-        takeInstant,
-        ignoreInstant,
-        chooseReturnColor,
-        confirmReturnCrit,
-        resolveItemTarget,
-        cancelItemTarget,
-        useItem,
-        fireLaser,
-        discardItem,
-        discardPendingItem,
-        takePendingItem,
-        takeAllPendingItems,
-        discardAllPendingItems,
-        completeTask,
-        abandonTask,
-        enterEndgame,
-        newGame,
-        undo,
-        quit,
+        newGame: startNewGame,
+        undo: undoAction,
         savedInfo,
         refreshSave,
         resumeGame,
         clearSave,
-    };
+        ...actions,
+        replayMode,
+        replayIndex,
+        replayFrames,
+        rebuildReplay,
+        showReplayFrame,
+        exitReplay,
+        exportReplay,
+        resetToSetup,    };
 });
 
 // 改动 store 时热更新会替换动作，避免页面继续用旧实例（例如新增的 recoverPick 找不到）

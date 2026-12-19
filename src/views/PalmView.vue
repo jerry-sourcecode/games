@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, h, ref } from "vue";
+import { computed, h, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import ReplayBar from "@/components/ReplayBar.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
 import PalmCardArea from "@/palm/component/palm-card-area.vue";
@@ -8,6 +10,7 @@ import PalmModal from "@/palm/component/palm-modal.vue";
 import PalmResources from "@/palm/component/palm-resources.vue";
 import { palmGame } from "@/palm/data/palmGame";
 import PalmIndex from "@/palm/palm-index.vue";
+import { usePalm } from "@/palm/game/palmStore";
 import {
 	usePalmRecord,
 	type PalmGrade,
@@ -20,11 +23,73 @@ import { formatDateTime } from "@/utils/utils";
 
 const started = ref(false);
 const palmRecord = usePalmRecord();
+const palm = usePalm();
+/** PalmIndex 常驻实例，用于普通开局前复位到设置页 */
+const palmIndexRef = ref<InstanceType<typeof PalmIndex> | null>(null);
+
+/** 从介绍页点「开始游戏」：进游戏区前先复位到设置页 */
+function beginGame() {
+	palmIndexRef.value?.resetToSetup();
+	started.value = true;
+}
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...palmRecord.records].reverse());
 
-/* ---------- 复盘 ---------- */
+/* ---------- 回放 ---------- */
+
+/** 是否处于回放模式（渲染 PalmIndex 但锁交互） */
+const replayMode = ref(false);
+/** 回放控制条是否暂时收起，收成右下角一个小胶囊，避免挡住画面 */
+const replayCollapsed = ref(false);
+/** 当前回放帧数 / 帧描述（Pinia 自动解包 ref，无需 .value） */
+const replayCount = computed(() => palm.replayFrames.length);
+const replayIndex = computed(() => palm.replayIndex);
+/** 控制条顶部显示「下一步将要做什么」，而不是当前这帧刚做完的操作 */
+const replayLabel = computed(() => {
+	const next = palm.replayFrames[replayIndex.value + 1];
+	return next ? `下一步：${next.label}` : "本局结束";
+});
+
+/** 从记录进入回放 */
+function openReplay(record: PalmRecord) {
+	if (!record.replayV2) return;
+	if (!palm.rebuildReplay(record.replayV2)) return;
+	replayCollapsed.value = false;
+	replayMode.value = true;
+	started.value = true;
+}
+
+function replayStep(delta: number) {
+	palm.showReplayFrame(replayIndex.value + delta);
+}
+
+function replayGoto(index: number) {
+	palm.showReplayFrame(index);
+}
+
+/** 退出回放，回到记录列表 */
+function closeReplay() {
+	palm.exitReplay();
+	replayCollapsed.value = false;
+	replayMode.value = false;
+	started.value = false;
+}
+
+const route = useRoute();
+const router = useRouter();
+
+// 从「我的」页面点回放进入：按记录时间定位并自动开始回放
+onMounted(() => {
+	const raw = route.query.replay;
+	if (typeof raw !== "string" || !raw) return;
+	const target = Number(raw);
+	const item = palmRecord.records.find((rec) => rec.time === target);
+	if (item) openReplay(item);
+	void router.replace({ path: route.path });
+});
+
+/* ---------- 旧版文字复盘（只读兼容） ---------- */
 
 const replayRecord = ref<PalmRecord | null>(null);
 /** 展开的那一步 */
@@ -34,7 +99,7 @@ const replaySteps = computed<PalmReplayStep[]>(
 	() => replayRecord.value?.replay ?? [],
 );
 
-function openReplay(record: PalmRecord) {
+function openOldReplay(record: PalmRecord) {
 	if (!record.replay?.length) return;
 	replayOpen.value = null;
 	replayRecord.value = record;
@@ -126,35 +191,51 @@ const columns: DataTableColumns<PalmRecord> = [
 		},
 	},
 	{
-		title: "复盘",
+		title: "回放",
 		key: "replay",
 		render: (row) => {
-			const enabled = Boolean(row.replay?.length);
+			const hasV2 = Boolean(row.replayV2);
+			const hasOld = Boolean(row.replay?.length);
+			const color = hasV2 ? "#bae6fd" : "#94a3b8";
 			return h(
 				"button",
 				{
 					type: "button",
-					disabled: !enabled,
-					title: enabled ? "查看这一局的复盘" : "这局没有留下复盘",
-					onClick: () => openReplay(row),
+					disabled: !hasV2 && !hasOld,
+					title: hasV2
+						? "逐步回放这一局"
+						: hasOld
+							? "查看旧版文字复盘（只读）"
+							: "这局没有留下回放",
+					onClick: () => {
+						if (hasV2) openReplay(row);
+						else if (hasOld) openOldReplay(row);
+					},
 					style: {
 						padding: "2px 10px",
 						borderRadius: "6px",
 						fontSize: "12px",
-						cursor: enabled ? "pointer" : "not-allowed",
-						opacity: enabled ? 1 : 0.35,
-						color: enabled ? "#bae6fd" : "#94a3b8",
-						backgroundColor: enabled
+						cursor:
+							hasV2 || hasOld ? "pointer" : "not-allowed",
+						opacity: hasV2 || hasOld ? 1 : 0.35,
+						color,
+						backgroundColor: hasV2
 							? "rgba(56,189,248,0.12)"
-							: "transparent",
+							: hasOld
+								? "rgba(148,163,184,0.08)"
+								: "transparent",
 						border: `1px solid ${
-							enabled
+							hasV2
 								? "rgba(56,189,248,0.35)"
 								: "rgba(148,163,184,0.25)"
 						}`,
 					},
 				},
-				enabled ? `复盘 · ${row.replay!.length} 步` : "无",
+				hasV2
+					? "回放"
+					: hasOld
+						? `旧复盘 · ${row.replay!.length} 步`
+						: "无",
 			);
 		},
 	},
@@ -163,11 +244,7 @@ const columns: DataTableColumns<PalmRecord> = [
 
 <template>
 	<div class="relative min-h-dvh overflow-hidden">
-		<div class="pointer-events-none absolute inset-0">
-			<div
-				class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-sky-500/12 blur-[130px]" />
-			<div class="absolute inset-0 bg-grid-fade" />
-		</div>
+		<div class="page-backdrop" style="--lamp: 56 189 248" aria-hidden="true" />
 
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col px-4 py-3 sm:px-5"
@@ -177,9 +254,9 @@ const columns: DataTableColumns<PalmRecord> = [
 			</div>
 			<main class="flex-1">
 				<GameIntro
-					v-if="!started"
+					v-show="!started"
 					:game="palmGame"
-					@start="started = true">
+					@start="beginGame">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<NDataTable
@@ -196,8 +273,27 @@ const columns: DataTableColumns<PalmRecord> = [
 					</div>
 				</GameIntro>
 
-				<section v-else class="relative">
-					<PalmIndex @exit="started = false" />
+				<section
+					v-show="started"
+					class="relative"
+					:class="replayMode ? 'cursor-not-allowed' : ''">
+					<PalmIndex
+						ref="palmIndexRef"
+						:replay-mode="replayMode"
+						@exit="replayMode ? closeReplay() : (started = false)" />
+
+					<ReplayBar
+						v-if="replayMode"
+						:collapsed="replayCollapsed"
+						:index="replayIndex"
+						:total="Math.max(0, replayCount - 1)"
+						:label="replayLabel"
+						accent="#38bdf8"
+						@step="replayStep"
+						@goto="replayGoto"
+						@collapse="replayCollapsed = true"
+						@expand="replayCollapsed = false"
+						@exit="closeReplay" />
 				</section>
 			</main>
 		</div>
@@ -207,10 +303,10 @@ const columns: DataTableColumns<PalmRecord> = [
 			:title="palmGame.name"
 			:markdown="palmGame.gameplay" />
 
-		<!-- 复盘 -->
+		<!-- 旧版文字复盘（只读兼容） -->
 		<PalmModal
 			:show="replayRecord !== null"
-			title="对局复盘"
+			title="旧版复盘（只读）"
 			:subtitle="
 				replayRecord
 					? `${formatDateTime(replayRecord.time)} · ${replayRecord.score} 分 · 评价 ${replayRecord.grade} · 升级 ${replayRecord.upgrades} 次 · 共 ${replayRecord.turns} 回合`

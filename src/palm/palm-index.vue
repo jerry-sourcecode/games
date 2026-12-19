@@ -1,5 +1,13 @@
 ﻿<script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+	computed,
+	nextTick,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	shallowRef,
+	watch,
+} from "vue";
 import { useCloudSave } from "@/cloud/store";
 import GameExitDialog from "@/components/GameExitDialog.vue";
 import PalmCardArea from "./component/palm-card-area.vue";
@@ -15,7 +23,7 @@ import {
 	achievementNos,
 } from "./data/achievement";
 import { orderSpec, type PalmOrder } from "./data/orders";
-import { gradeOf, usePalmRecord } from "./data/palmRecord";
+import { gradeOf, usePalmRecord, type PalmRecord } from "./data/palmRecord";
 import { usePalmSave } from "./data/palmSave";
 import {
 	ROUNDS,
@@ -44,6 +52,11 @@ import {
 } from "./game/palmStore";
 
 const emit = defineEmits<{ exit: [] }>();
+
+/** 回放模式：直接进入游戏画面、锁住玩家交互、不读写存档 */
+const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
+	replayMode: false,
+});
 
 const palm = usePalm();
 const palmSave = usePalmSave();
@@ -684,6 +697,11 @@ function measure() {
 let observer: ResizeObserver | undefined;
 
 onMounted(async () => {
+	// 回放模式：局面已由 PalmView 通过 rebuildReplay 载入，直接进入游戏画面
+	if (props.replayMode) {
+		enterStarted();
+		return;
+	}
 	// 先等云存档拉取完成，再读取本地设置与存档状态（不自动进入对局）
 	await cloud.ready();
 	palmSave.loadSettings();
@@ -695,6 +713,16 @@ onMounted(async () => {
 	palm.applySettings({ peekAll: palmSave.settings.peekAll });
 	resumable.value = Boolean(palmSave.load());
 });
+
+// 组件常驻（v-show）后 onMounted 只跑一次，进出回放改由 prop 驱动。
+// 进入回放：直接显示游戏画面；退出回放：复位到设置页，避免残留局面影响下一局。
+watch(
+	() => props.replayMode,
+	(active) => {
+		if (active) enterStarted();
+		else showSetupFromResult();
+	},
+);
 
 onBeforeUnmount(() => {
 	observer?.disconnect();
@@ -709,6 +737,8 @@ const grade = computed(() => gradeOf(palm.score));
 watch(
 	() => palm.revision,
 	() => {
+		// 回放模式只驱动画面，不写存档、不影响真实进度
+		if (palm.replayMode) return;
 		if (!palm.deck.length) return;
 		if (palm.gameOver) {
 			palmSave.clear();
@@ -720,21 +750,51 @@ watch(
 	},
 );
 
+/** 本局刚写入的战绩引用，用于「是否保存回放」弹窗补写 replayV2 */
+const pendingRecord = shallowRef<PalmRecord | null>(null);
+/** 询问是否保存回放的弹窗 */
+const askReplayShow = ref(false);
+
 watch(
 	() => palm.gameOver,
 	(over) => {
 		if (!over) return;
-		usePalmRecord().add({
+		// 回放模式下不重复写战绩
+		if (palm.replayMode) return;
+		const record = usePalmRecord().add({
 			time: Date.now(),
 			score: palm.score,
 			upgrades: palm.upgrades,
 			grade: grade.value,
 			turns: palm.turn,
-			replay: palm.replaySteps(),
+			// 旧版文字复盘不再写入新记录；老记录仍可只读查看
+			replay: undefined,
 		});
 		cloud.markDirty();
+		// 有可回放的操作才询问（至少一步）
+		if (palm.actions.length && !palm.replayMode) {
+			pendingRecord.value = record;
+			askReplayShow.value = true;
+		}
 	},
 );
+
+/** 确认保存回放：把当前对局的 seed+settings+actions 写入刚生成的战绩 */
+function confirmSaveReplay() {
+	if (pendingRecord.value) {
+		pendingRecord.value.replayV2 = palm.exportReplay();
+		usePalmRecord().trimReplays();
+		cloud.markDirty();
+	}
+	pendingRecord.value = null;
+	askReplayShow.value = false;
+}
+
+/** 放弃保存回放：战绩已落盘，仅不写 replayV2 */
+function skipSaveReplay() {
+	pendingRecord.value = null;
+	askReplayShow.value = false;
+}
 
 /** 存档并退出 */
 function saveAndExit() {
@@ -745,13 +805,22 @@ function saveAndExit() {
 	cloud.flush();
 	emit("exit");
 }
+
+/** 供外层在组件常驻复用时复位到开局设置页 */
+function resetToSetup() {
+	showSetupFromResult();
+	resumable.value = Boolean(palm.deck.length);
+}
+
+defineExpose({ resetToSetup });
 </script>
 
 <template>
-	<div class="relative">
+	<div class="relative" :class="replayMode ? 'pointer-events-none' : ''">
 		<!-- 开局设置 -->
 		<div v-if="!started" class="mx-auto max-w-3xl px-1 py-2">
-			<div class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+			<div
+				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 				<p
 					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-sky-200/60">
 					棕榈岛
@@ -797,152 +866,171 @@ function saveAndExit() {
 						以下选项会保存在本地，之后的新局沿用。
 					</p>
 					<div class="mt-2">
-			<label
-				class="flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					starterOption
-						? 'border-sky-400/45 bg-sky-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="starterOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-sky-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						开局携带额外资源
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						这些资源只在本轮（第 1 轮）有效，进入第 2
-						轮即作废。它们不占用已储存资源的位置，支付时优先扣除。
-					</span>
-					<span class="mt-1.5 flex items-center gap-1.5">
-						<PalmResources :items="STARTER_BONUS" size="xs" />
-					</span>
-				</span>
-			</label>
-
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					villagerOption
-						? 'border-violet-400/45 bg-violet-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="villagerOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-violet-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						启用村民卡
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						每局从 7 张村民里随机抽 3
-						张洗入牌库。用「旋转」付钱招募，村民面提供 ★
-						与可发动的技能；村民卡只有招募面与村民面两个朝向。
-					</span>
-				</span>
-			</label>
-
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					orderOption
-						? 'border-amber-400/45 bg-amber-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					v-model="orderOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						启用订单
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						开局生成 4 张随机订单：第 3 轮（2 个资源，+1★）、第 5
-						轮（3 个，+2★）、第 7–8 轮（4 个 +4★ / 5 个
-						+6★）。提交不消耗行动，只花已储存的资源。
-					</span>
-				</span>
-			</label>
-
-			<div
-				class="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
-				<div class="flex items-center justify-between gap-2">
-					<span class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						功绩卡
-					</span>
-					<span class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
-						已选 {{ achievementOption.length }} / 9
-					</span>
-				</div>
-				<p class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-					勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
-				</p>
-				<div class="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
-					<label
-						v-for="no in achievementNos"
-						:key="no"
-						class="flex cursor-pointer items-start gap-2 rounded-xl border px-2 py-1.5 transition-colors"
-						:class="
-							achievementOption.includes(no)
-								? 'border-amber-400/45 bg-amber-400/[0.08]'
-								: 'border-white/10 bg-white/[0.02] hover:border-white/25'
-						">
-						<input
-							:checked="achievementOption.includes(no)"
-							type="checkbox"
-							class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-amber-400"
-							@change="toggleAchievement(no)" />
-						<span class="min-w-0">
-							<span
-								class="block text-[calc(12px*var(--ui-fs))] font-medium text-white/80">
-								{{
-									labelOf({
-										cardNo: no,
-										source: "achievement",
-									})
-								}}
+						<label
+							class="flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+							:class="
+								starterOption
+									? 'border-sky-400/45 bg-sky-400/[0.08]'
+									: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+							">
+							<input
+								v-model="starterOption"
+								type="checkbox"
+								class="mt-0.5 h-4 w-4 shrink-0 accent-sky-400" />
+							<span class="min-w-0">
+								<span
+									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									开局携带额外资源
+								</span>
+								<span
+									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									这些资源只在本轮（第 1 轮）有效，进入第 2
+									轮即作废。它们不占用已储存资源的位置，支付时优先扣除。
+								</span>
+								<span class="mt-1.5 flex items-center gap-1.5">
+									<PalmResources
+										:items="STARTER_BONUS"
+										size="xs" />
+								</span>
 							</span>
-							<span
-								class="mt-0.5 block text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
-								<PalmRichText :value="ACHIEVEMENT_HINT[no]" />
-							</span>
-						</span>
-					</label>
-				</div>
-			</div>
+						</label>
 
-			<label
-				class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
-				:class="
-					peekAllOption
-						? 'border-emerald-400/45 bg-emerald-400/[0.08]'
-						: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-				">
-				<input
-					:checked="peekAllOption"
-					type="checkbox"
-					class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400"
-					@change="
-						setPeekAll(($event.target as HTMLInputElement).checked)
-					" />
-				<span class="min-w-0">
-					<span class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-						显示完整牌库顺序
-					</span>
-					<span
-						class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
-						开启后「牌库顶」按钮会展示整副牌的先后顺序，而不是只看牌库顶
-						3 张。会让游戏变简单，按需开启。改动立即生效。
-					</span>
-				</span>
-			</label>
+						<label
+							class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+							:class="
+								villagerOption
+									? 'border-violet-400/45 bg-violet-400/[0.08]'
+									: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+							">
+							<input
+								v-model="villagerOption"
+								type="checkbox"
+								class="mt-0.5 h-4 w-4 shrink-0 accent-violet-400" />
+							<span class="min-w-0">
+								<span
+									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									启用村民卡
+								</span>
+								<span
+									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									每局从 7 张村民里随机抽 3
+									张洗入牌库。用「旋转」付钱招募，村民面提供 ★
+									与可发动的技能；村民卡只有招募面与村民面两个朝向。
+								</span>
+							</span>
+						</label>
+
+						<label
+							class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+							:class="
+								orderOption
+									? 'border-amber-400/45 bg-amber-400/[0.08]'
+									: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+							">
+							<input
+								v-model="orderOption"
+								type="checkbox"
+								class="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
+							<span class="min-w-0">
+								<span
+									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									启用订单
+								</span>
+								<span
+									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									开局生成 4 张随机订单：第 3 轮（2
+									个资源，+1★）、第 5 轮（3 个，+2★）、第 7–8
+									轮（4 个 +4★ / 5 个
+									+6★）。提交不消耗行动，只花已储存的资源。
+								</span>
+							</span>
+						</label>
+
+						<div
+							class="mt-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
+							<div
+								class="flex items-center justify-between gap-2">
+								<span
+									class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									功绩卡
+								</span>
+								<span
+									class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+									已选 {{ achievementOption.length }} / 9
+								</span>
+							</div>
+							<p
+								class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+								勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
+							</p>
+							<div
+								class="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
+								<label
+									v-for="no in achievementNos"
+									:key="no"
+									class="flex cursor-pointer items-start gap-2 rounded-xl border px-2 py-1.5 transition-colors"
+									:class="
+										achievementOption.includes(no)
+											? 'border-amber-400/45 bg-amber-400/[0.08]'
+											: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+									">
+									<input
+										:checked="
+											achievementOption.includes(no)
+										"
+										type="checkbox"
+										class="mt-0.5 h-3.5 w-3.5 shrink-0 accent-amber-400"
+										@change="toggleAchievement(no)" />
+									<span class="min-w-0">
+										<span
+											class="block text-[calc(12px*var(--ui-fs))] font-medium text-white/80">
+											{{
+												labelOf({
+													cardNo: no,
+													source: "achievement",
+												})
+											}}
+										</span>
+										<span
+											class="mt-0.5 block text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
+											<PalmRichText
+												:value="ACHIEVEMENT_HINT[no]" />
+										</span>
+									</span>
+								</label>
+							</div>
+						</div>
+
+						<label
+							class="mt-2 flex cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors"
+							:class="
+								peekAllOption
+									? 'border-emerald-400/45 bg-emerald-400/[0.08]'
+									: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+							">
+							<input
+								:checked="peekAllOption"
+								type="checkbox"
+								class="mt-0.5 h-4 w-4 shrink-0 accent-emerald-400"
+								@change="
+									setPeekAll(
+										($event.target as HTMLInputElement)
+											.checked,
+									)
+								" />
+							<span class="min-w-0">
+								<span
+									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									显示完整牌库顺序
+								</span>
+								<span
+									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									开启后「牌库顶」按钮会展示整副牌的先后顺序，而不是只看牌库顶
+									3
+									张。会让游戏变简单，按需开启。改动立即生效。
+								</span>
+							</span>
+						</label>
 					</div>
 				</div>
 
@@ -965,531 +1053,556 @@ function saveAndExit() {
 		</div>
 
 		<template v-if="started">
-		<header
-			class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur">
-			<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
-				<div class="flex items-baseline gap-1.5">
-					<span class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
-						轮次
-					</span>
-					<span
-						class="text-[calc(16px*var(--ui-fs))] font-semibold text-white tabular-nums">
-						{{ palm.round }} / {{ ROUNDS }}
-					</span>
-				</div>
-				<div class="flex items-baseline gap-1.5">
-					<span class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
-						回合
-					</span>
-					<span
-						class="text-[calc(16px*var(--ui-fs))] font-semibold text-white tabular-nums">
-						{{ palm.turn }}
-					</span>
-				</div>
-				<div class="flex items-baseline gap-1.5">
-					<span class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
-						当前分数
-					</span>
-					<span
-						class="text-[calc(16px*var(--ui-fs))] font-semibold text-sky-300 tabular-nums">
-						{{ palm.score }}
-					</span>
-				</div>
-			</div>
-
-			<div class="flex items-center gap-1.5">
-				<span
-					v-if="palmSave.savedAt && !palm.gameOver"
-					:title="`存档时间 ${new Date(palmSave.savedAt).toLocaleTimeString()}`"
-					class="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/80 sm:inline-flex">
-					<span
-						aria-hidden="true"
-						class="h-1 w-1 rounded-full bg-emerald-400" />
-					已自动存档
-				</span>
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors enabled:hover:border-white/25 enabled:hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
-					:disabled="!palm.canUndo"
-					:title="palm.canUndo ? '回到上一步' : '没有可以撤回的步骤'"
-					@click="undoStep">
-					撤回
-				</button>
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-					@click="peekShow = true">
-					{{ peekAllEnabled ? "查看完整顺序" : "牌库顶 3 张" }}
-				</button>
-				<button
-					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
-					@click="exitShow = true">
-					退出
-				</button>
-			</div>
-		</header>
-
-		<div class="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
-			<!-- 牌库顶两张 -->
-			<section
-				ref="boardRef"
-				class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur sm:p-4">
-				<div class="flex items-center justify-between gap-2">
-					<h2
-						class="text-[calc(14px*var(--ui-fs))] font-semibold tracking-wide text-white">
-						牌库顶
-					</h2>
-					<span class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
-						对第 1 或第 2 张执行 1 个行动
-					</span>
-				</div>
-
-				<div
-					class="mt-3 grid gap-4"
-					:style="{
-						gridTemplateColumns: columns === 2 ? '1fr 1fr' : '1fr',
-					}">
-					<article
-						v-for="view in topViews"
-						:key="view.card.uid"
-						class="flex min-w-0 flex-col items-center gap-2">
-						<div
-							class="flex w-full items-center justify-between gap-2">
-							<span
-								class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
-								第 {{ view.index + 1 }} 张 · {{ view.label }}
-							</span>
-							<span
-								v-if="view.repu > 0"
-								class="rounded-full border border-amber-300/30 bg-amber-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-amber-200 tabular-nums">
-								★ {{ view.repu }}
-							</span>
-							<span
-								v-else-if="view.repu < 0"
-								class="rounded-full border border-rose-300/30 bg-rose-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-rose-200 tabular-nums">
-								★ {{ view.repu }}
-							</span>
-						</div>
-
-						<PalmCardArea
-							class="border border-white/10 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
-							:card-no="view.card.cardNo"
-							:source="view.card.source"
-							:area="view.card.area"
-							:width="cardWidth" />
-
-						<div
-							v-if="view.ability"
-							class="w-full rounded-xl border px-2.5 py-1.5"
-							:class="
-								view.ability.implemented
-									? 'border-violet-400/30 bg-violet-400/[0.08]'
-									: 'border-white/10 bg-white/[0.03]'
-							">
-							<div class="flex items-center gap-1.5">
-								<span
-									class="text-[calc(11.5px*var(--ui-fs))] font-medium text-violet-200/80">
-									能力
-								</span>
-								<span
-									v-if="!view.ability.implemented"
-									class="rounded border border-white/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/35">
-									未实装
-								</span>
-							</div>
-							<p
-								class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
-								<PalmRichText :value="view.ability.note" />
-							</p>
-						</div>
-
-						<div class="flex w-full flex-col gap-1.5">
-							<button
-								v-for="action in view.actions"
-								:key="action.kind"
-								type="button"
-								class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-								:class="
-									action.affordable
-										? [
-												'border-white/12 bg-white/[0.04]',
-												ACTION_META[action.kind].ring,
-											]
-										: 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-55'
-								"
-								:disabled="!action.affordable"
-								:title="action.blockReason ?? undefined"
-								@click="pickAction(view.index, action)">
-								<span class="flex items-center gap-1.5">
-									<span
-										aria-hidden="true"
-										class="h-1.5 w-1.5 rounded-full"
-										:class="ACTION_META[action.kind].dot" />
-									<span
-										class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-										{{ ACTION_META[action.kind].label }}
-									</span>
-								</span>
-								<span class="flex items-center gap-1.5">
-									<span
-										v-if="action.showDiscount"
-										class="rounded border border-violet-300/40 bg-violet-400/15 px-1 py-px text-[calc(10.5px*var(--ui-fs))] text-violet-100"
-										:title="`村民能力：每种资源消耗 -${palm.discount}`">
-										-{{ palm.discount }}
-									</span>
-									<PalmCost :cost="action.cost" size="xs" />
-									<template v-if="action.kind === 'produce'">
-										<span class="text-[calc(11px*var(--ui-fs))] text-white/30"
-											>→</span
-										>
-										<PalmResources
-											:items="action.gain"
-											:wild="action.wild"
-											size="xs" />
-									</template>
-								</span>
-							</button>
-
-							<button
-								v-if="view.index === 0"
-								type="button"
-								class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-								:class="
-									canDiscard
-										? 'border-white/12 bg-white/[0.04] hover:border-rose-400/50 hover:bg-rose-400/[0.09]'
-										: 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-55'
-								"
-								:disabled="!canDiscard"
-								@click="palm.discardTop()">
-								<span class="flex items-center gap-1.5">
-									<span
-										aria-hidden="true"
-										class="h-1.5 w-1.5 rounded-full bg-rose-400" />
-									<span
-										class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
-										弃掉这张
-									</span>
-								</span>
-								<span
-									class="flex items-center gap-1 text-[calc(11px*var(--ui-fs))] text-white/30">
-									→ 牌库底
-								</span>
-							</button>
-
-							<button
-								v-if="view.otherCount > 0"
-								type="button"
-								class="rounded-xl border border-dashed border-white/12 px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
-								:aria-haspopup="'dialog'"
-								@click="togglePreview(view.index)">
-								{{
-									view.otherCount > 1
-										? `预览其余 ${view.otherCount} 个朝向`
-										: "预览另一面"
-								}}
-							</button>
-						</div>
-					</article>
-				</div>
-
-				<p
-					v-if="palm.lastEvent"
-					class="mt-3 text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
-					上次行动：{{ palm.lastEvent }}
-				</p>
-			</section>
-
-			<!-- 侧栏 -->
-			<aside class="flex min-w-0 flex-col gap-3">
-				<section
-					v-if="villageCards.length"
-					class="rounded-2xl border border-violet-400/25 bg-violet-400/[0.06] p-3 backdrop-blur">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-violet-100">
-							村民
-						</h2>
+			<header
+				class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur">
+				<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+					<div class="flex items-baseline gap-1.5">
 						<span
-							class="text-[calc(11.5px*var(--ui-fs))] text-violet-200/50 tabular-nums">
-							{{ villageCards.length }}
+							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							轮次
+						</span>
+						<span
+							class="text-[calc(16px*var(--ui-fs))] font-semibold text-white tabular-nums">
+							{{ palm.round }} / {{ ROUNDS }}
 						</span>
 					</div>
-					<ul class="mt-2 flex flex-col gap-1.5">
-						<li
-							v-for="card in villageCards"
-							:key="card.uid"
-							class="rounded-xl border px-2.5 py-1.5"
-							:class="
-								card.activated
-									? 'border-emerald-400/40 bg-emerald-400/[0.08]'
-									: 'border-white/10 bg-white/[0.03]'
-							">
+					<div class="flex items-baseline gap-1.5">
+						<span
+							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							回合
+						</span>
+						<span
+							class="text-[calc(16px*var(--ui-fs))] font-semibold text-white tabular-nums">
+							{{ palm.turn }}
+						</span>
+					</div>
+					<div class="flex items-baseline gap-1.5">
+						<span
+							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							当前分数
+						</span>
+						<span
+							class="text-[calc(16px*var(--ui-fs))] font-semibold text-sky-300 tabular-nums">
+							{{ palm.score }}
+						</span>
+					</div>
+				</div>
+
+				<div class="flex items-center gap-1.5">
+					<span
+						v-if="palmSave.savedAt && !palm.gameOver"
+						:title="`存档时间 ${new Date(palmSave.savedAt).toLocaleTimeString()}`"
+						class="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/80 sm:inline-flex">
+						<span
+							aria-hidden="true"
+							class="h-1 w-1 rounded-full bg-emerald-400" />
+						已自动存档
+					</span>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors enabled:hover:border-white/25 enabled:hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
+						:disabled="!palm.canUndo"
+						:title="
+							palm.canUndo ? '回到上一步' : '没有可以撤回的步骤'
+						"
+						@click="undoStep">
+						撤回
+					</button>
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+						@click="exitShow = true">
+						退出
+					</button>
+				</div>
+			</header>
+
+			<div class="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+				<!-- 牌库顶两张 -->
+				<section
+					ref="boardRef"
+					class="min-w-0 rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur sm:p-4">
+					<div class="flex items-center justify-between gap-2">
+						<h2
+							class="text-[calc(14px*var(--ui-fs))] font-semibold tracking-wide text-white">
+							牌库顶
+						</h2>
+					</div>
+
+					<div
+						class="mt-3 grid gap-4"
+						:style="{
+							gridTemplateColumns:
+								columns === 2 ? '1fr 1fr' : '1fr',
+						}">
+						<article
+							v-for="view in topViews"
+							:key="view.card.uid"
+							class="flex min-w-0 flex-col items-center gap-2">
 							<div
-								class="flex items-center justify-between gap-2">
-								<span class="text-[calc(12.5px*var(--ui-fs))] text-white/70">
-									{{ labelOf(card) }}
+								class="flex w-full items-center justify-between gap-2">
+								<span
+									class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
+									第 {{ view.index + 1 }} 张 ·
+									{{ view.label }}
 								</span>
 								<span
-									v-if="repuOf(card) !== 0"
-									class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/80 tabular-nums">
-									★ {{ repuOf(card) }}
+									v-if="view.repu > 0"
+									class="rounded-full border border-amber-300/30 bg-amber-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-amber-200 tabular-nums">
+									★ {{ view.repu }}
+								</span>
+								<span
+									v-else-if="view.repu < 0"
+									class="rounded-full border border-rose-300/30 bg-rose-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-rose-200 tabular-nums">
+									★ {{ view.repu }}
 								</span>
 							</div>
-							<p
-								v-if="
-									abilityInfo(
-										card.cardNo,
-										card.area,
-										card.source,
-									)
-								"
-								class="mt-0.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/40">
-								<PalmRichText
-									:value="
+
+							<PalmCardArea
+								class="border border-white/10 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
+								:card-no="view.card.cardNo"
+								:source="view.card.source"
+								:area="view.card.area"
+								:width="cardWidth" />
+
+							<div
+								v-if="view.ability"
+								class="w-full rounded-xl border px-2.5 py-1.5"
+								:class="
+									view.ability.implemented
+										? 'border-violet-400/30 bg-violet-400/[0.08]'
+										: 'border-white/10 bg-white/[0.03]'
+								">
+								<div class="flex items-center gap-1.5">
+									<span
+										class="text-[calc(11.5px*var(--ui-fs))] font-medium text-violet-200/80">
+										能力
+									</span>
+									<span
+										v-if="!view.ability.implemented"
+										class="rounded border border-white/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+										未实装
+									</span>
+								</div>
+								<p
+									class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
+									<PalmRichText :value="view.ability.note" />
+								</p>
+							</div>
+
+							<div class="flex w-full flex-col gap-1.5">
+								<button
+									v-for="action in view.actions"
+									:key="action.kind"
+									type="button"
+									class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									:class="
+										action.affordable
+											? [
+													'border-white/12 bg-white/[0.04]',
+													ACTION_META[action.kind]
+														.ring,
+												]
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-55'
+									"
+									:disabled="!action.affordable"
+									:title="action.blockReason ?? undefined"
+									@click="pickAction(view.index, action)">
+									<span class="flex items-center gap-1.5">
+										<span
+											aria-hidden="true"
+											class="h-1.5 w-1.5 rounded-full"
+											:class="
+												ACTION_META[action.kind].dot
+											" />
+										<span
+											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											{{ ACTION_META[action.kind].label }}
+										</span>
+									</span>
+									<span class="flex items-center gap-1.5">
+										<span
+											v-if="action.showDiscount"
+											class="rounded border border-violet-300/40 bg-violet-400/15 px-1 py-px text-[calc(10.5px*var(--ui-fs))] text-violet-100"
+											:title="`村民能力：每种资源消耗 -${palm.discount}`">
+											-{{ palm.discount }}
+										</span>
+										<PalmCost
+											:cost="action.cost"
+											size="xs" />
+										<template
+											v-if="action.kind === 'produce'">
+											<span
+												class="text-[calc(11px*var(--ui-fs))] text-white/30"
+												>→</span
+											>
+											<PalmResources
+												:items="action.gain"
+												:wild="action.wild"
+												size="xs" />
+										</template>
+									</span>
+								</button>
+
+								<button
+									v-if="view.index === 0"
+									type="button"
+									class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									:class="
+										canDiscard
+											? 'border-white/12 bg-white/[0.04] hover:border-rose-400/50 hover:bg-rose-400/[0.09]'
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] opacity-55'
+									"
+									:disabled="!canDiscard"
+									@click="palm.discardTop()">
+									<span class="flex items-center gap-1.5">
+										<span
+											aria-hidden="true"
+											class="h-1.5 w-1.5 rounded-full bg-rose-400" />
+										<span
+											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											弃掉这张
+										</span>
+									</span>
+									<span
+										class="flex items-center gap-1 text-[calc(11px*var(--ui-fs))] text-white/30">
+										→ 牌库底
+									</span>
+								</button>
+
+								<button
+									v-if="view.otherCount > 0"
+									type="button"
+									class="pointer-events-auto cursor-pointer rounded-xl border border-dashed border-white/12 px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+									:aria-haspopup="'dialog'"
+									@click="togglePreview(view.index)">
+									{{
+										view.otherCount > 1
+											? `预览其余 ${view.otherCount} 个朝向`
+											: "预览另一面"
+									}}
+								</button>
+							</div>
+						</article>
+					</div>
+
+					<p
+						v-if="palm.lastEvent"
+						class="mt-3 text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+						上次行动：{{ palm.lastEvent }}
+					</p>
+				</section>
+
+				<!-- 侧栏 -->
+				<aside class="flex min-w-0 flex-col gap-3">
+					<section
+						v-if="villageCards.length"
+						class="rounded-2xl border border-violet-400/25 bg-violet-400/[0.06] p-3 backdrop-blur">
+						<div class="flex items-center justify-between gap-2">
+							<h2
+								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-violet-100">
+								村民
+							</h2>
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-violet-200/50 tabular-nums">
+								{{ villageCards.length }}
+							</span>
+						</div>
+						<ul class="mt-2 flex flex-col gap-1.5">
+							<li
+								v-for="card in villageCards"
+								:key="card.uid"
+								class="rounded-xl border px-2.5 py-1.5"
+								:class="
+									card.activated
+										? 'border-emerald-400/40 bg-emerald-400/[0.08]'
+										: 'border-white/10 bg-white/[0.03]'
+								">
+								<div
+									class="flex items-center justify-between gap-2">
+									<span
+										class="text-[calc(12.5px*var(--ui-fs))] text-white/70">
+										{{ labelOf(card) }}
+									</span>
+									<span
+										v-if="repuOf(card) !== 0"
+										class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/80 tabular-nums">
+										★ {{ repuOf(card) }}
+									</span>
+								</div>
+								<p
+									v-if="
 										abilityInfo(
 											card.cardNo,
 											card.area,
 											card.source,
-										)?.note
-									" />
-							</p>
-							<button
-								v-if="
-									abilityOf(card) &&
-									palm.activateReason(card) === null
-								"
-								type="button"
-								class="mt-1.5 w-full rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-emerald-100 transition-colors hover:bg-emerald-400/20 focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
-								@click="palm.activateVillager(card.uid)">
-								发动技能
-							</button>
-							<p
-								v-else-if="card.activated"
-								class="mt-1 text-[calc(11px*var(--ui-fs))] text-emerald-200/70">
-								本轮已发动，本轮结束前持续生效
-							</p>
-						</li>
-					</ul>
-				</section>
-
-				<section
-					class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
-							已储存资源
-						</h2>
-						<span class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
-							{{ palm.storedCount }} / {{ palm.storeLimit }}
-						</span>
-					</div>
-
-					<div
-						v-if="palm.hasBonus"
-						class="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-sky-400/30 bg-sky-400/[0.08] px-2.5 py-1.5">
-						<span class="flex items-center gap-1.5">
-							<span class="text-[calc(11.5px*var(--ui-fs))] text-sky-200/70">
-								开局补给
-							</span>
-							<PalmResources :items="palm.bonus" size="xs" />
-						</span>
-						<span
-							:title="'开局补给只在第 1 轮有效，进入第 2 轮后作废'"
-							class="rounded-full border border-sky-300/35 bg-sky-400/12 px-1.5 py-px text-[calc(11px*var(--ui-fs))] text-sky-100/80">
-							仅本轮有效
-						</span>
-					</div>
-
-					<ul
-						v-if="palm.storedEntries.length"
-						class="mt-2.5 flex flex-col gap-1.5">
-						<li
-							v-for="entry in palm.storedEntries"
-							:key="entry.card.uid"
-							class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
-							:class="
-								entry.turns <= 3
-									? 'border-rose-400/35 bg-rose-400/[0.08]'
-									: 'border-white/10 bg-white/[0.03]'
-							">
-							<span class="flex min-w-0 items-center gap-1.5">
-								<span
-									class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
-									{{ labelOf(entry.card) }}
-								</span>
-								<PalmResources
-									:items="gainOf(entry.card)"
-									:wild="wildOf(entry.card)"
-									size="xs" />
-							</span>
-							<span class="flex shrink-0 items-center gap-1.5">
-								<span
-									:title="`再 ${entry.turns} 个回合会被顶到牌库顶而作废`"
-									class="rounded-full border px-1.5 py-px text-[calc(11px*var(--ui-fs))] font-medium tabular-nums"
-									:class="
-										entry.turns <= 3
-											? 'border-rose-300/45 bg-rose-400/20 text-rose-100'
-											: 'border-white/12 bg-white/5 text-white/40'
-									">
-									距牌顶 {{ entry.turns }} 张牌
-								</span>
+										)
+									"
+									class="mt-0.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/40">
+									<PalmRichText
+										:value="
+											abilityInfo(
+												card.cardNo,
+												card.area,
+												card.source,
+											)?.note
+										" />
+								</p>
 								<button
+									v-if="
+										abilityOf(card) &&
+										palm.activateReason(card) === null
+									"
 									type="button"
-									class="rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/35 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-									@click="palm.releaseStored(entry.card.uid)">
-									丢弃
+									class="mt-1.5 w-full rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-emerald-100 transition-colors hover:bg-emerald-400/20 focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
+									@click="palm.activateVillager(card.uid)">
+									发动技能
 								</button>
+								<p
+									v-else-if="card.activated"
+									class="mt-1 text-[calc(11px*var(--ui-fs))] text-emerald-200/70">
+									本轮已发动，本轮结束前持续生效
+								</p>
+							</li>
+						</ul>
+					</section>
+
+					<section
+						class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
+						<div class="flex items-center justify-between gap-2">
+							<h2
+								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
+								已储存资源
+							</h2>
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
+								{{ palm.storedCount }} / {{ palm.storeLimit }}
 							</span>
-						</li>
-					</ul>
-					<p v-else class="mt-2 text-[calc(12px*var(--ui-fs))] leading-6 text-white/30">
-						还没有资源。你可以使用「生产」把牌转成资源。
-					</p>
-				</section>
+						</div>
 
-				<section
-					v-if="palm.orders.length"
-					class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-3 backdrop-blur">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-amber-100">
-							订单
-						</h2>
-						<span class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/50">
-							已完成 {{ palm.completedOrders }} /
-							{{ palm.orders.length }}，声望
-							{{ palm.orderStars }}
-						</span>
-					</div>
-
-					<ul class="mt-2 flex flex-col gap-1.5">
-						<li
-							v-for="order in palm.orders"
-							:key="order.no"
-							class="rounded-xl border px-2.5 py-1.5"
-							:class="
-								palm.orderStatus(order) === 'done'
-									? 'border-emerald-400/40 bg-emerald-400/[0.08]'
-									: palm.orderStatus(order) === 'open'
-										? 'border-amber-400/45 bg-amber-400/[0.08]'
-										: 'border-white/10 bg-white/[0.03]'
-							">
-							<div
-								class="flex items-center justify-between gap-2">
+						<div
+							v-if="palm.hasBonus"
+							class="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-sky-400/30 bg-sky-400/[0.08] px-2.5 py-1.5">
+							<span class="flex items-center gap-1.5">
 								<span
-									class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/75">
-									订单 {{ order.no }}
+									class="text-[calc(11.5px*var(--ui-fs))] text-sky-200/70">
+									开局补给
 								</span>
-								<span class="flex items-center gap-1">
+								<PalmResources :items="palm.bonus" size="xs" />
+							</span>
+							<span
+								:title="'开局补给只在第 1 轮有效，进入第 2 轮后作废'"
+								class="rounded-full border border-sky-300/35 bg-sky-400/12 px-1.5 py-px text-[calc(11px*var(--ui-fs))] text-sky-100/80">
+								仅本轮有效
+							</span>
+						</div>
+
+						<ul
+							v-if="palm.storedEntries.length"
+							class="mt-2.5 flex flex-col gap-1.5">
+							<li
+								v-for="entry in palm.storedEntries"
+								:key="entry.card.uid"
+								class="flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5"
+								:class="
+									entry.turns <= 3
+										? 'border-rose-400/35 bg-rose-400/[0.08]'
+										: 'border-white/10 bg-white/[0.03]'
+								">
+								<span class="flex min-w-0 items-center gap-1.5">
 									<span
-										class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] font-medium text-amber-100 tabular-nums">
-										★ +{{
-											orderSpec(order.no)?.reward ?? 0
+										class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+										{{ labelOf(entry.card) }}
+									</span>
+									<PalmResources
+										:items="gainOf(entry.card)"
+										:wild="wildOf(entry.card)"
+										size="xs" />
+								</span>
+								<span
+									class="flex shrink-0 items-center gap-1.5">
+									<span
+										:title="`再 ${entry.turns} 个回合会被顶到牌库顶而作废`"
+										class="rounded-full border px-1.5 py-px text-[calc(11px*var(--ui-fs))] font-medium tabular-nums"
+										:class="
+											entry.turns <= 3
+												? 'border-rose-300/45 bg-rose-400/20 text-rose-100'
+												: 'border-white/12 bg-white/5 text-white/40'
+										">
+										距牌顶 {{ entry.turns }} 张牌
+									</span>
+									<button
+										type="button"
+										class="rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/35 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+										@click="
+											palm.releaseStored(entry.card.uid)
+										">
+										丢弃
+									</button>
+								</span>
+							</li>
+						</ul>
+						<p
+							v-else
+							class="mt-2 text-[calc(12px*var(--ui-fs))] leading-6 text-white/30">
+							还没有资源。你可以使用「生产」把牌转成资源。
+						</p>
+					</section>
+
+					<section
+						v-if="palm.orders.length"
+						class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-3 backdrop-blur">
+						<div class="flex items-center justify-between gap-2">
+							<h2
+								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-amber-100">
+								订单
+							</h2>
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/50">
+								已完成 {{ palm.completedOrders }} /
+								{{ palm.orders.length }}，声望
+								{{ palm.orderStars }}
+							</span>
+						</div>
+
+						<ul class="mt-2 flex flex-col gap-1.5">
+							<li
+								v-for="order in palm.orders"
+								:key="order.no"
+								class="rounded-xl border px-2.5 py-1.5"
+								:class="
+									palm.orderStatus(order) === 'done'
+										? 'border-emerald-400/40 bg-emerald-400/[0.08]'
+										: palm.orderStatus(order) === 'open'
+											? 'border-amber-400/45 bg-amber-400/[0.08]'
+											: 'border-white/10 bg-white/[0.03]'
+								">
+								<div
+									class="flex items-center justify-between gap-2">
+									<span
+										class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/75">
+										订单 {{ order.no }}
+									</span>
+									<span class="flex items-center gap-1">
+										<span
+											class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] font-medium text-amber-100 tabular-nums">
+											★ +{{
+												orderSpec(order.no)?.reward ?? 0
+											}}
+										</span>
+										<span
+											v-if="
+												palm.orderStatus(order) ===
+												'done'
+											"
+											class="rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-emerald-100">
+											已完成
+										</span>
+										<span
+											v-else-if="
+												palm.orderStatus(order) ===
+												'expired'
+											"
+											class="rounded border border-white/15 bg-white/5 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/40">
+											已错过
+										</span>
+									</span>
+								</div>
+
+								<p
+									v-if="palm.orderStatus(order) === 'hidden'"
+									class="mt-1 text-[calc(11px*var(--ui-fs))] text-white/30">
+									第 {{ orderSpec(order.no)?.reveal }} 轮公布
+								</p>
+								<div
+									v-else
+									class="mt-1 flex flex-wrap items-center gap-1.5">
+									<PalmResources
+										:items="order.need"
+										size="xs" />
+									<span
+										class="text-[calc(10.5px*var(--ui-fs))] text-white/25">
+										{{
+											orderSpec(order.no)?.from ===
+											orderSpec(order.no)?.to
+												? `第 ${orderSpec(order.no)?.from} 轮`
+												: `第 ${orderSpec(order.no)?.from}–${orderSpec(order.no)?.to} 轮`
 										}}
 									</span>
-									<span
-										v-if="
-											palm.orderStatus(order) === 'done'
-										"
-										class="rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-emerald-100">
-										已完成
-									</span>
-									<span
-										v-else-if="
-											palm.orderStatus(order) ===
-											'expired'
-										"
-										class="rounded border border-white/15 bg-white/5 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/40">
-										已错过
-									</span>
-								</span>
-							</div>
+								</div>
 
-							<p
-								v-if="palm.orderStatus(order) === 'hidden'"
-								class="mt-1 text-[calc(11px*var(--ui-fs))] text-white/30">
-								第 {{ orderSpec(order.no)?.reveal }} 轮公布
-							</p>
-							<div
-								v-else
-								class="mt-1 flex flex-wrap items-center gap-1.5">
-								<PalmResources :items="order.need" size="xs" />
-								<span class="text-[calc(10.5px*var(--ui-fs))] text-white/25">
+								<button
+									v-if="palm.orderStatus(order) === 'open'"
+									type="button"
+									class="mt-1.5 w-full rounded-lg border px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
+									:class="
+										palm.canSubmitOrder(order)
+											? 'border-amber-400/50 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25'
+											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/30'
+									"
+									:disabled="!palm.canSubmitOrder(order)"
+									@click="openOrderSheet(order)">
 									{{
-										orderSpec(order.no)?.from ===
-										orderSpec(order.no)?.to
-											? `第 ${orderSpec(order.no)?.from} 轮`
-											: `第 ${orderSpec(order.no)?.from}–${orderSpec(order.no)?.to} 轮`
+										palm.canSubmitOrder(order)
+											? "提交订单"
+											: "资源不足"
 									}}
-								</span>
-							</div>
+								</button>
+								<p
+									v-else-if="
+										palm.orderStatus(order) === 'waiting'
+									"
+									class="mt-3 text-[calc(11px*var(--ui-fs))] text-white/30">
+									等待开放
+								</p>
+							</li>
+						</ul>
+					</section>
 
+					<section
+						class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
+						<div class="flex items-center justify-between gap-2">
+							<h2
+								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
+								牌库
+							</h2>
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
+								本轮剩余 {{ palm.remaining }} 张
+							</span>
+						</div>
+
+						<div
+							class="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
+							<div
+								class="h-full rounded-full bg-sky-400/70 transition-[width] duration-300"
+								:style="{
+									width: `${((palm.deck.length - palm.remaining) / Math.max(1, palm.deck.length)) * 100}%`,
+								}" />
+						</div>
+
+						<!-- 查看牌库顺序 / 全部牌：纯查看操作，回放模式也允许点击（父级 pointer-events-none，这里显式放开） -->
+						<div class="pointer-events-auto mt-2.5 grid cursor-default grid-cols-2 gap-1.5">
 							<button
-								v-if="palm.orderStatus(order) === 'open'"
 								type="button"
-								class="mt-1.5 w-full rounded-lg border px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
-								:class="
-									palm.canSubmitOrder(order)
-										? 'border-amber-400/50 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25'
-										: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/30'
-								"
-								:disabled="!palm.canSubmitOrder(order)"
-								@click="openOrderSheet(order)">
+								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+								@click="peekShow = true">
 								{{
-									palm.canSubmitOrder(order)
-										? "提交订单"
-										: "资源不足"
+									peekAllEnabled
+										? "查看完整顺序"
+										: "牌库顶 3 张"
 								}}
 							</button>
-							<p
-								v-else-if="
-									palm.orderStatus(order) === 'waiting'
-								"
-								class="mt-3 text-[calc(11px*var(--ui-fs))] text-white/30">
-								等待开放
-							</p>
-						</li>
-					</ul>
-				</section>
-
-				<section
-					class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
-					<div class="flex items-center justify-between gap-2">
-						<h2 class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
-							牌库
-						</h2>
-						<span class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
-							本轮剩余 {{ palm.remaining }} 张
-						</span>
-					</div>
-
-					<div
-						class="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
-						<div
-							class="h-full rounded-full bg-sky-400/70 transition-[width] duration-300"
-							:style="{
-								width: `${((palm.deck.length - palm.remaining) / Math.max(1, palm.deck.length)) * 100}%`,
-							}" />
-					</div>
-
-					<div class="mt-2.5 grid grid-cols-2 gap-1.5">
-						<button
-							type="button"
-							class="rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
-							@click="peekShow = true">
-							{{
-								peekAllEnabled ? "查看完整顺序" : "牌库顶 3 张"
-							}}
-						</button>
-						<button
-							type="button"
-							class="rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
-							@click="deckShow = true">
-							全部 {{ deckCards.length }} 张
-						</button>
-					</div>
-				</section>
-			</aside>
-		</div>
-
+							<button
+								type="button"
+								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+								@click="deckShow = true">
+								全部 {{ deckCards.length }} 张
+							</button>
+						</div>
+					</section>
+				</aside>
+			</div>
 		</template>
 
 		<!-- 朝向预览 -->
@@ -1508,10 +1621,12 @@ function saveAndExit() {
 					class="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
 					<figcaption
 						class="flex w-full items-center justify-between gap-2">
-						<span class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
+						<span
+							class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
 							{{ item.label }}
 						</span>
-						<span class="text-[calc(11px*var(--ui-fs))] text-white/30">
+						<span
+							class="text-[calc(11px*var(--ui-fs))] text-white/30">
 							{{
 								previewCard
 									? areaName(previewCard.card, item.area)
@@ -1555,7 +1670,8 @@ function saveAndExit() {
 					<div
 						class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5">
 						<template v-if="item.steps === 2">
-							<span class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
 								需先{{ ACTION_META.flip.label }}再{{
 									ACTION_META.rotate.label
 								}}
@@ -1567,7 +1683,8 @@ function saveAndExit() {
 									aria-hidden="true"
 									class="h-1.5 w-1.5 rounded-full"
 									:class="ACTION_META[item.kind].dot" />
-								<span class="text-[calc(11.5px*var(--ui-fs))] text-white/50">
+								<span
+									class="text-[calc(11.5px*var(--ui-fs))] text-white/50">
 									{{ item.label }}费用
 								</span>
 							</span>
@@ -1575,7 +1692,9 @@ function saveAndExit() {
 								v-if="item.cost"
 								:cost="item.cost"
 								size="xs" />
-							<span v-else class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+							<span
+								v-else
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
 								不可用
 							</span>
 						</template>
@@ -1583,7 +1702,8 @@ function saveAndExit() {
 				</figure>
 			</div>
 
-			<p class="mt-3 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
+			<p
+				class="mt-3 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
 				预览不会改变牌的状态；真正的旋转 /
 				翻面仍需点击对应行动并支付费用。
 			</p>
@@ -1628,7 +1748,8 @@ function saveAndExit() {
 								class="truncate text-[calc(11px*var(--ui-fs))] font-medium text-white/70">
 								{{ item.label }}
 							</span>
-							<span class="shrink-0 text-[calc(10px*var(--ui-fs))] text-white/35">
+							<span
+								class="shrink-0 text-[calc(10px*var(--ui-fs))] text-white/35">
 								{{ item.area }}
 							</span>
 						</span>
@@ -1779,7 +1900,8 @@ function saveAndExit() {
 				</div>
 			</div>
 
-			<p class="mt-2 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
+			<p
+				class="mt-2 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
 				这里列出的是整副牌当前的状态，不含回合标记卡；牌库的实际先后顺序请用「牌库顶
 				3 张」查看。
 			</p>
@@ -1819,10 +1941,12 @@ function saveAndExit() {
 					class="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
 					<figcaption
 						class="flex w-full items-center justify-between gap-2">
-						<span class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
+						<span
+							class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
 							{{ index === 0 ? "牌库顶" : `第 ${index + 1} 张` }}
 						</span>
-						<span class="text-[calc(11px*var(--ui-fs))] text-white/30 tabular-nums">
+						<span
+							class="text-[calc(11px*var(--ui-fs))] text-white/30 tabular-nums">
 							{{ labelOf(card) }}
 						</span>
 					</figcaption>
@@ -1883,7 +2007,8 @@ function saveAndExit() {
 			<div v-if="actionSheet && actionCard" class="space-y-3">
 				<div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
 					<figure class="flex flex-col items-center gap-2">
-						<figcaption class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
+						<figcaption
+							class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
 							当前 ·
 							{{ areaName(actionCard, actionCard.area) }}
 						</figcaption>
@@ -1931,7 +2056,8 @@ function saveAndExit() {
 						<div
 							v-if="actionSheet.kind === 'produce'"
 							class="flex w-full max-w-[280px] flex-wrap items-center justify-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.08] px-2 py-1.5">
-							<span class="text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70">
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70">
 								横置为资源
 							</span>
 							<PalmResources
@@ -1942,7 +2068,8 @@ function saveAndExit() {
 						<div
 							v-else
 							class="flex flex-wrap items-center justify-center gap-1.5">
-							<span class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+							<span
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
 								产出
 							</span>
 							<PalmResources
@@ -1993,7 +2120,8 @@ function saveAndExit() {
 				<div
 					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/[0.07] px-3 py-2.5">
 					<div class="flex items-center gap-1.5">
-						<span class="text-[calc(12px*var(--ui-fs))] text-amber-100/70">
+						<span
+							class="text-[calc(12px*var(--ui-fs))] text-amber-100/70">
 							订单需求
 						</span>
 						<PalmResources
@@ -2030,15 +2158,39 @@ function saveAndExit() {
 			</div>
 		</PalmModal>
 
+		<!-- 是否保存回放：先询问，回答后再显示结算 -->
+		<PalmModal
+			:show="askReplayShow"
+			title="保存本局回放"
+			subtitle="战绩已自动记录。回放可让你在记录里逐步重看这一局是怎么操作的。"
+			max-width="440px"
+			:closable="false">
+			<div class="flex flex-col gap-2">
+				<button
+					type="button"
+					class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					style="background: #38bdf8"
+					@click="confirmSaveReplay">
+					保存回放
+				</button>
+				<button
+					type="button"
+					class="w-full rounded-full border border-white/10 px-4 py-2 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					@click="skipSaveReplay">
+					不保存，只留战绩
+				</button>
+			</div>
+		</PalmModal>
 
 		<!-- 结算 -->
 		<Transition name="sheet">
 			<div
-				v-if="palm.gameOver && started"
+				v-if="palm.gameOver && started && !askReplayShow && !replayMode"
 				class="fixed inset-0 z-50 grid place-items-center bg-black/70 px-5 backdrop-blur-sm">
 				<div
 					class="w-[min(92vw,420px)] rounded-3xl border border-white/10 bg-[#0b1220] p-6 text-center">
-					<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.3em] text-sky-300/70">
+					<p
+						class="text-[calc(11px*var(--ui-fs))] tracking-[0.3em] text-sky-300/70">
 						8 轮结束
 					</p>
 					<h2 class="mt-2 text-2xl font-semibold text-white">
@@ -2053,11 +2205,13 @@ function saveAndExit() {
 							class="rounded-full border border-sky-300/40 bg-sky-400/12 px-2.5 py-0.5 text-[calc(13px*var(--ui-fs))] font-semibold text-sky-200">
 							评价 {{ grade }}
 						</span>
-						<span class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						<span
+							class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
 							升级 {{ palm.upgrades }} 次
 						</span>
 					</div>
-					<p class="mt-3 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
+					<p
+						class="mt-3 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
 						共 {{ palm.turn }} 个回合。分数越高，村庄发展得越好。
 					</p>
 					<p

@@ -47,21 +47,27 @@ export function orderSpec(no: number): PalmOrderSpec | undefined {
 
 const POOL: PalmItem[] = ["Log", "Fish", "Rock"];
 
-/** 随机 N 个资源标记，同种资源可以重复 */
-export function randomOrderNeed(count: number): PalmCondition {
+/**
+ * 随机 N 个资源标记，同种资源可以重复。
+ * rng 可注入：回放时用 seed 创建的 PRNG，普通对局用 Math.random。
+ */
+export function randomOrderNeed(
+	count: number,
+	rng: () => number = Math.random,
+): PalmCondition {
 	const need: PalmCondition = {};
 	for (let i = 0; i < count; i += 1) {
-		const item = POOL[Math.floor(Math.random() * POOL.length)] as PalmItem;
+		const item = POOL[Math.floor(rng() * POOL.length)] as PalmItem;
 		need[item] = (need[item] ?? 0) + 1;
 	}
 	return need;
 }
 
 /** 开局为所有订单生成需求 */
-export function makeOrders(): PalmOrder[] {
+export function makeOrders(rng: () => number = Math.random): PalmOrder[] {
 	return ORDER_SPECS.map((spec) => ({
 		no: spec.no,
-		need: randomOrderNeed(spec.count),
+		need: randomOrderNeed(spec.count, rng),
 		done: false,
 	}));
 }

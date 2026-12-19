@@ -5,10 +5,39 @@
  * 卡面符号统一转为文字描述，避免在界面里出现原版图标。
  */
 
-export type Weakness = "undead" | "fire" | "ice";
+export type Weakness = "undead" | "fire" | "ice" | "none";
 export type Slot = "PH" | "OH" | "2H" | "HD" | "BD" | "AS";
 export type ItemKind = "weapon" | "armor" | "potion" | "loot";
 export type Specialty = "agility" | "brawn" | "mind";
+
+/* 倈儒扩展（S5）与哀嚎深渊（D2）的卡牌数据 */
+import {
+    CONSTELLATIONS,
+    D2_DUNGEONS,
+    D2_STORIES,
+    S5_CLASSES,
+    S5_DUNGEONS,
+    S5_ENEMIES,
+    S5_ENVIRONMENTS,
+    S5_HEROES,
+    S5_ITEMS,
+    S5_SKILLS,
+    S5_STORIES,
+} from "./cardsS5";
+
+export { CONSTELLATIONS, S5_CLASSES };
+export type { ClassDef, ConstellationDef } from "./cardsS5";
+
+/** 倈儒扩展的种族能力 */
+export type RaceAbility =
+    | "chestLife"
+    | "potionEnergy"
+    | "rationLife"
+    | "campEnergy"
+    | "avoidGoblin"
+    | "startPotion"
+    | "lifeForAttack"
+    | "extraGoldItem";
 
 export interface HeroDef {
     id: string;
@@ -26,6 +55,12 @@ export interface HeroDef {
     blurb: string;
     /** 存活完成冒险时结算的额外奖励分（乞丏米兹拉克 +10） */
     clearBonus?: number;
+    /** 额外起始技能（格林瓦尔德：盾技精通 + 议价） */
+    extraSkills?: string[];
+    /** 种族名（倈儒扩展的种族卡） */
+    race?: string;
+    /** 种族能力 */
+    raceAbility?: RaceAbility;
 }
 
 export interface ItemDef {
@@ -153,6 +188,69 @@ export interface ItemDef {
     fireWeakBonus?: number;
     /** 徒手攻击造成 N 点伤害且不消耗能量（拳刃） */
     bareStrike?: number;
+    /* ---- A5 余烬王座 / A6 玛莉西亚的藏身处 ---- */
+    /** 攻击骰掷出指定点数时，对相应弱点敌人每颗额外 +N 伤害（欧鲁姆之击） */
+    highDieVs?: { weak: Weakness; value: number; faces: number[] };
+    /** 对指定弱点敌人额外减伤（欧鲁姆之护） */
+    reduceVs?: { weak: Weakness; initial: number; counter: number };
+    /** 必须保留，不得丢弃或出售（诅咒号角） */
+    unsellable?: boolean;
+    /** 每层一次：饮后恢复 N 点生命，卡牌不消耗，可在营地重新灌满（水壶） */
+    refillableHeal?: number;
+    /** 每层一次：承受初始伤害前先射一箭造成 1d6 伤害（格拉斯戈之刺） */
+    preShotPerLevel?: boolean;
+    /** 获得中毒时改为失去等量生命（乌鸦法杖） */
+    poisonToLife?: boolean;
+    /** 弃掉此牌及所有祝福标记，每枚换 1 点能量（女巫面包） */
+    witchesBread?: boolean;
+    /** 弃掉此牌，立刻击败基础生命 ≤N 的敌人（圣手雷） */
+    holyGrenade?: number;
+    /** 每层一次：遭遇战中抢先手（疾行靴） */
+    bootsOfHaste?: boolean;
+    /** 攻击掷出对子时可立刻再攻击一次（鞭子） */
+    whipExtraAttack?: boolean;
+    /* ---- A7 佐加尔之塔 / F1 腰包扩展 ---- */
+    /** 战利品牌堆里的份数（默认 1；赫尔根秘药印了 2 张） */
+    copies?: number;
+    /** 用这把武器击败敌人后，可查看敌人牌堆的下一张牌（先知之刃） */
+    seersBladePeek?: boolean;
+    /** 每层一次：战斗中可完全格挡一次初始伤害并恢复 3 点生命（汲取之盾） */
+    drainBlockPerLevel?: boolean;
+    /** 每层一次：可避开与基础生命 ≤N 的敌人的任何战斗（邪教徒斗篷） */
+    cloakAvoidLife?: number;
+    /** 装备期间最大生命 +2；或弃掉此牌掷 2d6 恢复等量生命（生命胶囊） */
+    lifeCapsule?: boolean;
+    /** 攻击时可花 1 枚金币额外掷 1 颗骰子（贪婪双手剑） */
+    greedyStrike?: boolean;
+    /** 在物品栏中时道德值额外 +N（纪念品 +2） */
+    moralityBonus?: number;
+    /** 战斗中可弃掉：消灭基础生命 ≤5 的亡灵，或把当前敌人变成亡灵弱点（亡灵药水） */
+    undeadPotion?: boolean;
+    /** 战斗中可弃掉：重掷己方或敌方的全部攻击骰（幸运药水） */
+    luckyPotion?: boolean;
+    /** 战斗中可弃掉：击败除首领外的任何敌人（魔法橡果） */
+    magicAcorn?: boolean;
+    /** 背包里最多 N 张物品栏卡不计负重（腰包 3） */
+    freeItemWeight?: number;
+    /** 可与双手武器同时装备（塔尔霍夫小圆盾） */
+    withTwoHanded?: boolean;
+    /* ---- S5 倈儒扩展 ---- */
+    /** 使用后恢复可超过上限，并附带道德值变化（狼血药剂） */
+    overshoot?: { life: number; energy: number; morality?: number };
+    /** 战斗中弃掉：每躲过一次攻击回复 N 点能量（潜能能量） */
+    dodgeEnergy?: number;
+    /** 战斗中弃掉：每躲过一次攻击攻击 +N（吸收药水） */
+    dodgeAttackBonus?: number;
+    /** 使用即死亡，但消灭当前敌人（神之炸弹） */
+    suicideBomb?: boolean;
+    /** 伤害使其生命降至 1 时直接死亡（武士刀） */
+    executeAtOne?: boolean;
+    /** 弃掉后阻止敌人的特殊能力（沉默药水，对首领无效） */
+    silenceEnemyAbility?: boolean;
+    /** 使用「冰霜碎片」时伤害翻倍（寒冰法典） */
+    frostShardDouble?: boolean;
+    /** 对抗冰霜弱点敌人攻击总和 +N（寒冰法典） */
+    frostWeakBonus?: number;
 }
 
 export interface EnemyDef {
@@ -214,6 +312,71 @@ export interface EnemyDef {
     pairDamageMode?: "die" | "base";
     /** 单次造成不少于该点伤害时摧毁玩家一件装备（水晶龙） */
     destroyGearAt?: number;
+    /* ---- A5 余烬王座 / A6 玛莉西亚的藏身处 ---- */
+    /** 成功反击时使玩家获得中毒（火蝠） */
+    poisonOnCounter?: number;
+    /** 初始伤害额外加上玩家持有的祝福标记数（堕落祭司） */
+    extraInitialPerBlessing?: boolean;
+    /** 伤害随道德值负向程度提高（玛莉西亚） */
+    moralityScaled?: boolean;
+    /** 单次造成不少于该点伤害时摧毁身体部位装备（火元素） */
+    destroyBodyAt?: number;
+    /** 可花 1 枚祝福标记避战，并把此卡洗回敌人牌堆（堕落战士 / 亡灵宝箱怪） */
+    blessingAvoid?: boolean;
+    /* ---- A7 佐加尔之塔 / F1 腰包扩展 ---- */
+    /** 掷出对子时你失去 N 点能量（佐加尔） */
+    pairEnergyLoss?: number;
+    /** 击败后获得等同于当前道德值的祝福标记（骸骨领主） */
+    blessingOnKillByMorality?: boolean;
+    /** 作为伏击第 2 张时造成两次初始伤害（刺客） */
+    doubleInitialOnAmbush2?: boolean;
+    /** 成功命中后，你的下一次攻击额外消耗 N 点能量（巨型蜘蛛） */
+    attackTaxOnHit?: number;
+    /** 剧情首领（哥布林王）：不进入敌人牌堆，只通过剧情卡开战 */
+    miniBoss?: boolean;
+    /** 免疫火焰与冰霜属性的攻击（佐加尔：弱点为「无」，火/冰属性伤害与加成一概无效） */
+    immuneFireIce?: boolean;
+    /* ---- S5 倈儒扩展 ---- */
+    /** 掷出对子时重掷这两颗骰子（死神） */
+    pairReroll?: boolean;
+    /** 掷出对子时伤害 = 其中一颗骰面 + 1（马尔诺克） */
+    pairDamagePlusOne?: boolean;
+    /** 对亡灵的额外伤害减半（亡者之王） */
+    halveUndeadBonus?: boolean;
+    /** 用武器造成的伤害低于该值时失去武器（爬行者） */
+    destroyWeaponIfDamageBelow?: number;
+    /** 被徒手攻击时其攻击骰翻倍（冰霜巨人） */
+    doubleVsUnarmed?: boolean;
+    /** 必须掷出 ≥ 该点数才能命中，否则闪避并立即反击（暗影武士） */
+    dodgeUnlessHigh?: number;
+    /** 你每次攻击后掷 2d6，对子则击晕（时间之主） */
+    stunOnPairAfterAttack?: boolean;
+    /** 你避免了它的伤害时，其下次攻击 +1（食人魔） */
+    escalateIfAvoided?: boolean;
+    /** 被这些物品一击即死（狼人） */
+    diesToItems?: string[];
+    /** 你的攻击掷骰 -N（亡灵犬） */
+    reduceAttackDice?: number;
+    /** 女性角色无初始攻击（半人马） */
+    noInitialIfFemale?: boolean;
+    /** 可避战的条件（半人马 / 方块头） */
+    avoidIf?: "female" | "femaleOrSuccubus";
+    /** 命中后附着，你的攻击回合对你造成 1 点伤害（骨噬者） */
+    attachOnHit?: boolean;
+    /** 反击阶段掷 2 次骰（衔尾蛇） */
+    doubleCounter?: boolean;
+    /** 开战前掷 1d6 的魅惑判定（魅魔） */
+    charmD6?: boolean;
+    /** 能量池敌人：只能靠承受其攻击耗尽其能量（特泽菲特） */
+    energyTrack?: boolean;
+    /** 生命降至该值时化为液体并洗回牌堆（暗影刺客） */
+    returnToDeckAtLife?: number;
+    /** 敌人卡上的眼睛数 */
+    eyes?: number;
+    /** 初始攻击改为偷走 1 份口粮（猪人） */
+    stealRationOnInitial?: boolean;
+    /** 承受初始伤害前可弃火把 / 用油灯直接击败（莫洛克） */
+    torchKill?: boolean;
 }
 
 export interface SkillDef {
@@ -224,6 +387,23 @@ export interface SkillDef {
     text: string;
     /** 所属扩展包（不填 = 基础包常驻） */
     pack?: string;
+    /* ---- S5 倈儒扩展 ---- */
+    /** 每层一次移除一张 1 眼剧情卡（迅不可视） */
+    blurPerLevel?: boolean;
+    /** 每层一次消耗 1 点能量闪避敌人攻击（相位移动） */
+    phaseShift?: boolean;
+    /** 每层一次消耗 1 点能量造成 3 点伤害（狂怒拳） */
+    rageFist?: boolean;
+    /** 每层一次避免与亡灵弱点敌人的遭遇（野兽歌词） */
+    avoidUndeadEncounter?: boolean;
+    /** 免疫中毒，中毒标记视为额外生命（毒血） */
+    poisonImmuneLife?: boolean;
+    /** 攻击时改为掷 1d6，5/6 可和平结束战斗（和事佬） */
+    peacemaker?: boolean;
+    /** 每层一次将一瓶药剂转换成任意其他药剂，且无法获得祝福（黑暗技艺） */
+    darkArts?: boolean;
+    /** 战斗结束后吞食一名被击败的敌人获得 2 点能量（野兽） */
+    devour?: boolean;
 }
 
 export interface DungeonDef {
@@ -244,7 +424,45 @@ export interface DungeonDef {
         | "camp"
         | "merchant"
         | "altar"
-        | "clearing";
+        | "clearing"
+        | "trapTrap"
+        | "poisonCloud"
+        | "quicksand"
+        | "acidPool"
+        | "brutalEncounter";
+    /** 所属扩展包（不填 = 基础地牢牌堆常驻） */
+    pack?: string;
+    /** 地牢牌堆里的份数（默认 1） */
+    copies?: number;
+    /* ---- S5 倈儒扩展 / D2 哀嚎深渊 ---- */
+    /** 敌人生命额外 + 地下城层数（+N） */
+    addLevelToLife?: number;
+    /** 第 1 段结算时的额外生命（相对基础规则的修正） */
+    addLevelToLifeOne?: number;
+    /** 第 2 段结算时的额外生命（相对基础规则的修正） */
+    addLevelToLifeTwo?: number;
+    /** 敌人初始伤害额外 + 地下城层数 */
+    addLevelToDamage?: number;
+    /** 你的首次攻击 +N（凶残遭遇 / 伏击） */
+    firstAttackBonus?: number;
+    /** 凶残遭遇：抽取 N 张敌人卡 */
+    brutalPick?: number;
+    /** 箭矢陷阱改为掷 1d6 决定中毒层数 */
+    arrowTrapD6?: boolean;
+    /** 蘑菇小径改为掷 1d6 决定口粮数量 */
+    mushroomD6?: boolean;
+    /** 营地「休息」恢复的生命（哀嚎深渊为 3 点） */
+    campRestHeal?: number;
+    /** 营地「搜索」额外获得的金币 */
+    campSearchGold?: number;
+    /** 商人货架：3 张战利品 + 2 张药剂，可用更高价值物品交换 */
+    merchantD2?: boolean;
+    /** 祭坛多一个「恩宠」选项（道德值 +1） */
+    altarFavor?: boolean;
+    /** 宝藏可抽取战利品 + 药剂，或掷 1d6 换金币与口粮 */
+    treasureRich?: boolean;
+    /** 击败敌人额外获得金币 */
+    extraGoldOnKill?: number;
 }
 
 export interface StoryChoice {
@@ -271,6 +489,7 @@ export const cardImage = (id: string) => `${CARD_DIR}/${id}.webp`;
 /* ------------------------------------------------------------------ 英雄 */
 
 export const HEROES: HeroDef[] = [
+    ...S5_HEROES,
     {
         id: "base-hero-fapeng",
         name: "法蓬",
@@ -441,13 +660,137 @@ export const HEROES: HeroDef[] = [
         blurb: "一无所有的老乞丐：没有技能、没有装备、没有口粮，只剩一身硬骨头和 1 枚金币。若能活着走出地牢，结算时额外 +10 分。",
         clearBonus: 10,
     },
+    /* ---- 冒险扩展包 #5 · 余烬王座 / #6 · 玛莉西亚的藏身处 ---- */
+    {
+        id: "a5-hero-grimly",
+        name: "格里姆利",
+        code: "C9",
+        life: 14,
+        energy: 10,
+        encumbrance: 9,
+        rations: 2,
+        wealth: 4,
+        trappings: ["a5-item-pilgrim-staff", "a5-item-waterskin"],
+        skill: "a5-skill-dash",
+        specialty: "agility",
+        blurb: "拄着朝圣者之杖的老哥布林，腰间水壶从不离身；一有风吹草动就撒腿疾行。",
+    },
+    {
+        id: "a6-hero-eldora",
+        name: "艾尔朵拉",
+        code: "C10",
+        life: 9,
+        energy: 14,
+        encumbrance: 8,
+        rations: 1,
+        wealth: 3,
+        trappings: ["a6-item-raven-staff", "base-item-torch"],
+        skill: "a6-skill-life-drain",
+        specialty: "mind",
+        blurb: "红袍白发的老巫妪，乌鸦法杖与火把随身；以生命汲取续命，却再也得不到祝福。",
+    },
+    /* ---- F1 腰包扩展（粉丝扩展包） ---- */
+    {
+        id: "f1-hero-grunwald",
+        name: "格林瓦尔德",
+        code: "C16",
+        life: 15,
+        energy: 11,
+        encumbrance: 10,
+        rations: 1,
+        wealth: 2,
+        trappings: ["base-item-iron-helm"],
+        skill: "base-skill-shield-mastery",
+        extraSkills: ["base-skill-haggle"],
+        specialty: "brawn",
+        blurb: "戴铁盔、腰挂小盾的老兵，既懂盾技也会跟商人讨价还价。",
+    },
+    {
+        id: "f1-hero-nanok",
+        name: "野蛮人纳诺克",
+        code: "C17",
+        life: 18,
+        energy: 12,
+        encumbrance: 6,
+        rations: 1,
+        wealth: 3,
+        trappings: ["f1-item-fanny-pack"],
+        skill: "base-skill-block",
+        specialty: "brawn",
+        blurb: "背着腰包闯地牢的野蛮人，负重不高却拳头够硬，关键时刻还能用武器格挡。",
+    },
 ];
 
 /* ------------------------------------------------------------------ 物品 */
 
 export const ITEMS: ItemDef[] = [
+    ...S5_ITEMS,
+    {
+        id: "s4-item-tome-of-ice",
+        name: "寒冰法典",
+        code: "T35",
+        kind: "loot",
+        cost: 3,
+        weight: 2,
+        slot: "AS",
+        text: "使用「冰霜碎片」时造成的伤害翻倍。对抗冰霜弱点的敌人时，攻击掷骰总和额外 +1 点伤害。",
+        frostShardDouble: true,
+        frostWeakBonus: 1,
+        pack: "s4-troll-tavern",
+    },
+    {
+        id: "base-item-fire-bomb",
+        name: "爆炎弹",
+        code: "P4",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，造成 2d6 点伤害。对火焰弱点的敌人额外 +5 点伤害。",
+        discardDamage: 2,
+        bonusVs: { weak: "fire", value: 5 },
+        copies: 2,
+    },
+    {
+        id: "base-item-frost-shard",
+        name: "冰霜碎片",
+        code: "P3",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，造成 2d6 点伤害。对冰霜弱点的敌人额外 +5 点伤害。",
+        discardDamage: 2,
+        bonusVs: { weak: "ice", value: 5 },
+        copies: 2,
+    },
+    {
+        id: "base-item-holy-water",
+        name: "圣水",
+        code: "P5",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，造成 2d6 点伤害。对亡灵弱点敌人额外 +5 点伤害。",
+        discardDamage: 2,
+        bonusVs: { weak: "undead", value: 5 },
+        copies: 2,
+    },
+    {
+        id: "base-item-dagger-mainhand",
+        name: "匕首",
+        code: "T5",
+        kind: "weapon",
+        cost: 2,
+        weight: 1,
+        slot: "PH",
+        text: "当匕首作为主武器时，掷出 6 点必须重掷。",
+        rerollSix: true,
+    },
     {
         id: "base-item-iron-helm",
+        copies: 2,
         name: "铁盔",
         code: "L2",
         kind: "armor",
@@ -678,6 +1021,7 @@ export const ITEMS: ItemDef[] = [
     },
     {
         id: "base-item-healing-potion-2",
+        copies: 2,
         name: "治疗药水",
         code: "L5",
         kind: "potion",
@@ -1348,11 +1692,330 @@ export const ITEMS: ItemDef[] = [
         fragile: true,
         pack: "s4-troll-tavern",
     },
+    /* ---- 冒险扩展包 #5 · 余烬王座 ---- */
+    {
+        id: "a5-item-pilgrim-staff",
+        name: "朝圣者之杖",
+        code: "T27",
+        kind: "weapon",
+        cost: 3,
+        weight: 2,
+        slot: "2H",
+        text: "对抗亡灵敌人时，攻击掷骰总和额外 +2 点伤害；但必须重投所有结果为 6 的攻击骰。",
+        bonusVs: { weak: "undead", value: 2 },
+        rerollSix: true,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-item-waterskin",
+        name: "水壶",
+        code: "T26",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "饮用后恢复 2 点生命；每层地下城仅可使用一次，可在营地重新灌满（使用后不消耗此牌）。",
+        refillableHeal: 2,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-item-glasgow-thorn",
+        name: "格拉斯戈之刺",
+        code: "L35",
+        kind: "loot",
+        cost: 6,
+        weight: 1,
+        slot: "AS",
+        text: "每层地下城一次，在承受敌方的初始伤害前射出一箭，先对其造成 1d6 点伤害。",
+        preShotPerLevel: true,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-item-cursed-horn",
+        name: "诅咒号角",
+        code: "L36",
+        kind: "loot",
+        cost: 0,
+        weight: 1,
+        slot: "AS",
+        text: "「它太美了！」你必须保留此物品，不得丢弃或出售。",
+        unsellable: true,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-item-olum-strike",
+        name: "欧鲁姆之击",
+        code: "L37",
+        kind: "weapon",
+        cost: 7,
+        weight: 2,
+        slot: "PH",
+        text: "若攻击掷骰结果为 5 或 6 时，每颗这样的骰子对火焰弱点敌人额外造成 3 点伤害。",
+        highDieVs: { weak: "fire", value: 3, faces: [5, 6] },
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-item-olum-ward",
+        name: "欧鲁姆之护",
+        code: "L38",
+        kind: "armor",
+        cost: 5,
+        weight: 3,
+        slot: "OH",
+        text: "敌方的初始伤害与反击伤害均 -1 点；对抗冰霜弱点的敌人时额外再 -1 点。",
+        reduceInitial: 1,
+        reduceCounter: 1,
+        reduceVs: { weak: "ice", initial: 1, counter: 1 },
+        pack: "a5-ember-throne",
+    },
+    /* ---- 冒险扩展包 #6 · 玛莉西亚的藏身处 ---- */
+    {
+        id: "a6-item-raven-staff",
+        name: "乌鸦法杖",
+        code: "T28",
+        kind: "weapon",
+        cost: 2,
+        weight: 1,
+        slot: "2H",
+        text: "每当即将获得中毒标记时，改为失去等量的生命。",
+        poisonToLife: true,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-item-witch-bread",
+        name: "女巫面包",
+        code: "T29",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "弃掉此牌及你所有祝福标记，每弃掉 1 枚祝福标记便获得 1 点能量。",
+        witchesBread: true,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-item-holy-grenade",
+        name: "圣手雷",
+        code: "L40",
+        kind: "loot",
+        cost: 2,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，立即击败任何基础生命 ≤6 的敌人。",
+        holyGrenade: 6,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-item-boots-of-speed",
+        name: "疾行靴",
+        code: "L41",
+        kind: "loot",
+        cost: 3,
+        weight: 1,
+        slot: "AS",
+        text: "每层地下城一次，在遭遇战中你可先手攻击（自动抢先手）。",
+        bootsOfHaste: true,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-item-whip",
+        name: "鞭子",
+        code: "L42",
+        kind: "weapon",
+        cost: 5,
+        weight: 1,
+        slot: "PH",
+        text: "战斗中若掷出对子，可立即再攻击一次（跳过敌人的反击）。",
+        whipExtraAttack: true,
+        pack: "a6-malicia",
+    },
+    /* ---- A7 佐加尔之塔 ---- */
+    {
+        id: "a7-item-seers-blade",
+        name: "先知之刃",
+        code: "L43",
+        kind: "loot",
+        cost: 5,
+        weight: 1,
+        slot: "PH",
+        text: "用先知之刃击败敌人后，可查看敌人牌堆的下一张牌。",
+        seersBladePeek: true,
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-item-shield-of-drain",
+        name: "汲取之盾",
+        code: "L44",
+        kind: "loot",
+        cost: 6,
+        weight: 2,
+        slot: "OH",
+        text: "每层地下城一次，可完全格挡一次初始伤害，并恢复 3 点生命。",
+        drainBlockPerLevel: true,
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-item-cultist-cloak",
+        name: "邪教徒斗篷",
+        code: "L45",
+        kind: "loot",
+        cost: 6,
+        weight: 2,
+        slot: "HD",
+        text: "每层地下城一次，可避开与基础生命 ≤5 的敌人的任何战斗。",
+        cloakAvoidLife: 5,
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-item-helgen-elixir",
+        name: "赫尔根秘药",
+        code: "L46",
+        kind: "loot",
+        cost: 4,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，恢复 3 点生命与 3 点能量，并移除 2 层中毒。",
+        heal: 3,
+        energyGain: 3,
+        curePoison: 2,
+        copies: 2,
+        pack: "a7-zogar-tower",
+    },
+    /* ---- F1 腰包扩展 ---- */
+    {
+        id: "f1-item-life-capsule",
+        name: "生命胶囊",
+        code: "AT9",
+        kind: "loot",
+        cost: 8,
+        weight: 1,
+        slot: "AS",
+        text: "装备期间，你的最大生命 +2 点；或弃掉此牌，掷 2d6 并恢复等量的生命。",
+        lifeCapsule: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-greedy-greatsword",
+        name: "贪婪双手剑",
+        code: "L47",
+        kind: "loot",
+        cost: 4,
+        weight: 3,
+        slot: "2H",
+        text: "可花费 1 枚金币，额外掷一颗骰子加入本次攻击。",
+        greedyStrike: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-souvenir",
+        name: "纪念品",
+        code: "L48",
+        kind: "loot",
+        cost: 2,
+        weight: 1,
+        slot: "AS",
+        text: "只要纪念品在你的物品栏中，你的道德值额外 +2 点。",
+        moralityBonus: 2,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-undead-potion",
+        name: "亡灵药水",
+        code: "L49",
+        kind: "loot",
+        cost: 2,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，二选一：立即消灭任何基础生命 ≤5 的亡灵敌人；或将任意敌人变为亡灵弱点。",
+        undeadPotion: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-talhov-buckler",
+        name: "塔尔霍夫小圆盾",
+        code: "L50",
+        kind: "loot",
+        cost: 4,
+        weight: 2,
+        slot: "OH",
+        text: "敌方的初始伤害 -1 点，攻击掷骰总和额外 +1 点伤害，可与双手武器同时使用。",
+        reduceInitial: 1,
+        attackBonus: 1,
+        withTwoHanded: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-lucky-potion",
+        name: "幸运药水",
+        code: "T38",
+        kind: "loot",
+        cost: 1,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，二选一：在己方攻击时重掷全部骰子；或在敌方攻击时重掷其全部骰子。",
+        luckyPotion: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-fanny-pack",
+        name: "腰包",
+        code: "T39",
+        kind: "loot",
+        cost: 2,
+        weight: 1,
+        slot: "AS",
+        text: "装备后，你可以多携带三件物品，且不影响负重。",
+        freeItemWeight: 3,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-item-magic-acorn",
+        name: "魔法橡果",
+        code: "T40",
+        kind: "loot",
+        cost: 2,
+        weight: 1,
+        slot: "AS",
+        text: "可弃掉此牌，击败除首领外的任何敌人。若保留此牌用于学习技能，则无法获得该敌人的战利品。",
+        magicAcorn: true,
+        pack: "f1-fanny-pack",
+    },
 ];
 
 /* ------------------------------------------------------------------ 敌人 */
 
 export const ENEMIES: EnemyDef[] = [
+    ...S5_ENEMIES,
+    {
+        id: "s2-beasts-burdens-enemy-fire-troll",
+        name: "火焰巨魔",
+        code: "E26",
+        life: 10,
+        damage: 3,
+        armor: 2,
+        weak: "ice",
+        gold: 0,
+        loot: 0,
+        text: "你可以花费 2 份口粮来避免这场战斗，并将其洗回牌堆。",
+        bribe: { rations: 2 },
+        eyes: 2,
+        pack: "s2-beasts-burdens",
+    },
+    {
+        id: "f1-fanny-pack-enemy-morlock",
+        name: "莫洛克",
+        code: "E37",
+        life: 5,
+        damage: 2,
+        armor: 1,
+        weak: "fire",
+        gold: 0,
+        loot: 0,
+        text: "你可以在承受初始伤害之前，弃掉一张火把或消耗一次油灯来直接击败莫洛克。",
+        torchKill: true,
+        eyes: 2,
+        pack: "f1-fanny-pack",
+    },
     {
         id: "base-enemy-goblin",
         name: "哥布林",
@@ -1381,6 +2044,7 @@ export const ENEMIES: EnemyDef[] = [
     },
     {
         id: "base-enemy-lizardling",
+        copies: 2,
         name: "幼蜥蜴人",
         code: "E3",
         life: 1,
@@ -1394,6 +2058,7 @@ export const ENEMIES: EnemyDef[] = [
     },
     {
         id: "base-enemy-winged-serpent",
+        copies: 2,
         name: "翼蛇",
         code: "E4",
         life: 3,
@@ -1420,6 +2085,7 @@ export const ENEMIES: EnemyDef[] = [
     },
     {
         id: "base-enemy-skeleton-archer",
+        copies: 2,
         name: "骷髅弓箭手",
         code: "E6",
         life: 4,
@@ -1538,6 +2204,7 @@ export const ENEMIES: EnemyDef[] = [
     },
     {
         id: "a1-enemy-glenk",
+        copies: 3,
         name: "格伦克",
         code: "E13",
         life: 3,
@@ -1577,6 +2244,80 @@ export const ENEMIES: EnemyDef[] = [
         text: "你可以花费 2 份口粮来避免这场战斗，并将其洗回牌库。",
         bribe: { rations: 2 },
         pack: "a1-despair-lair",
+    },
+    /* ---- A7 佐加尔之塔 ---- */
+    {
+        id: "a7-enemy-umrus",
+        name: "乌姆鲁斯",
+        code: "E31",
+        life: 8,
+        damage: 2,
+        armor: 1,
+        weak: "fire",
+        gold: 1,
+        loot: 0,
+        text: "当乌姆鲁斯成功命中时，你获得 1 层中毒标记。",
+        poisonOnHit: 1,
+        copies: 2,
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-enemy-possessed",
+        name: "被附身者",
+        code: "E32",
+        life: 7,
+        damage: 1,
+        armor: 1,
+        weak: "ice",
+        gold: 1,
+        loot: 0,
+        text: "当被附身者成功命中时，你失去 1 枚祝福标记。",
+        loseBlessing: 1,
+        copies: 3,
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-enemy-skeletal-lord",
+        name: "骸骨领主",
+        code: "E33",
+        life: 11,
+        damage: 3,
+        armor: 1,
+        weak: "undead",
+        gold: 0,
+        loot: 0,
+        text: "击败骸骨领主后，获得等同于你当前道德值数量的祝福标记。",
+        blessingOnKillByMorality: true,
+        pack: "a7-zogar-tower",
+    },
+    /* ---- F1 腰包扩展 ---- */
+    {
+        id: "f1-enemy-assassin",
+        name: "刺客",
+        code: "E34",
+        life: 4,
+        damage: 1,
+        armor: 1,
+        weak: "fire",
+        gold: 1,
+        loot: 0,
+        text: "若作为第二张抽到的伏击卡，刺客造成两次初始伤害。",
+        doubleInitialOnAmbush2: true,
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-enemy-giant-spider",
+        name: "巨型蜘蛛",
+        code: "E35",
+        life: 6,
+        damage: 2,
+        armor: 0,
+        weak: "ice",
+        gold: 0,
+        loot: 0,
+        text: "当巨型蜘蛛成功命中时，你的下一次攻击额外消耗 1 点能量。",
+        attackTaxOnHit: 1,
+        pack: "f1-fanny-pack",
     },
 ];
 
@@ -1872,8 +2613,148 @@ export const BOSSES: EnemyDef[] = [
         loot: 0,
         text: "若冰霜怪造成 3 点或更多伤害，你获得 1 层中毒。",
         poisonIfDamageAt: 3,
-        copies: 3,
+        copies: 4,
         pack: "a4-crystal-cavern",
+    },
+    /* ---- 冒险扩展包 #5 · 余烬王座 ---- */
+    {
+        id: "a5-enemy-fire-elemental",
+        name: "火元素",
+        code: "B8",
+        life: 24,
+        damage: 4,
+        armor: 2,
+        weak: "ice",
+        gold: 3,
+        loot: 0,
+        text: "若火元素造成 8 点或更多伤害，它会摧毁你身体部位所穿戴的装备。",
+        destroyBodyAt: 8,
+        boss: true,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-enemy-lizardman",
+        name: "蜥蜴人",
+        code: "E21",
+        life: 6,
+        damage: 2,
+        armor: 1,
+        weak: "ice",
+        gold: 1,
+        loot: 0,
+        text: "当蜥蜴人成功命中时，你失去 1 点能量。",
+        stealEnergy: 1,
+        copies: 2,
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-enemy-fire-bat",
+        name: "火蝠",
+        code: "E22",
+        life: 4,
+        damage: 1,
+        armor: 0,
+        weak: "ice",
+        gold: 0,
+        loot: 0,
+        text: "当火蝠成功反击时，你获得 2 层中毒。",
+        poisonOnCounter: 2,
+        copies: 3,
+        pack: "a5-ember-throne",
+    },
+    /* ---- 冒险扩展包 #6 · 玛莉西亚的藏身处 ---- */
+    {
+        id: "a6-enemy-malicia",
+        name: "玛莉西亚",
+        code: "B9",
+        life: 20,
+        damage: 4,
+        armor: 2,
+        weak: "undead",
+        gold: 3,
+        loot: 0,
+        text: "玛莉西亚造成的伤害会根据你在道德值轨道上的位置而调整：道德越负，伤害越高。",
+        moralityScaled: true,
+        boss: true,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-enemy-undead-mimic",
+        name: "亡灵宝箱怪",
+        code: "L39",
+        life: 11,
+        damage: 2,
+        armor: 0,
+        weak: "undead",
+        gold: 0,
+        loot: 0,
+        text: "你可以消耗 1 枚祝福标记来避免这场战斗，并将其洗回牌库。",
+        blessingAvoid: true,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-enemy-fallen-priest",
+        name: "堕落祭司",
+        code: "E24",
+        life: 7,
+        damage: 0,
+        armor: 1,
+        weak: "undead",
+        gold: 1,
+        loot: 0,
+        text: "堕落祭司造成的初始伤害额外加上你拥有的祝福标记数量。",
+        extraInitialPerBlessing: true,
+        copies: 2,
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-enemy-fallen-warrior",
+        name: "堕落战士",
+        code: "E23",
+        life: 6,
+        damage: 2,
+        armor: 1,
+        weak: "undead",
+        gold: 1,
+        loot: 0,
+        text: "你可以消耗 1 枚祝福标记来避免这场战斗，并将其洗回牌库；若你击败堕落战士，获得 1 枚祝福标记。",
+        blessingAvoid: true,
+        blessingOnKill: 1,
+        copies: 3,
+        pack: "a6-malicia",
+    },
+    /* ---- A7 佐加尔之塔 ---- */
+    {
+        id: "a7-boss-zogar",
+        name: "佐加尔",
+        code: "B10",
+        life: 24,
+        damage: 4,
+        armor: 2,
+        weak: "none",
+        gold: 4,
+        loot: 0,
+        text: "佐加尔免疫火焰和冰霜攻击。每当佐加尔掷出对子，你失去 2 点能量。",
+        pairEnergyLoss: 2,
+        boss: true,
+        immuneFireIce: true,
+        pack: "a7-zogar-tower",
+    },
+    /* ---- F1 腰包扩展 ---- */
+    {
+        id: "f1-boss-goblin-king",
+        name: "哥布林王",
+        code: "PT39",
+        life: 13,
+        damage: 3,
+        armor: 2,
+        weak: "fire",
+        gold: 0,
+        loot: 0,
+        text: "可通过弃掉总价值 ≥4 的战利品与装备牌来避免这场战斗。",
+        boss: true,
+        miniBoss: true,
+        pack: "f1-fanny-pack",
     },
 ];
 
@@ -1900,6 +2781,7 @@ export const ENEMY_DECK: string[] = [
 ];
 
 export const SKILLS: SkillDef[] = [
+    ...S5_SKILLS,
     {
         id: "base-skill-haggle",
         name: "议价",
@@ -2039,12 +2921,30 @@ export const SKILLS: SkillDef[] = [
         specialty: "mind",
         text: "掷完攻击骰后，可再消耗 1 点能量，重掷全部骰子，但必须接受新结果。",
         pack: "a4-crystal-cavern",
+    },    /* ---- 冒险扩展包 #5 / #6 ---- */
+    {
+        id: "a5-skill-dash",
+        name: "疾行",
+        code: "S20",
+        specialty: "agility",
+        text: "每层地下城一次，消耗能量规避任意一张地下城卡。投掷 1d6 决定能量消耗：1/2 消耗半数能量、3/4 消耗 1 点、5/6 无消耗。",
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a6-skill-life-drain",
+        name: "生命汲取",
+        code: "S21",
+        specialty: "mind",
+        text: "战斗开始前，你可花费 2 点能量，对敌人造成 1d6 点伤害，同时恢复 1d6 点生命。此技能使你无法获得祝福标记。",
+        pack: "a6-malicia",
     },
 ];
 
 /* ------------------------------------------------------------------ 地牢 */
 
 export const DUNGEONS: DungeonDef[] = [
+    ...S5_DUNGEONS,
+    ...D2_DUNGEONS,
     {
         id: "base-dungeon-ambush",
         name: "伏击",
@@ -2125,16 +3025,27 @@ export const DUNGEONS: DungeonDef[] = [
         one: "空地里什么都有可能发生……抽取并结算 1 张剧情卡。",
         two: "空地里什么都有可能发生……抽取并结算 1 张剧情卡。",
     },
+    /* ---- F1 腰包扩展 ---- */
+    {
+        id: "f1-dungeon-trap-trap",
+        name: "陷阱陷阱",
+        code: "E36",
+        kind: "trapTrap",
+        one: "若作为第一张抽取的伏击卡处理，可避开此陷阱，无事发生。",
+        two: "其他情况下失去「1d6 − 1d6」点生命（本作按两颗 d6 的差值结算）。",
+        copies: 2,
+        pack: "f1-fanny-pack",
+    },
 ];
 
 /** 地牢牌堆 14 张 */
 export const DUNGEON_DECK: string[] = [
     "base-dungeon-ambush",
-    "base-dungeon-ambush-2",
-    "base-dungeon-ambush-3",
     "base-dungeon-skirmish",
-    "base-dungeon-skirmish-2",
-    "base-dungeon-skirmish-3",
+    "base-dungeon-skirmish",
+    "base-dungeon-skirmish",
+    "base-dungeon-skirmish",
+    "base-dungeon-skirmish",
     "base-dungeon-treasure",
     "base-dungeon-maze",
     "base-dungeon-mushroom-path",
@@ -2156,6 +3067,8 @@ export const DUNGEON_VARIANTS: Record<string, string | undefined> = {
 /* ------------------------------------------------------------------ 剧情 */
 
 export const STORIES: StoryDef[] = [
+    ...S5_STORIES,
+    ...D2_STORIES,
     {
         id: "base-story-old-woman",
         name: "老妇人",
@@ -2601,6 +3514,274 @@ export const STORIES: StoryDef[] = [
             },
         ],
         pack: "a4-crystal-cavern",
+    },    /* ---- 冒险扩展包 #5 · 余烬王座 ---- */
+    {
+        id: "a5-story-madman",
+        name: "疯人",
+        code: "PT25",
+        eyes: 2,
+        text: "「是我的，全是我的……终于又回到我手里了。」空地阴影里，一个身影低声自语，手中紧抱用布包裹的物件。",
+        choices: [
+            {
+                label: "询问那物件？",
+                desc: "掷 1d6：1/2 他化烟消失、原地出现一名敌人；3/4 瞥见物件，力量充盈；5/6 他递给你一件物品后遁入阴影。",
+                effect: "1/2 抽 1 张随机敌人卡并应对；3/4 获得 2 点能量；5/6 获得 1 张随机战利品",
+            },
+            {
+                label: "不招惹他？",
+                desc: "你避开目光，悄无声息地绕过他，继续前往通道。",
+                effect: "无事发生",
+            },
+        ],
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-story-old-goblin",
+        name: "老哥布林",
+        code: "PT26",
+        eyes: 1,
+        text: "空地中，一位身着萨满装束的老哥布林妇人正费力地把水桶放进井里。",
+        choices: [
+            {
+                label: "帮助老哥布林？",
+                desc: "你上前协助，她惊讶之余递给你一瓶随机药剂。",
+                effect: "获得 1 瓶随机药剂，失去 2 点能量，道德值上升 2 格",
+            },
+            {
+                label: "抢劫老哥布林！",
+                desc: "你轻易制服她，搜走全部财物。",
+                effect: "获得 1 瓶随机药剂与 2 枚金币，道德值下降 2 格",
+            },
+        ],
+        pack: "a5-ember-throne",
+    },
+    {
+        id: "a5-story-pillar-of-flame",
+        name: "火焰之柱",
+        code: "PT27",
+        eyes: 3,
+        text: "你面前立着一根直通洞顶的火柱。出乎意料，它竟开口说话：「我渴望血肉与骨骼。填满我，你将得到奖赏。」",
+        choices: [
+            {
+                label: "向火中投祭？",
+                desc: "你搬来一具已击败的敌人尸体，抛入烈焰；火柱发出满足的低吟。",
+                effect: "弃掉 1 张已击败敌人的敌人牌，抽等同于该卡金币奖励数的战利品，失去 1 点能量（自动选奖励最多的一张）",
+            },
+            {
+                label: "不理会脑中的声音？",
+                desc: "你假装什么也没听见，径直离去。",
+                effect: "无事发生",
+            },
+        ],
+        pack: "a5-ember-throne",
+    },
+    /* ---- 冒险扩展包 #6 · 玛莉西亚的藏身处 ---- */
+    {
+        id: "a6-story-caged-man",
+        name: "笼中之人",
+        code: "PT30",
+        eyes: 1,
+        text: "空地天花板悬着一只笼子，笼里老人在寒风中呜咽；他抬头艰难开口：「请发发慈悲。」",
+        choices: [
+            {
+                label: "释放他？",
+                desc: "你耗费大量时间与精力打开笼子，老人感激道谢，奔向阴影消失。",
+                effect: "失去 2 点能量，道德值上升 2 格",
+            },
+            {
+                label: "杀了他？",
+                desc: "老人未及反应，你迅速精准地刺穿笼栏，当场结果他。",
+                effect: "获得 1 瓶药剂，道德值下降 2 格",
+            },
+        ],
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-story-steep-slope",
+        name: "险峻陡坡",
+        code: "PT28",
+        eyes: 1,
+        text: "空地前是嶙峋巨石堆成的陡坡，顶端隐有微光闪烁。「上面或许有好东西」，你暗想……",
+        choices: [
+            {
+                label: "攀爬巨石？",
+                desc: "可重复尝试直至掷出 6 点：1 失去层数+2 生命；2/3 失去 1 点能量；4/5 获得 1 金币；6 登顶获得等同层数的金币、1 张战利品与 1 张药剂。随时可以收手。",
+                effect: "反复掷 1d6 攀爬，直到登顶或主动收手",
+            },
+            {
+                label: "转身离开？",
+                desc: "你深知风险，放弃攀登。",
+                effect: "无事发生",
+            },
+        ],
+        pack: "a6-malicia",
+    },
+    {
+        id: "a6-story-winged-statue",
+        name: "展翼雕像",
+        code: "PT29",
+        eyes: 2,
+        text: "空地中央高耸一座天使大理石像。你靠近时，她双眼发光，未启唇却发声：「你的行为已被注视。」",
+        choices: [
+            {
+                label: "按当前道德值对照效果",
+                desc: "-5/-4 失去所有祝福与等同层数的生命；-3/-2 弃掉 1 件物品并失去 1 点能量；-1/0/1 无事；2/3 获得等同层数的祝福与 1 点能量；4/5 从战利品牌堆任选 1 张并洗牌。",
+                effect: "按当前道德值所在区间执行对应效果",
+            },
+        ],
+        pack: "a6-malicia",
+    },
+    /* ---- A7 佐加尔之塔 ---- */
+    {
+        id: "a7-story-trapped-white-deer",
+        name: "受困白鹿",
+        code: "PT36",
+        eyes: 2,
+        text: "你听见动物哀鸣，只见空地上白鹿后腿卡于石缝中。它注意到你后僵住不动。",
+        choices: [
+            {
+                label: "放走白鹿",
+                desc: "你缓步靠近，抚其额头使其平静，协助脱困。鹿腿受伤但可愈，获自由后跃入黑暗。",
+                effect: "道德值上升 2 格，获得 1 枚祝福标记",
+            },
+            {
+                label: "宰来开宴",
+                desc: "你迅速了结受惊的鹿，准备盛宴。",
+                effect: "获得 3 点生命与 2 点能量，道德值下降 2 格",
+            },
+        ],
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-story-the-wicked",
+        name: "邪恶者",
+        code: "PT34",
+        eyes: 1,
+        text: "空地中遇黑影。你握武器时，对方抬手示和平。保持距离时它说：「承载垂死神灵的祝福必是重负，我愿替你承担。」",
+        choices: [
+            {
+                label: "出售 1 枚祝福（换金币）",
+                desc: "1 枚祝福换 2 枚金币。",
+                effect: "失去 1 枚祝福标记，获得 2 枚金币",
+            },
+            {
+                label: "出售 1 枚祝福（换口粮）",
+                desc: "1 枚祝福换 1 份口粮。",
+                effect: "失去 1 枚祝福标记，获得 1 份口粮",
+            },
+            {
+                label: "出售 2 枚祝福",
+                desc: "2 枚祝福换 1 瓶药剂。",
+                effect: "失去 2 枚祝福标记，获得 1 瓶药剂",
+            },
+            {
+                label: "转身离去",
+                desc: "你深知不应与黑暗存在交易，直接离开。",
+                effect: "无事发生",
+            },
+        ],
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-story-humble-hut",
+        name: "简陋小屋",
+        code: "PT35",
+        eyes: 1,
+        text: "空地中有一间简陋小屋和看似火坑的痕迹。近看发现一具尸体与散落的骨头。此时屋内传来动静。",
+        choices: [
+            {
+                label: "正面突袭",
+                desc: "你冲入小屋突袭敌人。",
+                effect: "抽 1 张敌人卡并先手攻击，忽略其初始伤害；敌人生命额外 +地下城等级。胜利后额外获得 1 张战利品卡与 3 枚金币",
+            },
+            {
+                label: "悄悄绕行",
+                desc: "你花费时间缓慢绕过空地边缘的嶙峋岩石，找到通道逃离。",
+                effect: "失去 1 点能量",
+            },
+        ],
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-story-old-rope-bridge",
+        name: "旧索桥",
+        code: "PT37",
+        eyes: 2,
+        text: "空地横亘巨大裂谷，唯有一条破旧索桥可通过。细看怀疑其能否承重。",
+        choices: [
+            {
+                label: "轻装过桥",
+                desc: "你清点物品并弃置部分，从而顺利过桥。",
+                effect: "从背包移除物品使负重 ≤8 点，弃置这些物品",
+            },
+            {
+                label: "强行试探",
+                desc: "你负重 >8 点时尝试过桥。将至对岸时绳索断裂，坠落中抓住边缘勉强爬回。",
+                effect: "失去 2 点生命与 1 点能量",
+            },
+        ],
+        pack: "a7-zogar-tower",
+    },
+    {
+        id: "a7-story-bone-pile",
+        name: "骨堆",
+        code: "PT38",
+        eyes: 3,
+        text: "空地中央是一座由骨头垒成的巨大骨堆，显然有人或某物刻意为之。",
+        choices: [
+            {
+                label: "翻找骨堆",
+                desc: "你花费时间搜查骨堆寻找有价值之物，但会破坏结构。",
+                effect: "获得 1 瓶药剂与 2 枚金币，但消耗 1 点能量，道德值下降 1 格",
+            },
+            {
+                label: "无视骨堆",
+                desc: "直觉告诉你别碰它。",
+                effect: "道德值上升 2 格",
+            },
+        ],
+        pack: "a7-zogar-tower",
+    },
+    /* ---- F1 腰包扩展 ---- */
+    {
+        id: "f1-boss-goblin-king",
+        name: "哥布林王",
+        code: "PT39",
+        eyes: 4,
+        text: "哥布林王横在路中，挥舞着巨大的棍棒。它贪婪地盯着你的战利品与装备。",
+        choices: [
+            {
+                label: "迎战哥布林王",
+                desc: "正面挑战这位小型首领。",
+                effect: "与哥布林王战斗（13 生命 / 3 伤害 / 2 护甲，火焰弱点）",
+            },
+            {
+                label: "献上买路财",
+                desc: "弃掉总价值 ≥4 的战利品与装备牌，换它放行。",
+                effect: "从背包与已装备中自动弃置总价值 ≥4 的战利品与装备牌；不足 4 点则无法避战",
+            },
+        ],
+        pack: "f1-fanny-pack",
+    },
+    {
+        id: "f1-story-magic-mirror",
+        name: "魔镜",
+        code: "PT40",
+        eyes: 3,
+        text: "当你靠近空地，看见对面有人迎面而来。旋即发现那是一面覆盖整墙的巨镜。你伸手触碰，手掌竟穿了进去。",
+        choices: [
+            {
+                label: "踏入镜中",
+                desc: "你缓缓穿过镜面，一阵怪风拂身。掷 1d6 并按结果执行：1–2 穿过镜面后与敌人对峙，抽取并结算一张敌人卡；3–4 穿过镜面后感觉身体稍变大，最大负重上限 +1 点；5–6 弃置地下城牌堆接下来的 4 张牌（不可查看）。",
+                effect: "掷 1d6 决定结果",
+            },
+            {
+                label: "无视镜面",
+                desc: "你攀过嶙峋乱石找到出口。",
+                effect: "失去 1 点能量",
+            },
+        ],
+        pack: "f1-fanny-pack",
     },
 ];
 
@@ -2712,6 +3893,7 @@ export interface EnvironmentDef {
 }
 
 export const ENVIRONMENTS: EnvironmentDef[] = [
+    ...S5_ENVIRONMENTS,
     {
         id: "s3-env-swampland",
         name: "沼泽地",
@@ -2817,6 +3999,37 @@ export interface FollowerDef {
 }
 
 export const FOLLOWERS: FollowerDef[] = [
+    /* ---- S5 倈儒扩展：三位随从 ---- */
+    {
+        id: "s5-follower-david",
+        name: "大卫·加拉哈德",
+        code: "MHM1",
+        morale: 1,
+        cost: 1,
+        text: "无论你是否愿意，大卫·加拉哈德都会在敌人进行初始攻击前，用他的弹弓对其造成 1 点伤害。",
+        penalty: "每当你受到 6 点或更多伤害时，大卫·加拉哈德失去 1 点士气。",
+        pack: "s5-liuru",
+    },
+    {
+        id: "s5-follower-grall",
+        name: "海盗格拉尔",
+        code: "MHM2",
+        morale: 4,
+        cost: 2,
+        text: "格拉尔会替你战斗（遵循角色的战斗规则）。若你带着 11 枚或更多金币抵达营地，需投掷 1d6：结果为 1 时他会抢劫你。",
+        penalty: "每当你花费金币时，格拉尔失去 1 点士气。",
+        pack: "s5-liuru",
+    },
+    {
+        id: "s5-follower-rim",
+        name: "魅魔莉姆",
+        code: "MHM3",
+        morale: 3,
+        cost: 2,
+        text: "你可以花费 2 金币送她礼物来获得好感（♥）。好感度达到 3♥ 时，你受到致命一击时她会替你挡下并死去（整局仅一次）。在营地可消耗 1 点体力获得 2 点生命。",
+        penalty: "莉姆没有士气值，不会离开你，除非你主动赶走她。",
+        pack: "s5-liuru",
+    },
     {
         id: "s4-follower-boko",
         name: "博科",
@@ -2932,6 +4145,7 @@ export const WEAKNESS_META: Record<Weakness, { label: string; color: string }> =
     undead: { label: "亡灵", color: "#a855f7" },
     fire: { label: "火焰", color: "#f59e0b" },
     ice: { label: "冰霜", color: "#22d3ee" },
+    none: { label: "无", color: "#94a3b8" },
 };
 
 export const SLOT_META: Record<Slot, { label: string; short: string }> = {

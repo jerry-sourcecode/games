@@ -1,6 +1,7 @@
-import { computed, ref } from "vue";
-import { defineStore } from "pinia";
+import { computed, markRaw, ref, shallowRef } from "vue";
+import { acceptHMRUpdate, defineStore } from "pinia";
 import { shuffle } from "@/utils/utils";
+import { mulberry32, randomSeed } from "./rng";
 import {
     describeCard,
     ENEMY_TOTAL,
@@ -20,7 +21,7 @@ import {
     toEnemy,
     validatePlay,
 } from "./engine";
-import { useRegicideRecord } from "../data/regicideRecord";
+import { useRegicideRecord, type RegicideRecord } from "../data/regicideRecord";
 import type { Card, Enemy, Grade, LogEntry, LogTone, Phase } from "./types";
 
 const SAVE_KEY = "regicide:save";
@@ -49,6 +50,28 @@ interface SavedState {
     startedAt: number;
 }
 
+/** 一帧回放所需的完整局面（去掉存档元信息） */
+type RegicideState = Omit<SavedState, "version" | "savedAt">;
+
+/** 一局里的一个玩家操作。回放只保存 seed + 这些操作，重建时逐步重演 */
+export type RegicideAction =
+    | { t: "play"; ids: string[] }
+    | { t: "defend"; ids: string[] }
+    | { t: "flip" };
+
+/** 回放的一帧：操作描述 + 完整局面（markRaw 避免深度代理） */
+export interface RegicideReplayFrame {
+    label: string;
+    state: RegicideState;
+}
+
+/** 回放数据：seed + 行动序列 */
+export interface RegicideReplayV2 {
+    version: 1;
+    seed: number;
+    actions: RegicideAction[];
+}
+
 export const useRegicideGame = defineStore("regicideGame", () => {
     const turn = ref(1);
     const phase = ref<Phase>("play");
@@ -69,6 +92,22 @@ export const useRegicideGame = defineStore("regicideGame", () => {
     const defenseSelected = ref<string[]>([]);
 
     let logId = 0;
+
+    /* ---- 回放：seed + 行动序列 ---- */
+    /** 本局随机种子；回放时用同一 seed 重建牌堆与皇室队列 */
+    const seed = ref(0);
+    const actions = ref<RegicideAction[]>([]);
+    /** 回放模式：只读驱动局面，禁交互、不写存档、不写战绩 */
+    const replayMode = ref(false);
+    /** 回放帧缓存：只在重建时整体写入、之后只读 */
+    const replayFrames = shallowRef<RegicideReplayFrame[]>([]);
+    const replayIndex = ref(0);
+    /** 刚写入的战绩引用，供结算弹窗「保存本局回放」补写 replayV2 */
+    const lastRecord = shallowRef<RegicideRecord | null>(null);
+    /** 重建期间：操作只写回放帧，不写 actions */
+    let rebuildingFrames = false;
+    /** 当前对局消费的随机源，newGame 时按 seed 初始化 */
+    let rng: () => number = Math.random;
 
     const finished = computed(() => phase.value === "won" || phase.value === "lost");
     const bossName = computed(() =>
@@ -142,7 +181,7 @@ export const useRegicideGame = defineStore("regicideGame", () => {
     /** ♥ 治疗：洗混弃牌堆，随机抽若干张压到摸牌堆底部 */
     function recycle(count: number) {
         if (count <= 0 || discard.value.length === 0) return;
-        const pool = shuffle([...discard.value]).slice(0, count);
+        const pool = shuffle([...discard.value], rng).slice(0, count);
         const ids = new Set(pool.map((card) => card.id));
         discard.value = discard.value.filter((card) => !ids.has(card.id));
         drawPile.value.push(...pool);
@@ -151,9 +190,16 @@ export const useRegicideGame = defineStore("regicideGame", () => {
 
     /* ---------- 开局 / 存档 ---------- */
 
-    function newGame() {
-        const deck = buildDeck();
-        enemyQueue.value = buildEnemyQueue();
+    function newGame(fixedSeed?: number) {
+        seed.value = fixedSeed ?? randomSeed();
+        rng = mulberry32(seed.value);
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        actions.value = [];
+        lastRecord.value = null;
+        const deck = buildDeck(rng);
+        enemyQueue.value = buildEnemyQueue(rng);
         hand.value = deck.splice(0, START_HAND);
         drawPile.value = deck;
         discard.value = [];
@@ -176,31 +222,61 @@ export const useRegicideGame = defineStore("regicideGame", () => {
             `战斗开始：${enemyName(first.suit, first.royal)}（${first.maxHp} 血 · 攻击 ${first.attack}）`,
             "info",
         );
-        save();
+        if (!rebuildingFrames) save();
+    }
+
+    /** 抓取可回放的完整局面（数组与敌人对象都克隆一份，避免后续修改污染帧数据） */
+    function captureState(): RegicideState {
+        return {
+            turn: turn.value,
+            phase: phase.value,
+            hand: [...hand.value],
+            drawPile: [...drawPile.value],
+            discard: [...discard.value],
+            enemyQueue: [...enemyQueue.value],
+            enemy: enemy.value ? { ...enemy.value } : null,
+            shield: shield.value,
+            required: required.value,
+            flips: flips.value,
+            defeated: [...defeated.value],
+            converted: converted.value,
+            log: [...log.value],
+            startedAt: startedAt.value,
+        };
+    }
+
+    /** 把某一帧的局面写回 store */
+    function applyState(state: RegicideState) {
+        turn.value = state.turn;
+        phase.value = state.phase;
+        hand.value = [...state.hand];
+        drawPile.value = [...state.drawPile];
+        discard.value = [...state.discard];
+        enemyQueue.value = [...state.enemyQueue];
+        enemy.value = state.enemy ? { ...state.enemy } : null;
+        shield.value = state.shield;
+        required.value = state.required;
+        flips.value = state.flips;
+        defeated.value = [...state.defeated];
+        converted.value = state.converted;
+        log.value = [...state.log];
+        startedAt.value = state.startedAt;
+        logId = log.value.reduce((max, item) => Math.max(max, item.id + 1), 0);
+        selected.value = [];
+        defenseSelected.value = [];
     }
 
     function snapshot(): SavedState {
         return {
             version: SAVE_VERSION,
             savedAt: Date.now(),
-            turn: turn.value,
-            phase: phase.value,
-            hand: hand.value,
-            drawPile: drawPile.value,
-            discard: discard.value,
-            enemyQueue: enemyQueue.value,
-            enemy: enemy.value,
-            shield: shield.value,
-            required: required.value,
-            flips: flips.value,
-            defeated: defeated.value,
-            converted: converted.value,
-            log: log.value,
-            startedAt: startedAt.value,
+            ...captureState(),
         };
     }
 
     function save() {
+        // 回放模式：局面由回放驱动，绝不写真实存档
+        if (replayMode.value) return;
         if (finished.value) return;
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot()));
@@ -233,23 +309,26 @@ export const useRegicideGame = defineStore("regicideGame", () => {
             const data = JSON.parse(raw) as SavedState;
             if (data.version !== SAVE_VERSION || !data.enemy) return false;
 
-            turn.value = data.turn ?? 1;
-            phase.value = data.phase === "defend" ? "defend" : "play";
-            hand.value = data.hand ?? [];
-            drawPile.value = data.drawPile ?? [];
-            discard.value = data.discard ?? [];
-            enemyQueue.value = data.enemyQueue ?? [];
-            enemy.value = data.enemy;
-            shield.value = data.shield ?? 0;
-            required.value = data.required ?? 0;
-            flips.value = data.flips ?? JESTER_FLIPS;
-            defeated.value = data.defeated ?? [];
-            converted.value = data.converted ?? 0;
-            log.value = data.log ?? [];
-            startedAt.value = data.startedAt ?? Date.now();
-            logId = log.value.reduce((max, item) => Math.max(max, item.id + 1), 0);
-            selected.value = [];
-            defenseSelected.value = [];
+            // 从回放/设置页恢复真实对局时，确保退出回放状态
+            replayMode.value = false;
+            replayFrames.value = [];
+            replayIndex.value = 0;
+            applyState({
+                turn: data.turn ?? 1,
+                phase: data.phase === "defend" ? "defend" : "play",
+                hand: data.hand ?? [],
+                drawPile: data.drawPile ?? [],
+                discard: data.discard ?? [],
+                enemyQueue: data.enemyQueue ?? [],
+                enemy: data.enemy,
+                shield: data.shield ?? 0,
+                required: data.required ?? 0,
+                flips: data.flips ?? JESTER_FLIPS,
+                defeated: data.defeated ?? [],
+                converted: data.converted ?? 0,
+                log: data.log ?? [],
+                startedAt: data.startedAt ?? Date.now(),
+            });
             return true;
         } catch {
             return false;
@@ -284,7 +363,8 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         selected.value = [];
     }
 
-    function confirmPlay() {
+    /** 执行一次出牌（前置：play 阶段且选中的牌合法）；只改局面，不记录操作 */
+    function performPlay() {
         if (phase.value !== "play") return;
         const current = enemy.value;
         const info = preview.value;
@@ -362,6 +442,19 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         beginDefense();
     }
 
+    function confirmPlay() {
+        if (phase.value !== "play") return;
+        const info = preview.value;
+        if (!info.legal) return;
+        const action: RegicideAction = {
+            t: "play",
+            ids: info.cards.map((card) => card.id),
+        };
+        const label = `出牌 ${describeCards(info.cards)}`;
+        performPlay();
+        afterAction(action, label);
+    }
+
     /* ---------- 结算 ---------- */
 
     function nextEnemy() {
@@ -370,8 +463,10 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         shield.value = 0;
         if (enemyQueue.value.length === 0) {
             phase.value = "won";
-            clearSave();
-            recordResult("won");
+            if (!replayMode.value) {
+                clearSave();
+                recordResult("won");
+            }
             return;
         }
         const next = toEnemy(enemyQueue.value.shift()!);
@@ -426,8 +521,9 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         defenseSelected.value = [];
     }
 
-    function confirmDefense() {
-        if (!defenseReady.value) return;
+    /** 执行一次抵挡弃牌（前置：defenseReady） */
+    function performDefense(): boolean {
+        if (!defenseReady.value) return false;
         const cards = defenseCards.value;
         const ids = new Set(cards.map((card) => card.id));
         hand.value = hand.value.filter((card) => !ids.has(card.id));
@@ -441,6 +537,19 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         defenseSelected.value = [];
         required.value = 0;
         endTurn();
+        return true;
+    }
+
+    function confirmDefense() {
+        if (!defenseReady.value) return;
+        const cards = defenseCards.value;
+        const action: RegicideAction = {
+            t: "defend",
+            ids: cards.map((card) => card.id),
+        };
+        const label = `抵挡 ${describeCards(cards)}`;
+        performDefense();
+        afterAction(action, label);
     }
 
     function endTurn() {
@@ -463,8 +572,9 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         save();
     }
 
-    function flipJester() {
-        if (!canFlip.value) return;
+    /** 执行一次翻小丑重抽（前置：canFlip） */
+    function performFlip(): boolean {
+        if (!canFlip.value) return false;
         flips.value -= 1;
         const used = hand.value.length;
         if (used > 0) {
@@ -484,27 +594,36 @@ export const useRegicideGame = defineStore("regicideGame", () => {
             } else {
                 pushLog(`重抽后仍然无法抵挡 ${required.value} 点反击`, "bad");
                 lose();
-                return;
+                return true;
             }
         }
         save();
+        return true;
+    }
+
+    function flipJester() {
+        if (!canFlip.value) return;
+        performFlip();
+        afterAction({ t: "flip" }, "翻小丑重抽");
     }
 
     function lose() {
         if (phase.value === "won" || phase.value === "lost") return;
         phase.value = "lost";
+        if (replayMode.value) return;
         clearSave();
         recordResult("lost");
     }
 
-    /** 对局结束时写一条战绩 */
+    /** 对局结束时写一条战绩；回放期间跳过 */
     function recordResult(result: "won" | "lost") {
+        if (replayMode.value) return;
         const lastDefeated = defeated.value[defeated.value.length - 1];
         const bossCard =
             result === "lost"
                 ? enemy.value?.card ?? lastDefeated
                 : lastDefeated;
-        useRegicideRecord().add({
+        lastRecord.value = useRegicideRecord().add({
             id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
             time: Date.now(),
             result,
@@ -516,8 +635,156 @@ export const useRegicideGame = defineStore("regicideGame", () => {
             boss: bossCard
                 ? enemyName(bossCard.suit, bossCard.rank as RoyalRank)
                 : "—",
-            log: [...log.value],
+            // 旧版文字战报不再写入新记录；老记录仍只读可看
+            log: undefined,
         });
+    }
+
+    /* ------------------------------------------------------------ 回放 */
+
+    /** 写入一帧回放画面（state 已克隆，markRaw 避免深度代理） */
+    function pushReplayFrame(label: string) {
+        replayFrames.value.push(markRaw({ label, state: captureState() }));
+    }
+
+    /** 玩家操作完成：重建时写入回放帧，正常对局时记录操作 */
+    function afterAction(action: RegicideAction, label: string) {
+        if (rebuildingFrames) {
+            pushReplayFrame(label);
+        } else if (!replayMode.value) {
+            actions.value.push(action);
+        }
+    }
+
+    /** 根据操作与当前手牌拼出这一步的简短描述（需在操作执行前调用） */
+    function replayActionLabel(action: RegicideAction): string {
+        if (action.t === "play") {
+            return `出牌 ${describeCards(pickFrom(hand.value, action.ids))}`;
+        }
+        if (action.t === "defend") {
+            return `抵挡 ${describeCards(pickFrom(hand.value, action.ids))}`;
+        }
+        return "翻小丑重抽";
+    }
+
+    /** 重建时执行一步操作；失败返回 false 中止重建 */
+    function applyReplayAction(action: RegicideAction): boolean {
+        if (action.t === "play") {
+            selected.value = [...action.ids];
+            if (!preview.value.legal) {
+                selected.value = [];
+                return false;
+            }
+            performPlay();
+            return true;
+        }
+        if (action.t === "defend") {
+            defenseSelected.value = [...action.ids];
+            if (!defenseReady.value) {
+                defenseSelected.value = [];
+                return false;
+            }
+            return performDefense();
+        }
+        return performFlip();
+    }
+
+    /**
+     * 从一份回放数据重建所有帧。全程 replayMode=true：禁交互、不写存档、不写战绩。
+     */
+    function rebuildReplay(replay: RegicideReplayV2): boolean {
+        if (replay.version !== 1) return false;
+        replayMode.value = true;
+        replayIndex.value = 0;
+        rebuildingFrames = true;
+        newGame(replay.seed); // newGame 内部会置 replayMode=false、清 actions
+        replayMode.value = true;
+        rebuildingFrames = false;
+        // 开局帧
+        replayFrames.value = [
+            markRaw({ label: "开局", state: captureState() }),
+        ];
+        for (const action of replay.actions) {
+            rebuildingFrames = true;
+            const label = replayActionLabel(action);
+            const ok = applyReplayAction(action);
+            if (ok) pushReplayFrame(label);
+            rebuildingFrames = false;
+            if (!ok) break; // 单步失败：保留此前帧，中止后续
+        }
+        // 回放从第一帧（开局）开始展示，而不是直接跳到终局帧
+        const first = replayFrames.value[0];
+        if (first) {
+            replayIndex.value = 0;
+            applyState(first.state);
+        }
+        if (!replayFrames.value.length) replayMode.value = false;
+        return replayFrames.value.length > 0;
+    }
+
+    /** 跳到某一帧并把局面渲染出来 */
+    function showReplayFrame(index: number) {
+        if (!replayFrames.value.length) return;
+        const i = Math.max(0, Math.min(index, replayFrames.value.length - 1));
+        replayIndex.value = i;
+        applyState(replayFrames.value[i]!.state);
+    }
+
+    /** 复位到未开局状态（不动存档）：退出回放、从结算返回主页时用，避免残留终局局面 */
+    function resetToSetup() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        turn.value = 1;
+        phase.value = "play";
+        hand.value = [];
+        drawPile.value = [];
+        discard.value = [];
+        enemyQueue.value = [];
+        enemy.value = null;
+        shield.value = 0;
+        required.value = 0;
+        flips.value = JESTER_FLIPS;
+        defeated.value = [];
+        converted.value = 0;
+        log.value = [];
+        logId = 0;
+        startedAt.value = 0;
+        selected.value = [];
+        defenseSelected.value = [];
+        actions.value = [];
+        seed.value = 0;
+        lastRecord.value = null;
+    }
+
+    /** 退出回放：清标记与帧并复位局面，避免残留终局状态在退出后弹出结算 */
+    function exitReplay() {
+        resetToSetup();
+    }
+
+    /** 导出当前对局的回放数据（seed + actions） */
+    function exportReplay(): RegicideReplayV2 {
+        return {
+            version: 1,
+            seed: seed.value,
+            actions: actions.value.map((action): RegicideAction => {
+                if (action.t === "play") {
+                    return { t: "play", ids: [...action.ids] };
+                }
+                if (action.t === "defend") {
+                    return { t: "defend", ids: [...action.ids] };
+                }
+                return { t: "flip" };
+            }),
+        };
+    }
+
+    /** 结算弹窗里点「保存本局回放」：把 seed+actions 补写进刚生成的战绩 */
+    function saveReplayToLastRecord(): boolean {
+        const target = lastRecord.value;
+        if (!target || !actions.value.length) return false;
+        target.replayV2 = exportReplay();
+        return true;
     }
 
     return {
@@ -550,6 +817,12 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         defenseReady,
         defenseShort,
         handTotal,
+        seed,
+        actions,
+        replayMode,
+        replayFrames,
+        replayIndex,
+        lastRecord,
         newGame,
         hasSave,
         load,
@@ -561,5 +834,15 @@ export const useRegicideGame = defineStore("regicideGame", () => {
         clearDefense,
         confirmDefense,
         flipJester,
+        rebuildReplay,
+        showReplayFrame,
+        exitReplay,
+        resetToSetup,
+        exportReplay,
+        saveReplayToLastRecord,
     };
 });
+
+if (import.meta.hot) {
+    import.meta.hot.accept(acceptHMRUpdate(useRegicideGame, import.meta.hot));
+}

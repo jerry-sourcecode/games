@@ -17,12 +17,14 @@ export interface GameAuthor {
   links?: GameAuthorLink[]
 }
 
-/** 玩法说明里的分页（模组 / 章节） */
+/** 玩法说明里的分页（分组 / 扩展包 / 章节） */
 export interface GameplaySection {
   id: string
   label: string
-  /** Markdown 文本 */
-  markdown: string
+  /** Markdown 文本；带 children 的分组可省略，作为分组默认页时展示 */
+  markdown?: string
+  /** 二级分组的子 Tab；存在时该分页先作为一级分组渲染，组内再切子 Tab */
+  children?: GameplaySection[]
 }
 
 export interface GameDetail {

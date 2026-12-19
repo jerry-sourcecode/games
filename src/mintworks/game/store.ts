@@ -1,6 +1,7 @@
-import { computed, ref } from "vue";
-import { defineStore } from "pinia";
+import { computed, markRaw, ref, shallowRef } from "vue";
+import { acceptHMRUpdate, defineStore } from "pinia";
 import { shuffle } from "@/utils/utils";
+import { mulberry32, randomSeed } from "./rng";
 import {
     ADVANCED_LOCATION_CHOICES,
     PLANS,
@@ -10,7 +11,7 @@ import {
     planDef,
     type AiId,
 } from "../data/cards";
-import { useMintRecord } from "../data/record";
+import { useMintRecord, type MintRecord } from "../data/record";
 import {
     DEFAULT_DIFFICULTY,
     MINT_TOTAL,
@@ -50,11 +51,34 @@ const MAX_LOG = 320;
 let logId = 0;
 let uidSeq = 0;
 
+/**
+ * 卡牌 uid 用对局内自增序号生成（newGame 时清零），
+ * 这样同一 seed 重建时每张卡的 uid 与原局完全一致，回放里的选牌操作才能对上。
+ */
 function mkUid() {
     uidSeq += 1;
-    return `${Date.now().toString(36)}-${uidSeq.toString(36)}-${Math.random()
-        .toString(36)
-        .slice(2, 6)}`;
+    return `c${uidSeq.toString(36)}`;
+}
+
+/** 一局里的一个玩家操作。AI 回合是确定性的，回放只需保存玩家的放置/跳过 */
+export type MintAction =
+    | { t: "place"; no: number; choices: PlaceChoices }
+    | { t: "pass" };
+
+/** 回放的一帧：操作描述 + 完整局面（markRaw 避免深度代理） */
+export interface MintReplayFrame {
+    label: string;
+    state: MintState;
+}
+
+/** 回放数据：seed + 开局设置 + 玩家行动序列 */
+export interface MintReplayV2 {
+    version: 1;
+    seed: number;
+    persona: AiId;
+    advancedNo: number | null;
+    difficulty: DifficultyId;
+    actions: MintAction[];
 }
 
 function emptyState(): MintState {
@@ -95,6 +119,22 @@ function clamp(value: number, min: number, max: number) {
 export const useMintGame = defineStore("mintGame", () => {
     const state = ref<MintState>(emptyState());
     const record = useMintRecord();
+
+    /* ---- 回放：seed + 行动序列 ---- */
+    /** 本局随机种子；回放时用同一 seed 重建牌堆 */
+    const seed = ref(0);
+    const actions = ref<MintAction[]>([]);
+    /** 回放模式：只读驱动局面，禁交互、不写存档、不写战绩 */
+    const replayMode = ref(false);
+    /** 回放帧缓存：只在重建时整体写入、之后只读 */
+    const replayFrames = shallowRef<MintReplayFrame[]>([]);
+    const replayIndex = ref(0);
+    /** 刚写入的战绩引用，供结算弹窗「保存本局回放」补写 replayV2 */
+    const lastRecord = shallowRef<MintRecord | null>(null);
+    /** 重建期间：操作只写回放帧，不写 actions */
+    let rebuildingFrames = false;
+    /** 当前对局消费的随机源，newGame 时按 seed 初始化 */
+    let rng: () => number = Math.random;
 
     /* ---------- 基础派生 ---------- */
 
@@ -173,11 +213,11 @@ export const useMintGame = defineStore("mintGame", () => {
         const aiMints = aiInfinite.value ? 0 : state.value.ai.mints;
         return clamp(
             MINT_TOTAL -
-                state.value.player.mints -
-                aiMints -
-                slotMints -
-                onCards -
-                state.value.burned,
+            state.value.player.mints -
+            aiMints -
+            slotMints -
+            onCards -
+            state.value.burned,
             0,
             MINT_TOTAL,
         );
@@ -256,6 +296,8 @@ export const useMintGame = defineStore("mintGame", () => {
     }
 
     function save() {
+        // 回放模式：局面由回放驱动，绝不写真实存档
+        if (replayMode.value) return;
         if (
             state.value.phase === "ended" ||
             state.value.phase === "setup"
@@ -292,6 +334,10 @@ export const useMintGame = defineStore("mintGame", () => {
             const data = JSON.parse(raw) as MintState;
             if (data.version !== SAVE_VERSION) return false;
             if (data.phase !== "development") return false;
+            // 从回放/设置页恢复真实对局时，确保退出回放状态
+            replayMode.value = false;
+            replayFrames.value = [];
+            replayIndex.value = 0;
             state.value = data;
             state.value.turn = data.turn === "ai" ? "ai" : "player";
             state.value.difficulty = findDifficulty(data.difficulty).id;
@@ -327,17 +373,26 @@ export const useMintGame = defineStore("mintGame", () => {
         personaId: AiId,
         advancedNo: number | null = null,
         difficultyId: DifficultyId = DEFAULT_DIFFICULTY,
+        fixedSeed?: number,
     ) {
+        seed.value = fixedSeed ?? randomSeed();
+        rng = mulberry32(seed.value);
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        actions.value = [];
+        lastRecord.value = null;
+        uidSeq = 0;
         const ai = aiDef(personaId);
         const difficulty = findDifficulty(difficultyId);
         const advanced =
             advancedNo !== null &&
-            ADVANCED_LOCATION_CHOICES.includes(advancedNo)
+                ADVANCED_LOCATION_CHOICES.includes(advancedNo)
                 ? advancedNo
                 : null;
 
         const deck = PLANS.map((plan) => makeCard(plan.no));
-        shuffle(deck);
+        shuffle(deck, rng);
         const supply = deck.splice(0, SOLO_SUPPLY_SIZE);
 
         // 难度预置：从牌堆顶拿若干张计划卡（未建成）与建筑卡（已建成）
@@ -411,8 +466,7 @@ export const useMintGame = defineStore("mintGame", () => {
         };
         logId = 0;
         pushLog(
-            `第 1 轮开始（难度：${difficulty.name}）：你（${playerMints} 薄荷）对阵 ${
-                ai.name
+            `第 1 轮开始（难度：${difficulty.name}）：你（${playerMints} 薄荷）对阵 ${ai.name
             }（${aiInfinite.value ? "∞" : aiMints} 薄荷）。`,
             "info",
         );
@@ -454,7 +508,18 @@ export const useMintGame = defineStore("mintGame", () => {
             `先手：${first === "player" ? "你" : ai.name}。目标：先达到 ${difficulty.target} 分。`,
             "info",
         );
-        save();
+        // 难度预置的建筑若恰好是契约计划（大乐透 / 批发商），同样要开启对应契约地点
+        for (const [owner, cards] of [
+            ["player", playerCards],
+            ["ai", aiCards],
+        ] as const) {
+            for (const card of cards) {
+                if (card.built && planDef(card.no).type === "contract") {
+                    openContract(owner, card.no);
+                }
+            }
+        }
+        if (!rebuildingFrames) save();
     }
 
     function restart() {
@@ -488,8 +553,7 @@ export const useMintGame = defineStore("mintGame", () => {
         if (owner === "player") state.value.player.mints += got;
         else state.value.ai.mints += got;
         pushLog(
-            `${ownerName(owner)}获得 ${got} 薄荷${
-                got < amount ? `（供应堆只够 ${got}）` : ""
+            `${ownerName(owner)}获得 ${got} 薄荷${got < amount ? `（供应堆只够 ${got}）` : ""
             }。`,
             owner === "player" ? "good" : "warn",
         );
@@ -596,8 +660,7 @@ export const useMintGame = defineStore("mintGame", () => {
         }
         ownerCards(owner).push(card);
         pushLog(
-            `${ownerName(owner)}从大乐透获得牌堆顶的计划「${
-                planDef(card.no).name
+            `${ownerName(owner)}从大乐透获得牌堆顶的计划「${planDef(card.no).name
             }」。`,
             owner === "player" ? "good" : "warn",
         );
@@ -640,8 +703,7 @@ export const useMintGame = defineStore("mintGame", () => {
         cards.push(incoming);
         state.value.supply.push(own);
         pushLog(
-            `${ownerName(owner)}用「${planDef(own.no).name}」交换了供应堆的「${
-                planDef(incoming.no).name
+            `${ownerName(owner)}用「${planDef(own.no).name}」交换了供应堆的「${planDef(incoming.no).name
             }」。`,
             owner === "player" ? "good" : "warn",
         );
@@ -1057,17 +1119,17 @@ export const useMintGame = defineStore("mintGame", () => {
                 );
                 return affordable.length > 0
                     ? {
-                          ok: true,
-                          reason: "",
-                          cost: null,
-                          costText: "可变",
-                      }
+                        ok: true,
+                        reason: "",
+                        cost: null,
+                        costText: "可变",
+                    }
                     : {
-                          ok: false,
-                          reason: "没有买得起的计划",
-                          cost: null,
-                          costText: "可变",
-                      };
+                        ok: false,
+                        reason: "没有买得起的计划",
+                        cost: null,
+                        costText: "可变",
+                    };
             }
             case 4: {
                 const cost = builderCost(state.value.player.cards);
@@ -1082,11 +1144,11 @@ export const useMintGame = defineStore("mintGame", () => {
                 return pool >= cost
                     ? { ok: true, reason: "", cost, costText: `${cost} 薄荷` }
                     : {
-                          ok: false,
-                          reason: "薄荷不足",
-                          cost,
-                          costText: `${cost} 薄荷`,
-                      };
+                        ok: false,
+                        reason: "薄荷不足",
+                        cost,
+                        costText: `${cost} 薄荷`,
+                    };
             }
             case 1: {
                 if (state.value.deck.length === 0) {
@@ -1100,11 +1162,11 @@ export const useMintGame = defineStore("mintGame", () => {
                 return pool >= 3
                     ? { ok: true, reason: "", cost: 3, costText: "3 薄荷" }
                     : {
-                          ok: false,
-                          reason: "薄荷不足",
-                          cost: 3,
-                          costText: "3 薄荷",
-                      };
+                        ok: false,
+                        reason: "薄荷不足",
+                        cost: 3,
+                        costText: "3 薄荷",
+                    };
             }
             case 8: {
                 const valid = occupiedTargets.value.some(
@@ -1112,17 +1174,17 @@ export const useMintGame = defineStore("mintGame", () => {
                 );
                 return valid
                     ? {
-                          ok: true,
-                          reason: "",
-                          cost: null,
-                          costText: "1 + 目标费用",
-                      }
+                        ok: true,
+                        reason: "",
+                        cost: null,
+                        costText: "1 + 目标费用",
+                    }
                     : {
-                          ok: false,
-                          reason: "没有可复制的已用地区",
-                          cost: null,
-                          costText: "1 + 目标费用",
-                      };
+                        ok: false,
+                        reason: "没有可复制的已用地区",
+                        cost: null,
+                        costText: "1 + 目标费用",
+                    };
             }
             case 9: {
                 if (
@@ -1139,11 +1201,11 @@ export const useMintGame = defineStore("mintGame", () => {
                 return pool >= 2
                     ? { ok: true, reason: "", cost: 2, costText: "2 薄荷" }
                     : {
-                          ok: false,
-                          reason: "薄荷不足",
-                          cost: 2,
-                          costText: "2 薄荷",
-                      };
+                        ok: false,
+                        reason: "薄荷不足",
+                        cost: 2,
+                        costText: "2 薄荷",
+                    };
             }
             case 10: {
                 if (playerPlans.value.length === 0) {
@@ -1157,11 +1219,11 @@ export const useMintGame = defineStore("mintGame", () => {
                 return pool >= 1
                     ? { ok: true, reason: "", cost: 1, costText: "1 薄荷" }
                     : {
-                          ok: false,
-                          reason: "薄荷不足",
-                          cost: 1,
-                          costText: "1 薄荷",
-                      };
+                        ok: false,
+                        reason: "薄荷不足",
+                        cost: 1,
+                        costText: "1 薄荷",
+                    };
             }
             default: {
                 const def = locationDef(no);
@@ -1175,17 +1237,17 @@ export const useMintGame = defineStore("mintGame", () => {
                 }
                 return pool >= def.cost
                     ? {
-                          ok: true,
-                          reason: "",
-                          cost: def.cost,
-                          costText: `${def.cost} 薄荷`,
-                      }
+                        ok: true,
+                        reason: "",
+                        cost: def.cost,
+                        costText: `${def.cost} 薄荷`,
+                    }
                     : {
-                          ok: false,
-                          reason: "薄荷不足",
-                          cost: def.cost,
-                          costText: `${def.cost} 薄荷`,
-                      };
+                        ok: false,
+                        reason: "薄荷不足",
+                        cost: def.cost,
+                        costText: `${def.cost} 薄荷`,
+                    };
             }
         }
     }
@@ -1373,8 +1435,7 @@ export const useMintGame = defineStore("mintGame", () => {
         }
         const filled = addSlot("player", loc, check.cost, choices);
         pushLog(
-            `你在「${locationDef(no).name}」放置 ${check.cost} 薄荷${
-                filled > 1 ? `，占据 ${filled} 个空位` : ""
+            `你在「${locationDef(no).name}」放置 ${check.cost} 薄荷${filled > 1 ? `，占据 ${filled} 个空位` : ""
             }。`,
             "good",
         );
@@ -1382,11 +1443,15 @@ export const useMintGame = defineStore("mintGame", () => {
         checkBankEmpty();
         if (state.value.phase !== "ended") advanceTurn("player");
         save();
+        afterAction(
+            { t: "place", no, choices: { ...choices } },
+            `在「${locationDef(no).name}」放置 ${check.cost} 薄荷`,
+        );
         return { ok: true };
     }
 
-    function pass() {
-        if (!canAct.value) return;
+    function pass(): boolean {
+        if (!canAct.value) return false;
         state.value.playerPassed = true;
         pushLog("你选择跳过，让对手行动。", "info");
         if (state.value.aiPassed) {
@@ -1396,6 +1461,8 @@ export const useMintGame = defineStore("mintGame", () => {
             state.value.turn = "ai";
             save();
         }
+        afterAction({ t: "pass" }, "跳过");
+        return true;
     }
 
     /* ---------- AI ---------- */
@@ -1546,6 +1613,27 @@ export const useMintGame = defineStore("mintGame", () => {
     function aiTakeTurn() {
         if (!isDevelopment.value) return;
         if (state.value.turn !== "ai" || state.value.aiPassed) return;
+        const logStart = state.value.log.length;
+        aiTakeTurnCore();
+        if (rebuildingFrames) {
+            const added = state.value.log
+                .slice(logStart)
+                .map((item) => item.text);
+            const picked = added.filter(
+                (text) =>
+                    text.includes("在「") ||
+                    text.includes("跳过") ||
+                    text.includes("没有可用"),
+            );
+            pushReplayFrame(
+                picked.length ? `${picked.join("；")}` : "AI 行动",
+            );
+        }
+    }
+
+    function aiTakeTurnCore() {
+        if (!isDevelopment.value) return;
+        if (state.value.turn !== "ai" || state.value.aiPassed) return;
 
         const ai = persona.value;
         const restrict =
@@ -1582,8 +1670,7 @@ export const useMintGame = defineStore("mintGame", () => {
             payMints("ai", check.cost);
             const filled = addSlot("ai", loc, check.cost, move);
             pushLog(
-                `${ai.name}在「${locationDef(loc.no).name}」放置 ${
-                    check.cost
+                `${ai.name}在「${locationDef(loc.no).name}」放置 ${check.cost
                 } 薄荷${filled > 1 ? `，占据 ${filled} 个空位` : ""}。`,
                 "warn",
             );
@@ -1645,8 +1732,7 @@ export const useMintGame = defineStore("mintGame", () => {
                     if (bank.value > 0) {
                         card.mints += 1;
                         pushLog(
-                            `${ownerName(owner)}的画廊增加 1 薄荷（${
-                                card.mints
+                            `${ownerName(owner)}的画廊增加 1 薄荷（${card.mints
                             } 分）。`,
                             owner === "player" ? "good" : "warn",
                         );
@@ -1773,10 +1859,9 @@ export const useMintGame = defineStore("mintGame", () => {
         state.value.turn = state.value.firstPlayer;
         state.value.phase = "development";
         pushLog(
-            `第 ${state.value.round} 轮开始，先手：${
-                state.value.firstPlayer === "player"
-                    ? "你"
-                    : persona.value.name
+            `第 ${state.value.round} 轮开始，先手：${state.value.firstPlayer === "player"
+                ? "你"
+                : persona.value.name
             }。`,
             "info",
         );
@@ -1821,11 +1906,13 @@ export const useMintGame = defineStore("mintGame", () => {
             result === "win"
                 ? "你赢了"
                 : result === "lose"
-                  ? `${persona.value.name}赢了`
-                  : "平局";
+                    ? `${persona.value.name}赢了`
+                    : "平局";
         pushLog(`结果：${verdict}。`, result === "win" ? "good" : "warn");
+        // 回放模式：只驱动画面，不写存档、不写战绩
+        if (replayMode.value) return;
         clearSave();
-        record.add({
+        lastRecord.value = record.add({
             id: `${Date.now().toString(36)}-${Math.random()
                 .toString(36)
                 .slice(2, 7)}`,
@@ -1841,12 +1928,169 @@ export const useMintGame = defineStore("mintGame", () => {
             playerMints: playerMintTotal.value,
             aiMints: aiInfinite.value ? null : aiMintTotal.value,
             reason,
-            log: [...state.value.log],
+            // 旧版行动记录不再写入新记录；老记录仍只读可看
+            log: undefined,
         });
+    }
+
+    /* ------------------------------------------------------------ 回放 */
+
+    /** 深拷贝一份局面，避免后续修改污染回放帧 */
+    function cloneState(s: MintState): MintState {
+        return {
+            ...s,
+            player: {
+                ...s.player,
+                cards: s.player.cards.map((card) => ({ ...card })),
+            },
+            ai: {
+                ...s.ai,
+                cards: s.ai.cards.map((card) => ({ ...card })),
+            },
+            locations: s.locations.map((loc) => ({
+                ...loc,
+                slots: loc.slots.map((slot) =>
+                    slot ? { ...slot } : null,
+                ),
+            })),
+            deck: s.deck.map((card) => ({ ...card })),
+            supply: s.supply.map((card) => ({ ...card })),
+            log: s.log.map((entry) => ({ ...entry })),
+        };
+    }
+
+    /** 写入一帧回放画面（state 已深拷贝） */
+    function pushReplayFrame(label: string) {
+        replayFrames.value.push(
+            markRaw({ label, state: cloneState(state.value) }),
+        );
+    }
+
+    /** 玩家操作完成：重建时写入回放帧，正常对局时记录操作 */
+    function afterAction(action: MintAction, label: string) {
+        if (rebuildingFrames) {
+            pushReplayFrame(label);
+        } else if (!replayMode.value) {
+            actions.value.push(action);
+        }
+    }
+
+    /** 当前轮到 AI 时同步把 AI 回合计完（重建期间由它补齐玩家看不到的 AI 行动） */
+    function settleAiTurns() {
+        let guard = 0;
+        while (
+            guard < 50 &&
+            state.value.phase === "development" &&
+            state.value.turn === "ai" &&
+            !state.value.aiPassed
+        ) {
+            guard += 1;
+            aiTakeTurn();
+        }
+    }
+
+    /**
+     * 从一份回放数据重建所有帧。玩家操作后若轮到 AI，同步模拟 AI 回合并各记一帧。
+     * 全程 replayMode=true：禁交互、不写存档、不写战绩。
+     */
+    function rebuildReplay(replay: MintReplayV2): boolean {
+        if (replay.version !== 1) return false;
+        replayMode.value = true;
+        replayIndex.value = 0;
+        rebuildingFrames = true;
+        newGame(
+            replay.persona,
+            replay.advancedNo,
+            replay.difficulty,
+            replay.seed,
+        ); // newGame 内部会置 replayMode=false、清 actions
+        replayMode.value = true;
+        rebuildingFrames = false;
+        // 开局帧
+        replayFrames.value = [
+            markRaw({ label: "开局", state: cloneState(state.value) }),
+        ];
+        rebuildingFrames = true;
+        settleAiTurns(); // 先手为 AI 时，开局先由 AI 行动
+        rebuildingFrames = false;
+        for (const action of replay.actions) {
+            rebuildingFrames = true;
+            const ok =
+                action.t === "place"
+                    ? place(action.no, { ...action.choices }).ok
+                    : pass();
+            if (ok) settleAiTurns();
+            rebuildingFrames = false;
+            if (!ok) break; // 单步失败：保留此前帧，中止后续
+        }
+        // 回放从第一帧（开局）开始展示，而不是直接跳到终局帧
+        const first = replayFrames.value[0];
+        if (first) {
+            replayIndex.value = 0;
+            state.value = cloneState(first.state);
+        }
+        if (!replayFrames.value.length) replayMode.value = false;
+        return replayFrames.value.length > 0;
+    }
+
+    /** 跳到某一帧并把局面渲染出来 */
+    function showReplayFrame(index: number) {
+        if (!replayFrames.value.length) return;
+        const i = Math.max(0, Math.min(index, replayFrames.value.length - 1));
+        replayIndex.value = i;
+        state.value = cloneState(replayFrames.value[i]!.state);
+    }
+
+    /** 退出回放：清标记与帧，并把局面复位到设置页，避免残留的终局状态弹出结算弹窗 */
+    function exitReplay() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        resetToSetup();
+    }
+
+    /** 导出当前对局的回放数据（seed + 开局设置 + actions） */
+    function exportReplay(): MintReplayV2 {
+        return {
+            version: 1,
+            seed: seed.value,
+            persona: state.value.ai.persona,
+            advancedNo: state.value.advancedNo,
+            difficulty: state.value.difficulty ?? DEFAULT_DIFFICULTY,
+            actions: actions.value.map((action): MintAction => {
+                if (action.t === "place") {
+                    return {
+                        t: "place",
+                        no: action.no,
+                        choices: { ...action.choices },
+                    };
+                }
+                return { t: "pass" };
+            }),
+        };
+    }
+
+    /** 结算弹窗里点「保存本局回放」：把 seed+actions 补写进刚生成的战绩 */
+    function saveReplayToLastRecord(): boolean {
+        const target = lastRecord.value;
+        if (!target || !actions.value.length) return false;
+        target.replayV2 = exportReplay();
+        return true;
     }
 
     return {
         state,
+        seed,
+        actions,
+        replayMode,
+        replayFrames,
+        replayIndex,
+        lastRecord,
+        rebuildReplay,
+        showReplayFrame,
+        exitReplay,
+        exportReplay,
+        saveReplayToLastRecord,
         persona,
         aiInfinite,
         finished,
@@ -1888,3 +2132,7 @@ export const useMintGame = defineStore("mintGame", () => {
         cardPoints,
     };
 });
+
+if (import.meta.hot) {
+    import.meta.hot.accept(acceptHMRUpdate(useMintGame, import.meta.hot));
+}

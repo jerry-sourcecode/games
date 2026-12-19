@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import GameExitDialog from "@/components/GameExitDialog.vue";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { NSlider, useDialog, useMessage } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
 import { DIE_META, dieFaceImage, damageOf } from "../core/dice";
@@ -41,7 +41,10 @@ watch(
 	},
 );
 
+const props = defineProps<{ replayMode?: boolean }>();
+const replayMode = computed(() => Boolean(props.replayMode));
 const started = ref(false);
+
 
 /* ---------- 开局设置 ---------- */
 const pickScion = ref(1);
@@ -103,6 +106,11 @@ function resume() {
 
 onMounted(() => {
 	game.refreshSave();
+	window.addEventListener("keydown", onZoomKeydown);
+});
+
+onUnmounted(() => {
+	window.removeEventListener("keydown", onZoomKeydown);
 });
 
 /** 退出弹窗：返回设置页（保留存档） */
@@ -121,6 +129,25 @@ function exitToHome() {
 
 /* ---------- 通用 ---------- */
 const zoom = ref<string | null>(null);
+// 回放：不需要点开局，直接展示对局画面并锁定交互
+watch(
+	replayMode,
+	(value) => {
+		if (!value) return;
+		zoom.value = null;
+		exitShow.value = false;
+		started.value = true;
+	},
+	{ immediate: true },
+);
+
+/** 大图查看：Esc 关闭（阻止冒泡语义：父级回放快捷键会检查 defaultPrevented） */
+function onZoomKeydown(event: KeyboardEvent) {
+	if (event.key !== "Escape" || !zoom.value) return;
+	event.preventDefault();
+	zoom.value = null;
+}
+
 const selectedDice = ref<string[]>([]);
 
 /** 交战开始的【起始】选择：当前正在处理的那个敌人 */
@@ -300,7 +327,10 @@ function useItem(uid: string) {
 <template>
 	<div
 		class="bg-[#05070c] text-white"
-		:class="started ? 'lg:h-full lg:overflow-hidden' : ''">
+		:class="[
+			started ? 'lg:h-full lg:overflow-hidden' : '',
+			replayMode ? 'replay-lock select-none' : '',
+		]">
 		<div
 			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
 			:class="started ? 'lg:h-full lg:min-h-0' : ''">
@@ -523,13 +553,14 @@ function useItem(uid: string) {
 					>
 					<div class="ml-auto flex items-center gap-1.5">
 						<span
-							v-if="game.savedInfo"
+							v-if="game.savedInfo && !replayMode"
 							class="text-[calc(14px*var(--ui-fs))] text-white/25">
 							已自动存档
 						</span>
 						<button
+							v-if="!replayMode"
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))]"
+							class="press rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="exitShow = true">
 							退出
 						</button>
@@ -540,7 +571,7 @@ function useItem(uid: string) {
 					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[236px_minmax(0,1fr)_262px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 骰子 + 训练场 -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<HeroSummary
 							:image="heroImage(game.hero.no)"
 							:name="game.hero.name"
@@ -638,7 +669,7 @@ function useItem(uid: string) {
 
 					<!-- 中：火山 + 敌人 + 结算 -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<!-- 阶段提示 -->
 						<div
 							class="rounded-xl border border-sky-400/30 bg-sky-400/[0.07] p-2.5">
@@ -1409,7 +1440,7 @@ function useItem(uid: string) {
 						</div>
 
 						<div
-							v-if="game.result"
+							v-if="game.result && !replayMode"
 							class="rounded-xl border p-3 text-center text-[calc(16px*var(--ui-fs))] font-semibold"
 							:class="
 								game.result === 'win'
@@ -1434,7 +1465,7 @@ function useItem(uid: string) {
 					<section
 						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
 						<div
-							class="flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<!-- 库存 -->
 							<div
 								class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
@@ -1650,7 +1681,7 @@ function useItem(uid: string) {
 
 						<!-- 日志 -->
 						<div
-							class="basis-[30%] shrink-0 overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2 lg:min-h-0">
+							class="replay-scroll basis-[30%] shrink-0 overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2 lg:min-h-0">
 							<p
 								class="text-[calc(13px*var(--ui-fs))] text-white/35">
 								战斗日志
@@ -1669,24 +1700,43 @@ function useItem(uid: string) {
 			</template>
 		</div>
 
-		<DiceTable v-if="started" />
+		<DiceTable v-if="started && !replayMode" />
 
 		<GameExitDialog
-			:show="exitShow"
+			:show="exitShow && !replayMode"
 			title="退出游戏"
 			subtitle="当前进度会自动保存，可随时从设置页继续。"
 			@cancel="exitShow = false"
 			@setup="exitToSetup"
 			@home="exitToHome" />
 
-		<div
-			v-if="zoom"
-			class="fixed inset-0 z-50 grid place-items-center bg-black/85 p-6"
-			@click="zoom = null">
-			<img
-				:src="zoom"
-				alt=""
-				class="max-h-[86vh] w-auto max-w-full rounded-xl border border-white/20 shadow-2xl" />
-		</div>
+		<Transition name="quicklook">
+			<div
+				v-if="zoom"
+				data-zoom-overlay
+				class="replay-allow fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-black/80 p-4 backdrop-blur-md sm:p-8"
+				@click.self="zoom = null">
+				<img
+					:src="zoom"
+					alt=""
+					class="max-h-[86vh] w-auto max-w-full cursor-default rounded-2xl border border-white/15 shadow-[0_32px_90px_-24px_rgba(0,0,0,0.95)]" />
+				<button
+					type="button"
+					class="press absolute top-4 right-4 grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/15 bg-white/10 text-white/80 backdrop-blur-md hover:bg-white/20 hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+					aria-label="关闭大图"
+					@click="zoom = null">
+					<svg
+						viewBox="0 0 24 24"
+						class="h-[18px] w-[18px]"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2.2"
+						stroke-linecap="round"
+						aria-hidden="true">
+						<path d="M6 6l12 12M18 6L6 18" />
+					</svg>
+				</button>
+			</div>
+		</Transition>
 	</div>
 </template>

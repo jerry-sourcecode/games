@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import type { Grade, LogEntry } from "../game/types";
+import type { RegicideReplayV2 } from "../game/regicideStore";
 
 export interface RegicideRecord {
 	id: string;
@@ -18,13 +19,15 @@ export interface RegicideRecord {
 	grade: Grade;
 	/** 结束时面对（或最后击败）的皇室成员 */
 	boss: string;
-	/** 整局战报；老记录可能没有 */
+	/** 旧版整局战报；新记录不再写入，老记录只读兼容 */
 	log?: LogEntry[];
+	/** 新版可交互回放；旧记录没有这个字段 */
+	replayV2?: RegicideReplayV2;
 }
 
 /** 最多保留多少条记录 */
 const MAX_RECORDS = 50;
-/** 只给最近这么多局保留战报，避免 localStorage 过大 */
+/** 只给最近这么多局保留旧版战报，避免 localStorage 过大 */
 const MAX_LOGS = 20;
 
 export const useRegicideRecord = defineStore(
@@ -32,7 +35,7 @@ export const useRegicideRecord = defineStore(
 	() => {
 		const records = ref<RegicideRecord[]>([]);
 
-		function add(record: RegicideRecord) {
+		function add(record: RegicideRecord): RegicideRecord {
 			records.value.push(record);
 			if (records.value.length > MAX_RECORDS) {
 				records.value.splice(0, records.value.length - MAX_RECORDS);
@@ -48,6 +51,8 @@ export const useRegicideRecord = defineStore(
 					old.log = undefined;
 				}
 			}
+			// 返回数组里的响应式引用，供结算弹窗「保存本局回放」补写 replayV2
+			return records.value[records.value.length - 1]!;
 		}
 
 		function clear() {

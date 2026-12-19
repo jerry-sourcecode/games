@@ -1,4 +1,5 @@
 import type { DieColor, DieFace, DieState } from "./types";
+import { strongRandom } from "./rng";
 
 /**
  * 基础游戏的骰子：组成、面值与图标。
@@ -89,10 +90,10 @@ export function createPool(): DieState[] {
 }
 
 /** 掷一批骰子（就地改写 face） */
-export function rollDice(dice: DieState[]) {
+export function rollDice(dice: DieState[], rng: () => number = strongRandom) {
 	for (const die of dice) {
 		const faces = DIE_FACES[die.color];
-		die.face = faces[Math.floor(Math.random() * faces.length)] ?? "miss";
+		die.face = faces[Math.floor(rng() * faces.length)] ?? "miss";
 		die.used = false;
 	}
 }
@@ -116,10 +117,10 @@ export function countByColor(dice: DieState[]): Record<DieColor, number> {
 }
 
 /** 洗牌 */
-export function shuffle<T>(list: T[]): T[] {
+export function shuffle<T>(list: T[], rng: () => number = strongRandom): T[] {
 	const out = [...list];
 	for (let i = out.length - 1; i > 0; i -= 1) {
-		const j = Math.floor(Math.random() * (i + 1));
+		const j = Math.floor(rng() * (i + 1));
 		[out[i], out[j]] = [out[j]!, out[i]!];
 	}
 	return out;

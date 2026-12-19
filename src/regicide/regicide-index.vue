@@ -15,6 +15,10 @@ import { useRegicideGame } from "./game/regicideStore";
 
 const emit = defineEmits<{ exit: [] }>();
 
+/** 回放模式：局面由回放引擎驱动，锁交互、不写存档、不弹结算 */
+const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
+	replayMode: false,
+});
 
 const game = useRegicideGame();
 
@@ -24,6 +28,8 @@ const logShow = ref(false);
 const setupMode = ref(true);
 const resumable = ref(false);
 const exitShow = ref(false);
+/** 结算弹窗里是否已点过「保存本局回放」 */
+const saveReplayDone = ref(false);
 
 function refreshResume() {
 	resumable.value = game.hasSave();
@@ -32,6 +38,7 @@ function refreshResume() {
 onMounted(refreshResume);
 
 function startNewGame() {
+	saveReplayDone.value = false;
 	game.newGame();
 	setupMode.value = false;
 }
@@ -56,6 +63,34 @@ function backToSetup() {
 function goHome() {
 	exitShow.value = false;
 	emit("exit");
+}
+
+/** 结算 / 设置页：返回游戏主页（先收浮层并复位局面，避免常驻组件的弹窗残留） */
+function leaveToHome() {
+	tip.value = null;
+	discardShow.value = false;
+	logShow.value = false;
+	exitShow.value = false;
+	saveReplayDone.value = false;
+	game.resetToSetup();
+	refreshResume();
+	setupMode.value = true;
+	emit("exit");
+}
+
+/** 供外层在组件常驻复用时复位到开局设置页 */
+function resetToSetup() {
+	exitShow.value = false;
+	discardShow.value = false;
+	logShow.value = false;
+	tip.value = null;
+	refreshResume();
+	setupMode.value = true;
+}
+
+/** 结算弹窗里点「保存本局回放」：战绩已自动记录，这里只补写回放数据 */
+function saveReplay() {
+	if (game.saveReplayToLastRecord()) saveReplayDone.value = true;
 }
 
 interface TipAnchor {
@@ -97,9 +132,29 @@ watch(
 );
 
 const resultShow = computed(
-	() => game.phase === "won" || game.phase === "lost",
+	() => !props.replayMode && (game.phase === "won" || game.phase === "lost"),
 );
 const isDefend = computed(() => game.phase === "defend");
+
+// 组件常驻（v-show）后 onMounted 只跑一次：进出回放改由 prop 驱动
+watch(
+	() => props.replayMode,
+	(active) => {
+		tip.value = null;
+		discardShow.value = false;
+		logShow.value = false;
+		exitShow.value = false;
+		if (active) {
+			setupMode.value = false;
+		} else {
+			// 退出回放：复位到设置页，避免残留的终局局面影响下一局
+			refreshResume();
+			setupMode.value = true;
+		}
+	},
+);
+
+defineExpose({ resetToSetup });
 
 const handSelected = computed(() =>
 	isDefend.value ? game.defenseSelected : game.selected,
@@ -160,6 +215,7 @@ const sortedDiscard = computed(() =>
 /* ---------- 操作 ---------- */
 
 function restart() {
+	saveReplayDone.value = false;
 	game.newGame();
 }
 
@@ -171,7 +227,9 @@ const GRADE_META = {
 </script>
 
 <template>
-	<div class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh">
+	<div
+		class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh"
+		:class="replayMode ? 'pointer-events-none' : ''">
 		<div class="pointer-events-none absolute inset-0">
 			<div
 				class="absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-violet-600/12 blur-[130px]" />
@@ -180,9 +238,10 @@ const GRADE_META = {
 
 		<!-- 开局设置 -->
 		<div
-			v-if="setupMode"
+			v-if="setupMode && !replayMode"
 			class="relative mx-auto flex w-full max-w-[720px] flex-1 flex-col justify-center px-4 py-8 sm:px-6">
-			<div class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
+			<div
+				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 				<p
 					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-violet-200/60">
 					弑君者
@@ -227,7 +286,7 @@ const GRADE_META = {
 					<button
 						type="button"
 						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
-						@click="emit('exit')">
+						@click="leaveToHome">
 						返回游戏主页
 					</button>
 				</div>
@@ -241,20 +300,16 @@ const GRADE_META = {
 				<BackHome />
 
 				<div class="flex items-center gap-1.5">
-					<span
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 tabular-nums"
-						title="摸牌堆是唯一的手牌来源，只能靠方块招募">
-						摸牌 {{ game.drawPile.length }}
-					</span>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors tabular-nums hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors tabular-nums hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						title="查看弃牌堆（只读，不影响回放进度）"
 						@click="discardShow = true">
 						弃牌 {{ game.discard.length }}
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
 						@click="logShow = true">
 						战报
 					</button>
@@ -542,7 +597,8 @@ const GRADE_META = {
 			<div class="grid grid-cols-3 gap-2">
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+					<p
+						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
 						回合
 					</p>
 					<p
@@ -552,7 +608,8 @@ const GRADE_META = {
 				</div>
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+					<p
+						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
 						击败
 					</p>
 					<p
@@ -564,7 +621,8 @@ const GRADE_META = {
 				</div>
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
-					<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+					<p
+						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
 						感化
 					</p>
 					<p
@@ -574,19 +632,38 @@ const GRADE_META = {
 				</div>
 			</div>
 
-			<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+			<div class="mt-4 flex items-center justify-between gap-2">
 				<button
+					v-if="
+						game.lastRecord &&
+						game.actions.length &&
+						!saveReplayDone
+					"
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-					@click="emit('exit')">
-					返回游戏主页
+					class="rounded-full border border-violet-300/30 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:bg-violet-400/20"
+					@click="saveReplay">
+					保存本局回放
 				</button>
-				<button
-					type="button"
-					class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
-					@click="restart">
-					再来一局
-				</button>
+				<span
+					v-else-if="saveReplayDone"
+					class="text-[calc(12px*var(--ui-fs))] text-violet-300/60">
+					回放已保存
+				</span>
+				<span v-else />
+				<div class="flex flex-wrap items-center justify-end gap-2">
+					<button
+						type="button"
+						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						@click="leaveToHome">
+						返回游戏主页
+					</button>
+					<button
+						type="button"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						@click="restart">
+						再来一局
+					</button>
+				</div>
 			</div>
 		</GameModal>
 

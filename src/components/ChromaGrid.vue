@@ -79,6 +79,23 @@ const demo: CardItem[] = [
 
 const data = computed(() => (props.items.length ? props.items : demo));
 
+/** #rrggbb → rgba()，用于卡片强调色的柔光底 */
+const withAlpha = (hex: string | undefined, alpha: number) => {
+  if (!hex) return `rgba(242, 239, 231, ${alpha})`;
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  const digits = m?.[1];
+  if (!digits) return hex;
+  const n = parseInt(digits, 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+};
+
+const cardStyle = (c: CardItem) => ({
+  '--mouse-x': '50%',
+  '--mouse-y': '50%',
+  '--card-border': c.borderColor || 'rgba(242, 239, 231, 0.25)',
+  background: `radial-gradient(125% 135% at 0% 0%, ${withAlpha(c.borderColor, 0.17)} 0%, transparent 56%), linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012))`
+});
+
 onMounted(() => {
   const el = rootRef.value;
   if (!el) return;
@@ -177,20 +194,13 @@ const fadeStyle = {
     <article
       v-for="(c, i) in data"
       :key="`${c.title}-${i}`"
-      class="group relative flex min-w-0 items-stretch overflow-hidden rounded-[20px] border border-[#333] p-2.5 transition-all duration-300 hover:border-[var(--card-border)]"
+      class="rise-in group relative flex min-w-0 items-stretch overflow-hidden rounded-[22px] border border-line p-2.5 transition-[transform,border-color,box-shadow] duration-300 hover:border-[var(--card-border)] focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
       :class="
         c.url
-          ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_24px_60px_-24px_var(--card-border)] focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none'
+          ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_30px_60px_-32px_var(--card-border)]'
           : 'cursor-default'
       "
-      :style="{
-        '--mouse-x': '50%',
-        '--mouse-y': '50%',
-        '--card-border': c.borderColor || 'transparent',
-        '--spotlight-color': 'rgba(255,255,255,0.3)',
-        background: c.gradient,
-        cursor: c.url ? 'pointer' : 'default'
-      }"
+      :style="{ ...cardStyle(c), animationDelay: `${0.12 + i * 0.06}s` }"
       :tabindex="c.url ? 0 : -1"
       :role="c.url ? 'link' : undefined"
       @mousemove="handleCardMove"
@@ -198,58 +208,72 @@ const fadeStyle = {
       @keydown.enter.prevent="handleSelect(c, i)"
       @keydown.space.prevent="handleSelect(c, i)"
     >
+      <!-- 左侧强调脊：跟随游戏主题色 -->
+      <span
+        class="pointer-events-none absolute inset-y-6 left-0 z-10 w-px opacity-60 transition-opacity duration-300 group-hover:opacity-100"
+        :style="{ background: `linear-gradient(180deg, transparent, ${c.borderColor || 'rgba(242,239,231,0.4)'}, transparent)` }"
+        aria-hidden="true"
+      />
+
+      <!-- 鼠标跟随的暖色光斑 -->
       <div
         class="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
         :style="{
           background:
-            'radial-gradient(circle at var(--mouse-x) var(--mouse-y), var(--spotlight-color), transparent 70%)'
+            'radial-gradient(420px circle at var(--mouse-x) var(--mouse-y), rgba(255, 244, 214, 0.10), transparent 70%)'
         }"
       />
 
-      <div class="relative z-10 w-[92px] shrink-0 self-center sm:w-[112px] md:w-[140px]">
-        <img
-          :src="c.image"
-          :alt="c.title"
-          loading="lazy"
-          class="block aspect-square w-full rounded-[14px] object-cover"
-        />
+      <div class="relative z-10 w-[92px] shrink-0 self-center sm:w-[108px] md:w-[128px]">
+        <div class="overflow-hidden rounded-[15px] border border-white/10 shadow-[0_18px_36px_-22px_rgba(0,0,0,0.95)]">
+          <img
+            :src="c.image"
+            :alt="c.title"
+            loading="lazy"
+            class="block aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+          />
+        </div>
       </div>
 
-      <div class="relative z-10 flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-3 md:px-4">
+      <div class="relative z-10 flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-2 pr-2 pl-4 md:pl-5">
         <div class="flex items-start justify-between gap-2">
-          <h3 class="m-0 truncate font-sans text-[1.05rem] leading-6 font-semibold text-white">
+          <h3 class="m-0 truncate font-display text-[1.08rem] leading-6 font-semibold tracking-[-0.01em] text-bone">
             {{ c.title }}
           </h3>
-          <span
-            v-if="c.status"
-            class="mt-0.5 shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[calc(11px*var(--ui-fs))] leading-5 font-medium text-white/50"
-          >
-            {{ c.status }}
+          <span class="mt-1 shrink-0 font-mono text-[10px] tracking-[0.16em] text-bone/25 tabular-nums">
+            {{ String(i + 1).padStart(2, '0') }}
           </span>
         </div>
 
-        <p class="m-0 line-clamp-2 font-sans text-[calc(13.5px*var(--ui-fs))] leading-6 text-white/45">
+        <p class="m-0 line-clamp-2 text-[calc(13px*var(--ui-fs))] leading-[1.65] text-bone/45">
           {{ c.subtitle }}
         </p>
 
-        <div v-if="c.tags?.length" class="mt-0.5 flex flex-wrap gap-1.5">
+        <div v-if="c.tags?.length" class="mt-1 flex flex-wrap gap-1.5">
           <span
             v-for="tag in c.tags"
             :key="tag"
-            class="rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 font-sans text-[calc(12px*var(--ui-fs))] leading-5 text-white/55"
+            class="rounded-full border border-line px-2 py-0.5 font-mono text-[calc(10.5px*var(--ui-fs))] leading-4 tracking-[0.04em] text-bone/50"
           >
-            {{ tag }}
+            # {{ tag }}
           </span>
         </div>
 
-        <div
-          v-if="c.cta || c.url"
-          class="mt-1.5 inline-flex items-center gap-1 font-sans text-[calc(12.5px*var(--ui-fs))] font-medium"
-          :style="{ color: c.borderColor || '#a7f3d0' }"
-        >
-          <span>{{ c.cta || '开始游戏' }}</span>
-          <span aria-hidden="true" class="transition-transform duration-300 group-hover:translate-x-0.5">
-            →
+        <div v-if="c.cta || c.url" class="mt-2 flex items-center justify-between gap-2">
+          <span
+            v-if="c.status"
+            class="inline-flex items-center gap-1.5 text-[calc(11px*var(--ui-fs))] text-bone/35"
+          >
+            <span class="h-1 w-1 rounded-full" :style="{ background: c.borderColor || '#dcb56b' }" />
+            {{ c.status }}
+          </span>
+          <span v-else />
+          <span
+            class="inline-flex items-center gap-1.5 text-[calc(12px*var(--ui-fs))] font-medium"
+            :style="{ color: c.borderColor || '#eed08f' }"
+          >
+            {{ c.cta || '开始游戏' }}
+            <span aria-hidden="true" class="transition-transform duration-300 group-hover:translate-x-1">→</span>
           </span>
         </div>
       </div>

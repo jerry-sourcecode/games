@@ -1,6 +1,10 @@
-export function shuffle<T>(arr: T[]): T[] {
+/**
+ * Fisher–Yates 洗牌，原地修改 arr。
+ * rng 可注入以确定性地重现洗牌结果（回放用）；默认 Math.random，不影响其他游戏。
+ */
+export function shuffle<T>(arr: T[], rng: () => number = Math.random): T[] {
     for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(rng() * (i + 1));
         const tmp = arr[i]!;
         arr[i] = arr[j]!;
         arr[j] = tmp;
@@ -8,8 +12,8 @@ export function shuffle<T>(arr: T[]): T[] {
     return arr;
 }
 
-export function randint(min: number, max: number) {
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+export function randint(min: number, max: number, rng: () => number = Math.random) {
+    return Math.floor(rng() * (max - min + 1)) + min;
 }
 
 export function wait(ms: number): Promise<void>;
