@@ -8,7 +8,8 @@ export interface PayRequest {
 	/** 动作描述，如「打出【钢铁侠】」 */
 	action: string;
 	/** 动作类型：决定确认后调用哪个 store 方法 */
-	type:/n/t/t| "play"
+	type:
+		| "play"
 		| "ability"
 		| "hero-ability"
 		| "ally-ability"
