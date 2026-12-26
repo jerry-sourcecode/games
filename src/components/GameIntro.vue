@@ -1,16 +1,6 @@
 <script setup lang="ts">
-import {
-	computed,
-	h,
-	onBeforeUnmount,
-	onMounted,
-	ref,
-	shallowRef,
-	useTemplateRef,
-	watch,
-} from "vue";
+import { computed, ref, useTemplateRef, watch } from "vue";
 import { useRouter } from "vue-router";
-import gsap from "gsap";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import type { GameDetail, GameFact, GameplaySection } from "@/types/game";
@@ -20,9 +10,7 @@ const emit = defineEmits<{ start: [] }>();
 
 const router = useRouter();
 
-const rootRef = useTemplateRef<HTMLElement>("rootRef");
-const setX = shallowRef<(value: number) => void>();
-const setY = shallowRef<(value: number) => void>();
+const coverRef = useTemplateRef<HTMLElement>("coverRef");
 
 const tabs = [
 	{ id: "gameplay", label: "游戏玩法" },
@@ -34,10 +22,7 @@ type TabId = (typeof tabs)[number]["id"];
 
 const activeTab = ref<TabId>("gameplay");
 
-const accent = computed(() => props.game.accent ?? "#34D399");
-const accentGlow = computed(() => `${accent.value}24`);
-const accentLine = computed(() => `${accent.value}3d`);
-const accentTint = computed(() => `${accent.value}1a`);
+const accent = computed(() => props.game.accent ?? "#dcb56b");
 
 const facts = computed<GameFact[]>(() => [
 	{ label: "时长", value: props.game.duration },
@@ -128,256 +113,115 @@ const handleStart = () => {
 	else emit("start");
 };
 
-const spotlightStyle = computed(() => ({
-	background: `radial-gradient(460px circle at var(--mx) var(--my), ${accentGlow.value}, transparent 68%)`,
-}));
+/* ---------- 封面：指针悬停时轻微倾斜，离开缓回原位 ---------- */
 
-const handleMove = (e: PointerEvent) => {
-	const el = rootRef.value;
+const onCoverMove = (e: PointerEvent) => {
+	const el = coverRef.value;
 	if (!el) return;
+	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 	const rect = el.getBoundingClientRect();
-	setX.value?.(e.clientX - rect.left);
-	setY.value?.(e.clientY - rect.top);
+	const px = (e.clientX - rect.left) / rect.width;
+	const py = (e.clientY - rect.top) / rect.height;
+	el.style.transition = "none";
+	el.style.transform = `perspective(900px) rotateX(${((0.5 - py) * 7).toFixed(2)}deg) rotateY(${((px - 0.5) * 9).toFixed(2)}deg)`;
 };
 
-let observer: IntersectionObserver | undefined;
-
-onMounted(() => {
-	const el = rootRef.value;
+const onCoverLeave = () => {
+	const el = coverRef.value;
 	if (!el) return;
-
-	setX.value = gsap.quickSetter(el, "--mx", "px") as (value: number) => void;
-	setY.value = gsap.quickSetter(el, "--my", "px") as (value: number) => void;
-	setX.value(el.clientWidth / 2);
-	setY.value(el.clientHeight / 3);
-
-	if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-	observer = new IntersectionObserver(
-		(entries) => {
-			for (const entry of entries) {
-				if (!entry.isIntersecting) continue;
-				observer?.unobserve(entry.target);
-				const target = entry.target as HTMLElement;
-				gsap.to(target, {
-					opacity: 1,
-					y: 0,
-					duration: 0.6,
-					ease: "power3.out",
-					delay: Number(target.dataset.revealIndex ?? 0) * 0.05,
-				});
-			}
-		},
-		{ rootMargin: "0px 0px -8% 0px" },
-	);
-
-	el.querySelectorAll<HTMLElement>("[data-reveal]").forEach((item) =>
-		observer?.observe(item),
-	);
-});
-
-onBeforeUnmount(() => {
-	observer?.disconnect();
-	observer = undefined;
-});
+	el.style.transition = "";
+	el.style.transform = "";
+};
 </script>
 
 <template>
-	<section
-		ref="rootRef"
-		class="game-intro relative overflow-hidden rounded-[28px] border border-line bg-ink-900/70 p-5 backdrop-blur-sm sm:p-8 lg:p-10"
-		:style="{ '--accent': accent }"
-		@pointermove="handleMove">
-		<!-- 顶部强调线 -->
-		<div
-			class="pointer-events-none absolute inset-x-0 top-0 h-px"
-			:style="{
-				background: `linear-gradient(90deg, transparent, ${accent}99 16%, ${accent}2e 58%, transparent)`,
-			}" />
-		<!-- 鼠标跟随光斑 -->
-		<div
-			class="pointer-events-none absolute inset-0 z-0 transition-opacity duration-500"
-			:style="spotlightStyle" />
-		<span
-			class="eyebrow pointer-events-none absolute top-6 right-7 hidden text-bone/20 sm:block"
-			aria-hidden="true">
-			Rulebook · v{{ game.version }}
-		</span>
-
-		<div
-			class="relative z-10 grid gap-8 lg:grid-cols-[272px_minmax(0,1fr)] lg:gap-11">
-			<!-- 封面：像一盒实体桌游 -->
-			<div
-				data-reveal
-				class="mx-auto w-full max-w-[272px] lg:mx-0">
+	<section class="game-intro" :style="{ '--accent': accent }">
+		<div class="intro-grid">
+			<!-- 封面：像一盒立在桌面上的桌游 -->
+			<div class="art">
 				<div
-					class="relative rounded-[24px] border border-line bg-white/[0.03] p-2"
-					:style="{ boxShadow: `0 36px 80px -50px ${accent}` }">
-					<div
-						class="relative overflow-hidden rounded-[17px]"
-						:style="{ background: game.gradient }">
+					class="art-stack"
+					@pointermove="onCoverMove"
+					@pointerleave="onCoverLeave">
+					<span class="art-plate art-plate--back" aria-hidden="true" />
+					<span class="art-plate art-plate--mid" aria-hidden="true" />
+					<div ref="coverRef" class="art-cover">
 						<img
+							class="art-img"
 							:src="game.cover"
-							:alt="game.name"
-							class="block aspect-[4/5] w-full object-cover" />
-						<span
-							v-if="game.status"
-							class="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 font-mono text-[10.5px] tracking-[0.12em] text-bone/80 backdrop-blur">
-							<span
-								class="h-1 w-1 rounded-full"
-								:style="{ background: accent }" />
+							:alt="`${game.name} 封面`" />
+						<span v-if="game.status" class="art-badge">
+							<span class="art-badge-dot" aria-hidden="true" />
 							{{ game.status }}
 						</span>
 					</div>
 				</div>
-				<div
-					class="eyebrow mt-3 flex items-center justify-between px-1 text-bone/30">
-					<span>Box Art</span>
-					<span class="tabular-nums">{{ game.version }}</span>
-				</div>
 			</div>
 
-			<div class="min-w-0">
-				<p
-					data-reveal
-					data-reveal-index="1"
-					class="eyebrow flex items-center gap-2.5"
-					:style="{ color: accent }">
-					<span
-						class="h-px w-6"
-						:style="{ background: accent }"
-						aria-hidden="true" />
-					{{ game.category }}
-				</p>
-
-				<h1
-					data-reveal
-					data-reveal-index="2"
-					class="font-display mt-3 text-[2rem] leading-[1.12] font-semibold tracking-[-0.025em] text-bone sm:text-[2.55rem]">
+			<div class="info">
+				<h1 class="title">
 					{{ game.name }}
 				</h1>
 
-				<p
-					data-reveal
-					data-reveal-index="3"
-					class="mt-3.5 max-w-xl text-[calc(14.5px*var(--ui-fs))] leading-7 text-bone/50">
+				<p class="lead">
 					{{ game.tagline }}
 				</p>
 
-				<dl
-					data-reveal
-					data-reveal-index="4"
-					class="mt-6 grid grid-cols-2 border-y border-line sm:grid-cols-5">
-					<div
-						v-for="(fact, i) in facts"
-						:key="fact.label"
-						class="min-w-0 border-line px-0 py-3 sm:px-4 sm:first:pl-0 sm:last:pr-0"
-						:class="[
-							i >= 2 ? 'max-sm:border-t' : '',
-							i > 0 ? 'sm:border-l' : '',
-						]">
-						<dt
-							class="truncate text-[calc(10.5px*var(--ui-fs))] tracking-[0.14em] text-bone/35">
-							{{ fact.label }}
-						</dt>
-						<dd
-							class="mt-1.5 truncate text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/90">
-							{{ fact.value }}
-						</dd>
+				<dl class="facts">
+					<div v-for="fact in facts" :key="fact.label" class="fact">
+						<dt class="fact-label">{{ fact.label }}</dt>
+						<dd class="fact-value">{{ fact.value }}</dd>
 					</div>
 				</dl>
 
-				<div
-					v-if="game.tags?.length"
-					data-reveal
-					data-reveal-index="5"
-					class="mt-4 flex flex-wrap gap-2">
-					<span
-						v-for="tag in game.tags"
-						:key="tag"
-						class="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/[0.03] px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] leading-4 text-bone/60">
-						<span
-							class="h-1 w-1 rounded-full"
-							:style="{ background: accent }"
-							aria-hidden="true" />
-						{{ tag }}
-					</span>
-				</div>
+				<p v-if="game.tags?.length" class="tags">
+					<template v-for="(tag, i) in game.tags" :key="tag">
+						<span v-if="i > 0" class="tag-sep" aria-hidden="true">·</span>
+						<span>{{ tag }}</span>
+					</template>
+				</p>
 
-				<div
-					data-reveal
-					data-reveal-index="6"
-					class="mt-7 flex flex-wrap items-center gap-x-4 gap-y-2">
-					<button
-						type="button"
-						class="press group inline-flex cursor-pointer items-center gap-2.5 rounded-full px-6 py-3 text-[calc(14px*var(--ui-fs))] font-semibold text-[#14110a] focus-visible:ring-2 focus-visible:ring-brass-200 focus-visible:outline-none"
-						:style="{
-							background: accent,
-							boxShadow: `0 18px 42px -20px ${accent}, inset 0 1px 0 rgba(255,255,255,0.35)`,
-						}"
-						@click="handleStart">
-						<svg
-							viewBox="0 0 24 24"
-							class="h-3.5 w-3.5"
-							fill="currentColor"
-							aria-hidden="true">
-							<path d="M7 4.5v15l12-7.5z" />
-						</svg>
+				<div class="actions">
+					<button type="button" class="start-btn" @click="handleStart">
 						{{ game.cta?.label ?? "开始游戏" }}
-						<span
-							aria-hidden="true"
-							class="transition-transform duration-300 group-hover:translate-x-0.5">
-							→
-						</span>
+						<span class="start-arrow" aria-hidden="true">→</span>
 					</button>
-					<span
-						v-if="game.status"
-						class="eyebrow text-bone/30">
+					<span v-if="game.status" class="meta">
 						v{{ game.version }} · {{ game.status }}
 					</span>
 				</div>
 			</div>
 		</div>
 
-		<div class="relative z-10 mt-9 border-t border-line pt-5">
-			<div
-				class="-mb-px flex gap-6 overflow-x-auto"
-				role="tablist"
-				aria-label="游戏信息">
+		<div class="panel">
+			<div class="tabs" role="tablist" aria-label="游戏信息">
 				<button
 					v-for="tab in tabs"
+					:id="`tab-${tab.id}`"
 					:key="tab.id"
 					type="button"
 					role="tab"
 					:aria-selected="activeTab === tab.id"
 					:aria-controls="`panel-${tab.id}`"
-					:id="`tab-${tab.id}`"
-					class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(13.5px*var(--ui-fs))] font-medium tracking-[0.01em] transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-					:class="
-						activeTab === tab.id
-							? 'text-bone'
-							: 'border-transparent text-bone/40 hover:text-bone/75'
-					"
-					:style="
-						activeTab === tab.id
-							? { borderColor: accent }
-							: undefined
-					"
+					class="tab"
+					:class="{ 'is-active': activeTab === tab.id }"
 					@click="activeTab = tab.id">
+					<span class="tab-mark" aria-hidden="true" />
 					{{ tab.label }}
 				</button>
 			</div>
 
+			<!-- 游戏玩法 -->
 			<div
 				v-if="activeTab === 'gameplay'"
 				id="panel-gameplay"
 				role="tabpanel"
 				aria-labelledby="tab-gameplay"
-				class="mt-5">
+				class="tab-panel">
 				<!-- 分组模式：一级分组（基础 / 冒险扩展 / 补充扩展 / 粉丝扩展） -->
 				<div
 					v-if="isGrouped"
-					class="-mb-px flex w-fit max-w-full gap-5 overflow-x-auto border-b border-line"
+					class="chips"
 					role="tablist"
 					aria-label="玩法分类">
 					<button
@@ -387,17 +231,8 @@ onBeforeUnmount(() => {
 						role="tab"
 						:aria-selected="activeGroup?.id === group.id"
 						:aria-controls="`gameplay-group-${group.id}`"
-						class="press shrink-0 cursor-pointer border-b-2 pb-2 text-[calc(13px*var(--ui-fs))] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-						:class="
-							activeGroup?.id === group.id
-								? 'text-bone'
-								: 'border-transparent text-bone/40 hover:text-bone/75'
-						"
-						:style="
-							activeGroup?.id === group.id
-								? { borderColor: accent }
-								: undefined
-						"
+						class="chip"
+						:class="{ 'is-active': activeGroup?.id === group.id }"
 						@click="selectGroup(group.id)">
 						{{ group.label }}
 					</button>
@@ -405,41 +240,29 @@ onBeforeUnmount(() => {
 
 				<!-- 分组内的二级 Tab（A1…A7 / S1…S4 / F1） -->
 				<div
-					v-if="isGrouped && activeGroup"
+					v-if="isGrouped && activeGroup && activeChildren.length"
 					:id="`gameplay-group-${activeGroup.id}`"
-					class="mt-4">
-					<div
-						v-if="activeChildren.length"
-						class="flex flex-wrap gap-1.5"
-						role="tablist"
-						:aria-label="`${activeGroup.label}子页`">
-						<button
-							v-for="child in activeChildren"
-							:key="child.id"
-							type="button"
-							role="tab"
-							:aria-selected="activeChild?.id === child.id"
-							class="press shrink-0 cursor-pointer rounded-full border px-3 py-1 text-[calc(12px*var(--ui-fs))] whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-							:class="
-								activeChild?.id === child.id
-									? 'border-transparent font-semibold'
-									: 'border-line bg-white/[0.03] text-bone/45 hover:border-line-strong hover:text-bone/75'
-							"
-							:style="
-								activeChild?.id === child.id
-									? { background: accent, color: '#14110a' }
-									: undefined
-							"
-							@click="selectChild(activeGroup.id, child.id)">
-							{{ child.label }}
-						</button>
-					</div>
+					class="subtabs"
+					role="tablist"
+					:aria-label="`${activeGroup.label}子页`">
+					<button
+						v-for="child in activeChildren"
+						:key="child.id"
+						type="button"
+						role="tab"
+						:aria-selected="activeChild?.id === child.id"
+						class="subtab"
+						:class="{ 'is-active': activeChild?.id === child.id }"
+						@click="selectChild(activeGroup.id, child.id)">
+						<span class="subtab-mark" aria-hidden="true" />
+						{{ child.label }}
+					</button>
 				</div>
 
-				<!-- 单层模式：没有分组时沿用原来的章节 Tab -->
+				<!-- 单层模式：章节列表直接列在正文上方 -->
 				<div
 					v-if="!isGrouped && gameplaySections.length > 1"
-					class="-mb-px flex w-fit max-w-full gap-5 overflow-x-auto border-b border-line"
+					class="subtabs"
 					role="tablist"
 					aria-label="玩法章节">
 					<button
@@ -448,91 +271,60 @@ onBeforeUnmount(() => {
 						type="button"
 						role="tab"
 						:aria-selected="activeSection === section.id"
-						class="press shrink-0 cursor-pointer border-b-2 pb-2 text-[calc(12.5px*var(--ui-fs))] font-medium whitespace-nowrap transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-						:class="
-							activeSection === section.id
-								? 'text-bone/90'
-								: 'border-transparent text-bone/35 hover:text-bone/70'
-						"
-						:style="
-							activeSection === section.id
-								? { borderColor: accent }
-								: undefined
-						"
+						class="subtab"
+						:class="{ 'is-active': activeSection === section.id }"
 						@click="activeSection = section.id">
+						<span class="subtab-mark" aria-hidden="true" />
 						{{ section.label }}
 					</button>
 				</div>
 
-				<div class="game-prose mt-5" v-html="gameplayHtml" />
+				<div class="game-prose" v-html="gameplayHtml" />
 			</div>
 
+			<!-- 关于作者 -->
 			<div
 				v-if="activeTab === 'author'"
 				id="panel-author"
 				role="tabpanel"
 				aria-labelledby="tab-author"
-				class="mt-5">
-				<div
-					v-if="hasAuthor"
-					class="surface flex flex-col gap-4 rounded-2xl p-4 sm:flex-row sm:items-start sm:gap-5 sm:p-5">
-					<div
-						class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border text-base font-semibold"
-						:style="{
-							borderColor: accentLine,
-							background: accentTint,
-							color: accent,
-						}"
-						aria-hidden="true">
+				class="tab-panel">
+				<div v-if="hasAuthor" class="author">
+					<div class="author-mark" aria-hidden="true">
 						{{ authorInitial }}
 					</div>
-
-					<div class="min-w-0">
-						<p class="font-display text-[15px] font-semibold text-bone">
-							{{ game.author?.name }}
-						</p>
-						<p
-							v-if="game.author?.role"
-							class="eyebrow mt-1 text-bone/35">
+					<div class="author-body">
+						<p class="author-name">{{ game.author?.name }}</p>
+						<p v-if="game.author?.role" class="author-role">
 							{{ game.author.role }}
 						</p>
-						<p
-							v-if="game.author?.bio"
-							class="mt-3 text-[calc(13.5px*var(--ui-fs))] leading-7 whitespace-pre-line text-bone/55">
+						<p v-if="game.author?.bio" class="author-bio">
 							{{ game.author.bio }}
 						</p>
-
-						<ul
-							v-if="game.author?.links?.length"
-							class="mt-4 flex flex-wrap gap-2">
-							<li
-								v-for="link in game.author.links"
-								:key="link.href">
+						<ul v-if="game.author?.links?.length" class="author-links">
+							<li v-for="link in game.author.links" :key="link.href">
 								<a
 									:href="link.href"
 									target="_blank"
 									rel="noopener noreferrer"
-									class="press inline-flex items-center gap-2 rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-bone/60 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none">
-									<span class="font-medium">{{
-										link.label
-									}}</span>
-									<span class="text-bone/30">{{
-										link.value
-									}}</span>
+									class="author-link">
+									<span>{{ link.label }}</span>
+									<span class="author-link-value">{{ link.value }}</span>
 								</a>
 							</li>
 						</ul>
 					</div>
 				</div>
-
-				<p v-else class="text-[calc(13px*var(--ui-fs))] text-bone/35">暂无作者信息。</p>
+				<p v-else class="empty">暂无作者信息。</p>
 			</div>
 
+			<!-- 游戏记录（各游戏自己提供列表） -->
 			<div
 				v-if="activeTab === 'record'"
 				id="panel-record"
 				role="tabpanel"
-				class="mt-5">
+				aria-labelledby="tab-record"
+				class="tab-panel">
 				<slot />
 			</div>
 		</div>
@@ -540,28 +332,472 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-@media (prefers-reduced-motion: no-preference) {
-	.game-intro [data-reveal] {
-		opacity: 0;
-		transform: translateY(18px);
-	}
+.game-intro {
+	--bone: #f2efe7;
+	--soft: rgb(242 239 231 / 0.72);
+	--mute: rgb(242 239 231 / 0.55);
+	--tone: rgb(255 255 255 / 0.04);
+	--tone-strong: rgb(255 255 255 / 0.09);
+	--ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+	padding: 8px 0 56px;
+	color: var(--bone);
 }
 
-@media (hover: none) {
-	.game-intro > div:nth-child(3) {
-		display: none;
-	}
+.intro-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 30px;
+	align-items: start;
+}
+
+/* ---------- 左：封面盒体 ---------- */
+
+.art {
+	width: 100%;
+	max-width: 264px;
+	margin: 0 auto;
+}
+
+.art-stack {
+	position: relative;
+	aspect-ratio: 4 / 5;
+}
+
+.art-plate {
+	position: absolute;
+	inset: 0;
+	border-radius: 20px;
+	pointer-events: none;
+}
+
+.art-plate--back {
+	transform: translate(11px, 13px) rotate(2.4deg);
+	background: rgb(255 255 255 / 0.045);
+}
+
+.art-plate--mid {
+	transform: translate(-7px, 5px) rotate(-1.6deg);
+	background: rgb(255 255 255 / 0.075);
+}
+
+.art-cover {
+	position: relative;
+	width: 100%;
+	height: 100%;
+	padding: 10px;
+	border-radius: 20px;
+	background: #14161c;
+	transition: transform 0.7s var(--ease);
+	will-change: transform;
+}
+
+.art-img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	border-radius: 12px;
+	background: rgb(255 255 255 / 0.04);
+}
+
+.art-badge {
+	position: absolute;
+	top: 22px;
+	left: 22px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 10px;
+	border-radius: 999px;
+	background: rgb(7 8 10 / 0.76);
+	font-size: calc(13px * var(--ui-fs));
+	line-height: 1.3;
+	font-weight: 500;
+	color: var(--bone);
+}
+
+.art-badge-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+	background: var(--accent);
+}
+
+/* ---------- 右：标题与规格 ---------- */
+
+.info {
+	min-width: 0;
+}
+
+.title {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: calc(clamp(2.4rem, 4.6vw, 4.05rem) * var(--ui-fs));
+	line-height: 1.08;
+	font-weight: 700;
+	letter-spacing: -0.025em;
+	color: var(--bone);
+	text-wrap: balance;
+}
+
+.lead {
+	margin: 18px 0 0;
+	max-width: 42ch;
+	font-size: calc(18px * var(--ui-fs));
+	line-height: 1.75;
+	color: var(--soft);
+	text-wrap: pretty;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px 24px;
+	margin: 28px 0 0;
+	padding: 20px 22px;
+	border-radius: 18px;
+	background: var(--tone);
+}
+
+.fact {
+	min-width: 0;
+}
+
+.fact:last-child:nth-child(odd) {
+	grid-column: span 2;
+}
+
+.fact-label {
+	margin: 0;
+	font-size: calc(14px * var(--ui-fs));
+	line-height: 1.4;
+	color: var(--mute);
+}
+
+.fact-value {
+	margin: 5px 0 0;
+	font-size: calc(17px * var(--ui-fs));
+	line-height: 1.45;
+	font-weight: 600;
+	color: var(--bone);
+	overflow-wrap: anywhere;
+}
+
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 10px;
+	margin: 18px 0 0;
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.6;
+	color: var(--mute);
+}
+
+.tag-sep {
+	color: rgb(242 239 231 / 0.32);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 22px;
+	margin-top: 28px;
+}
+
+.start-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 50px;
+	padding: 12px 24px;
+	border: 0;
+	background: var(--accent);
+	color: #14110a;
+	font: inherit;
+	font-size: calc(17px * var(--ui-fs));
+	font-weight: 650;
+	letter-spacing: 0.01em;
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		transform 0.16s var(--ease);
+}
+
+.start-btn:hover {
+	background: color-mix(in srgb, var(--accent) 84%, #ffffff);
+}
+
+.start-btn:active {
+	transform: scale(0.97);
+}
+
+.start-arrow {
+	transition: transform 0.25s var(--ease);
+}
+
+.start-btn:hover .start-arrow {
+	transform: translateX(4px);
+}
+
+.meta {
+	font-size: calc(14px * var(--ui-fs));
+	line-height: 1.5;
+	color: var(--mute);
+}
+
+/* ---------- 下：玩法 / 作者 / 记录 ---------- */
+
+.panel {
+	margin-top: 40px;
+	padding: 20px 18px 22px;
+	border-radius: 24px;
+	background: var(--tone);
+}
+
+.tabs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 28px;
+}
+
+.tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-size: calc(17px * var(--ui-fs));
+	line-height: 1.4;
+	font-weight: 500;
+	color: var(--mute);
+	cursor: pointer;
+	transition: color 0.2s ease;
+}
+
+.tab:hover {
+	color: var(--bone);
+}
+
+.tab.is-active {
+	color: var(--bone);
+	font-weight: 650;
+}
+
+.tab-mark,
+.subtab-mark {
+	flex: none;
+	border-radius: 999px;
+	background: var(--accent);
+	opacity: 0;
+	transition:
+		opacity 0.2s ease,
+		transform 0.25s var(--ease);
+}
+
+.tab-mark {
+	width: 6px;
+	height: 6px;
+	transform: scale(0.4);
+}
+
+.tab.is-active .tab-mark {
+	opacity: 1;
+	transform: none;
+}
+
+.tab-panel {
+	margin-top: 22px;
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.chip {
+	padding: 7px 14px;
+	border: 0;
+	border-radius: 999px;
+	background: transparent;
+	color: var(--soft);
+	font: inherit;
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.3;
+	font-weight: 500;
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		color 0.2s ease;
+}
+
+.chip:hover {
+	background: rgb(255 255 255 / 0.05);
+	color: var(--bone);
+}
+
+.chip.is-active {
+	background: var(--tone-strong);
+	color: var(--bone);
+	font-weight: 600;
+}
+
+.subtabs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 22px;
+	margin-top: 16px;
+}
+
+.chips + .subtabs {
+	margin-top: 14px;
+}
+
+.subtab {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 3px 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.5;
+	font-weight: 500;
+	color: var(--mute);
+	cursor: pointer;
+	transition: color 0.2s ease;
+}
+
+.subtab:hover {
+	color: var(--bone);
+}
+
+.subtab.is-active {
+	color: var(--bone);
+	font-weight: 650;
+}
+
+.subtab-mark {
+	width: 5px;
+	height: 5px;
+}
+
+.subtab.is-active .subtab-mark {
+	opacity: 1;
+}
+
+/* ---------- 作者 ---------- */
+
+.author {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.author-mark {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 56px;
+	height: 56px;
+	border-radius: 16px;
+	background: color-mix(in srgb, var(--accent) 18%, #14161c);
+	color: var(--accent);
+	font-size: calc(22px * var(--ui-fs));
+	line-height: 1;
+	font-weight: 650;
+}
+
+.author-body {
+	min-width: 0;
+}
+
+.author-name {
+	margin: 0;
+	font-family: var(--font-display);
+	font-size: calc(20px * var(--ui-fs));
+	line-height: 1.4;
+	font-weight: 650;
+	color: var(--bone);
+}
+
+.author-role {
+	margin: 4px 0 0;
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.5;
+	color: var(--mute);
+}
+
+.author-bio {
+	margin: 12px 0 0;
+	font-size: calc(16px * var(--ui-fs));
+	line-height: 1.85;
+	color: var(--soft);
+	white-space: pre-line;
+}
+
+.author-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	margin: 14px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.author-link {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 8px;
+	color: var(--bone);
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.5;
+	font-weight: 500;
+	text-decoration: none;
+	transition: color 0.2s ease;
+}
+
+.author-link:hover {
+	color: var(--accent);
+}
+
+.author-link-value {
+	font-size: calc(14px * var(--ui-fs));
+	font-weight: 400;
+	color: var(--mute);
+}
+
+.empty {
+	margin: 0;
+	font-size: calc(15px * var(--ui-fs));
+	line-height: 1.6;
+	color: var(--mute);
+}
+
+/* ---------- 正文（Markdown 渲染） ---------- */
+
+.game-prose {
+	margin-top: 24px;
 }
 
 .game-prose :deep(h2),
 .game-prose :deep(h3),
 .game-prose :deep(h4) {
-	margin: 1.25rem 0 0.5rem;
+	margin: 1.5rem 0 0.5rem;
 	font-family: var(--font-display);
-	font-size: calc(13.5px * var(--ui-fs));
-	font-weight: 600;
-	letter-spacing: 0.01em;
-	color: rgb(242 239 231 / 0.88);
+	font-size: calc(20px * var(--ui-fs));
+	line-height: 1.4;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	color: var(--bone);
 }
 
 .game-prose :deep(h2:first-child),
@@ -571,10 +807,10 @@ onBeforeUnmount(() => {
 }
 
 .game-prose :deep(p) {
-	margin: 0.65rem 0 0;
-	font-size: calc(13.5px * var(--ui-fs));
+	margin: 0.75rem 0 0;
+	font-size: calc(16px * var(--ui-fs));
 	line-height: 1.85;
-	color: rgb(242 239 231 / 0.56);
+	color: var(--soft);
 }
 
 .game-prose :deep(p:first-child) {
@@ -584,9 +820,9 @@ onBeforeUnmount(() => {
 .game-prose :deep(ol),
 .game-prose :deep(ul) {
 	display: grid;
-	gap: 0.35rem;
-	margin: 0.55rem 0 0;
-	padding-left: 1.2rem;
+	gap: 0.4rem;
+	margin: 0.6rem 0 0;
+	padding-left: 1.25rem;
 }
 
 .game-prose :deep(ol) {
@@ -599,9 +835,9 @@ onBeforeUnmount(() => {
 
 .game-prose :deep(li) {
 	padding-left: 0.15rem;
-	font-size: calc(13px * var(--ui-fs));
-	line-height: 1.75;
-	color: rgb(242 239 231 / 0.56);
+	font-size: calc(16px * var(--ui-fs));
+	line-height: 1.8;
+	color: var(--soft);
 }
 
 .game-prose :deep(li::marker) {
@@ -610,29 +846,31 @@ onBeforeUnmount(() => {
 
 .game-prose :deep(strong) {
 	font-weight: 600;
-	color: rgb(242 239 231 / 0.9);
+	color: var(--bone);
 }
 
 .game-prose :deep(em) {
-	color: rgb(242 239 231 / 0.72);
+	font-style: italic;
+	color: var(--bone);
 }
 
 .game-prose :deep(code) {
 	border-radius: 0.35rem;
-	background: rgb(242 239 231 / 0.07);
-	padding: 0.1rem 0.32rem;
+	background: rgb(255 255 255 / 0.08);
+	padding: 0.1rem 0.35rem;
 	font-family: var(--font-mono);
-	font-size: calc(11.5px * var(--ui-fs));
-	color: var(--accent);
+	font-size: calc(14px * var(--ui-fs));
+	color: var(--bone);
 }
 
 .game-prose :deep(blockquote) {
-	margin: 0.7rem 0 0;
-	border-left: 2px solid var(--accent);
-	padding: 0.1rem 0 0.1rem 0.8rem;
-	font-size: calc(13px * var(--ui-fs));
-	line-height: 1.75;
-	color: rgb(242 239 231 / 0.48);
+	margin: 0.8rem 0 0;
+	padding: 12px 16px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+	font-size: calc(16px * var(--ui-fs));
+	line-height: 1.8;
+	color: var(--soft);
 }
 
 .game-prose :deep(blockquote p) {
@@ -641,34 +879,145 @@ onBeforeUnmount(() => {
 }
 
 .game-prose :deep(a) {
-	color: var(--accent);
+	color: var(--bone);
 	text-decoration: underline;
-	text-underline-offset: 2px;
+	text-underline-offset: 3px;
+	transition: color 0.2s ease;
+}
+
+.game-prose :deep(a:hover) {
+	color: var(--accent);
 }
 
 .game-prose :deep(hr) {
-	margin: 1.1rem 0;
+	margin: 1.2rem 0;
 	border: 0;
-	border-top: 1px solid rgb(242 239 231 / 0.1);
+	height: 0;
 }
 
 .game-prose :deep(table) {
 	width: 100%;
-	margin-top: 0.65rem;
+	margin-top: 0.75rem;
 	border-collapse: collapse;
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(15px * var(--ui-fs));
 }
 
 .game-prose :deep(th),
 .game-prose :deep(td) {
-	border: 1px solid rgb(242 239 231 / 0.1);
-	padding: 0.4rem 0.55rem;
+	border: 1px solid rgb(242 239 231 / 0.12);
+	padding: 0.5rem 0.7rem;
 	text-align: left;
-	color: rgb(242 239 231 / 0.56);
+	color: var(--soft);
 }
 
 .game-prose :deep(th) {
 	font-weight: 600;
-	color: rgb(242 239 231 / 0.78);
+	color: var(--bone);
+	background: rgb(242 239 231 / 0.04);
+}
+
+/* ---------- 焦点 ---------- */
+
+.game-intro button:focus-visible,
+.game-intro a:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+/* ---------- 平板 / 桌面 ---------- */
+
+@media (min-width: 640px) {
+	.facts {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 16px;
+		padding: 22px 26px;
+	}
+
+	.fact:last-child:nth-child(odd) {
+		grid-column: auto;
+	}
+
+	.author {
+		flex-direction: row;
+		gap: 20px;
+	}
+
+	.panel {
+		margin-top: 48px;
+		padding: 24px 30px 30px;
+	}
+}
+
+@media (min-width: 768px) {
+	.intro-grid {
+		grid-template-columns: 248px minmax(0, 1fr);
+		gap: 44px;
+	}
+
+	.art {
+		max-width: 248px;
+		margin: 0;
+		padding-top: 6px;
+	}
+
+	.facts {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+
+@media (min-width: 1024px) {
+	.intro-grid {
+		grid-template-columns: 300px minmax(0, 1fr);
+		gap: 64px;
+	}
+
+	.art {
+		max-width: 300px;
+	}
+
+	.facts {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+
+	.lead {
+		max-width: 46ch;
+	}
+
+	.panel {
+		display: grid;
+		grid-template-columns: 176px minmax(0, 1fr);
+		column-gap: 40px;
+		margin-top: 56px;
+		padding: 30px;
+	}
+
+	.tabs {
+		flex-direction: column;
+		align-items: stretch;
+		flex-wrap: nowrap;
+		gap: 6px;
+		padding-top: 2px;
+	}
+
+	.tab {
+		padding: 7px 0;
+	}
+
+	.tab-panel {
+		margin-top: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.art-cover,
+	.start-arrow,
+	.tab-mark,
+	.subtab-mark {
+		transition: none;
+	}
+
+	.start-btn:active {
+		transform: none;
+	}
 }
 </style>

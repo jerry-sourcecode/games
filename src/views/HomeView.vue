@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
-import ChromaGrid from "@/components/ChromaGrid.vue";
 import CloudPanel from "@/cloud/cloud-panel.vue";
 import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
 import { ironHelmGame } from "@/ironhelm/data/ironhelmGame";
+import { marvelGame } from "@/marvel/data/marvelGame";
 import { mintworksGame } from "@/mintworks/data/mintworksGame";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
@@ -18,10 +18,6 @@ interface GameItem {
 	subtitle: string;
 	tags?: string[];
 	status?: string;
-	cta?: string;
-	borderColor?: string;
-	gradient?: string;
-	/** Internal route path. Items without a path are shown as unavailable. */
 	url?: string;
 }
 
@@ -34,9 +30,6 @@ const games: GameItem[] = [
 		subtitle: habitGame.tagline,
 		tags: habitGame.tags,
 		status: habitGame.status,
-		cta: "开始游戏",
-		borderColor: habitGame.accent,
-		gradient: habitGame.gradient,
 		url: "/habit",
 	},
 	{
@@ -45,9 +38,6 @@ const games: GameItem[] = [
 		subtitle: palmGame.tagline,
 		tags: palmGame.tags,
 		status: palmGame.status,
-		cta: "开始游戏",
-		borderColor: palmGame.accent,
-		gradient: palmGame.gradient,
 		url: "/palm",
 	},
 	{
@@ -56,9 +46,6 @@ const games: GameItem[] = [
 		subtitle: regicideGame.tagline,
 		tags: regicideGame.tags,
 		status: regicideGame.status,
-		cta: "开始游戏",
-		borderColor: regicideGame.accent,
-		gradient: regicideGame.gradient,
 		url: "/regicide",
 	},
 	{
@@ -67,9 +54,6 @@ const games: GameItem[] = [
 		subtitle: sprawlGame.tagline,
 		tags: sprawlGame.tags,
 		status: sprawlGame.status,
-		cta: "开始游戏",
-		borderColor: sprawlGame.accent,
-		gradient: sprawlGame.gradient,
 		url: "/sprawl",
 	},
 	{
@@ -78,9 +62,6 @@ const games: GameItem[] = [
 		subtitle: mintworksGame.tagline,
 		tags: mintworksGame.tags,
 		status: mintworksGame.status,
-		cta: "开始游戏",
-		borderColor: mintworksGame.accent,
-		gradient: mintworksGame.gradient,
 		url: "/mintworks",
 	},
 	{
@@ -89,9 +70,6 @@ const games: GameItem[] = [
 		subtitle: strongGame.tagline,
 		tags: strongGame.tags,
 		status: strongGame.status,
-		cta: "开始游戏",
-		borderColor: strongGame.accent,
-		gradient: strongGame.gradient,
 		url: "/strong",
 	},
 	{
@@ -100,10 +78,15 @@ const games: GameItem[] = [
 		subtitle: ironHelmGame.tagline,
 		tags: ironHelmGame.tags,
 		status: ironHelmGame.status,
-		cta: "开始游戏",
-		borderColor: ironHelmGame.accent,
-		gradient: ironHelmGame.gradient,
 		url: "/ironhelm",
+	},
+	{
+		image: marvelGame.cover,
+		title: marvelGame.name,
+		subtitle: marvelGame.tagline,
+		tags: marvelGame.tags,
+		status: marvelGame.status,
+		url: "/marvel",
 	},
 ];
 
@@ -111,167 +94,682 @@ const playableCount = computed(
 	() => games.filter((game) => game.url?.startsWith("/")).length,
 );
 
+/* ---------- 封面舞台：列表里指向哪一款，左侧就立起哪一盒 ---------- */
+
+const selected = ref(0);
+const selectedGame = computed(() => games[selected.value] ?? games[0]!);
+
+function select(index: number) {
+	selected.value = index;
+}
+
 const openGame = (item: GameItem) => {
-	if (item.url?.startsWith("/")) router.push(item.url);
+	if (item.url?.startsWith("/")) void router.push(item.url);
 };
+
+/* ---------- 入场：滚动到哪，段落就在哪出现 ---------- */
+
+const rootRef = useTemplateRef<HTMLElement>("rootRef");
+let observer: IntersectionObserver | undefined;
+
+onMounted(() => {
+	const root = rootRef.value;
+	if (!root) return;
+	const targets = Array.from(
+		root.querySelectorAll<HTMLElement>("[data-reveal]"),
+	);
+	const reduce = window.matchMedia(
+		"(prefers-reduced-motion: reduce)",
+	).matches;
+
+	if (reduce || !("IntersectionObserver" in window)) {
+		targets.forEach((el) => el.classList.add("is-in"));
+		return;
+	}
+
+	root.classList.add("reveal-ready");
+	observer = new IntersectionObserver(
+		(entries) => {
+			for (const entry of entries) {
+				if (!entry.isIntersecting) continue;
+				entry.target.classList.add("is-in");
+				observer?.unobserve(entry.target);
+			}
+		},
+		{ rootMargin: "0px 0px -6% 0px", threshold: 0.06 },
+	);
+	targets.forEach((el) => observer?.observe(el));
+});
+
+onBeforeUnmount(() => {
+	observer?.disconnect();
+	observer = undefined;
+});
 
 /* ---------- 云存档 / 账号 ---------- */
 
 const cloud = useCloudSave();
 const cloudShow = ref(false);
 
-// 进首页就先拉一次云端，登录状态与存档在进入游戏前就已同步好
 onMounted(() => void cloud.ready());
 
 const cloudDotClass = computed(() => {
 	if (!cloud.loggedIn) return "bg-white/30";
 	if (cloud.status === "error") return "bg-rose-400";
-	if (cloud.status === "syncing") return "bg-amber-300";
-	if (cloud.dirty) return "bg-amber-300";
+	if (cloud.status === "syncing" || cloud.dirty) return "bg-amber-300";
 	return "bg-emerald-400";
 });
 </script>
 
 <template>
-	<div class="relative min-h-dvh overflow-hidden">
-		<div class="page-backdrop" aria-hidden="true" />
-
-		<div class="relative flex min-h-dvh flex-col">
-			<header
-				class="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 py-6 sm:px-6 sm:py-7">
-				<div class="flex items-center gap-3">
-					<span
-						class="grid h-10 w-10 place-items-center rounded-2xl border border-brass-400/30 bg-gradient-to-b from-brass-300/[0.16] to-brass-500/[0.04] text-brass-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_10px_24px_-14px_rgba(220,181,107,0.55)]"
-						aria-hidden="true">
-						<svg
-							viewBox="0 0 24 24"
-							class="h-[18px] w-[18px]"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linejoin="round">
-							<rect x="4" y="4" width="16" height="16" rx="3.5" />
-							<circle cx="9" cy="9" r="1" fill="currentColor" stroke="none" />
-							<circle cx="15" cy="9" r="1" fill="currentColor" stroke="none" />
-							<circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
-							<circle cx="9" cy="15" r="1" fill="currentColor" stroke="none" />
-							<circle cx="15" cy="15" r="1" fill="currentColor" stroke="none" />
-						</svg>
-					</span>
-					<div class="leading-tight">
-						<h1
-							class="font-display text-[17px] font-semibold tracking-[-0.01em] text-bone">
-							游戏广场
-						</h1>
-						<p class="eyebrow mt-1 text-bone/35">Tabletop Archive</p>
+	<div ref="rootRef" class="home">
+		<div class="split">
+			<!-- 左半屏：黄铜灯下立着一盒正在选中的桌游，滚动时不动 -->
+			<aside class="stage" aria-label="当前选中的桌游封面">
+				<div class="stage-inner">
+					<div class="stage-covers">
+						<img
+							v-for="(game, i) in games"
+							:key="game.title"
+							:src="game.image"
+							:alt="`${game.title} 封面`"
+							class="stage-cover"
+							:class="{ 'is-active': i === selected }"
+							:aria-hidden="i !== selected"
+							decoding="async"
+							width="640"
+							height="640" />
 					</div>
+					<p class="stage-caption" aria-live="polite">
+						<span class="stage-name"
+							>《{{ selectedGame.title }}》</span
+						>
+						<span class="stage-sep" aria-hidden="true">·</span>
+						<span>{{ selectedGame.status ?? "已上线" }}</span>
+					</p>
 				</div>
+			</aside>
 
-				<div class="flex items-center gap-2">
-					<button
-						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white/[0.03] px-3.5 py-1.5 text-[12.5px] whitespace-nowrap text-bone/60 hover:border-line-strong hover:bg-white/[0.06] hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-						title="我的数据统计与游戏记录"
-						@click="router.push('/me')">
-						<svg
-							viewBox="0 0 24 24"
-							class="h-3.5 w-3.5"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.7"
-							stroke-linecap="round"
-							stroke-linejoin="round"
-							aria-hidden="true">
-							<circle cx="12" cy="8" r="3.4" />
-							<path d="M5 19.5c1.4-3.2 4-4.8 7-4.8s5.6 1.6 7 4.8" />
-						</svg>
-						我的
-					</button>
-					<button
-						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-						:class="
-							cloud.loggedIn
-								? 'border-emerald-400/30 bg-emerald-400/[0.07] text-emerald-100/85 hover:border-emerald-400/55'
-								: 'border-line bg-white/[0.03] text-bone/60 hover:border-line-strong hover:bg-white/[0.06] hover:text-bone'
-						"
-						:title="
-							cloud.loggedIn
-								? `云存档：${cloud.username}${cloud.status === 'error' ? '（同步失败）' : cloud.dirty ? '（待上传）' : ''}`
-								: '登录后把存档、游戏记录与设置同步到云端'
-						"
-						@click="cloudShow = true">
-						<span
-							aria-hidden="true"
-							class="h-1.5 w-1.5 rounded-full"
-							:class="cloudDotClass" />
-						<span class="max-w-[9rem] truncate">
-							{{
+			<!-- 右半屏：一条安静的文字栏 -->
+			<main class="read">
+				<header class="top">
+					<RouterLink to="/" class="brand">游戏广场</RouterLink>
+					<nav class="top-nav" aria-label="账户">
+						<RouterLink to="/me" class="nav-link">我的</RouterLink>
+						<button
+							type="button"
+							class="nav-link nav-button"
+							:title="
 								cloud.loggedIn
-									? `您好，${cloud.username}`
-									: "登录"
-							}}
-						</span>
-					</button>
-				</div>
-			</header>
+									? `云存档：${cloud.username}`
+									: '登录后把存档、游戏记录与设置同步到云端'
+							"
+							@click="cloudShow = true">
+							<span
+								class="dot"
+								:class="cloudDotClass"
+								aria-hidden="true" />
+							{{ cloud.loggedIn ? cloud.username : "登录" }}
+						</button>
+					</nav>
+				</header>
 
-			<main
-				class="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-5 pb-14 sm:px-6">
-				<section
-					class="mx-auto mt-4 mb-10 flex max-w-3xl flex-col items-center text-center sm:mt-8 sm:mb-12">
-					<p class="eyebrow rise-in flex items-center gap-3 text-brass-300/80">
-						<span class="hairline h-px w-8 rotate-180" aria-hidden="true" />
-						Nocturne Tabletop
-						<span class="hairline h-px w-8" aria-hidden="true" />
-					</p>
-					<h2
-						class="rise-in font-display mt-5 text-[2rem] leading-[1.2] font-semibold tracking-[-0.03em] text-balance text-bone sm:text-[3.05rem] sm:leading-[1.12]"
-						style="animation-delay: 60ms">
-						挑一个游戏，<br class="hidden sm:block" />立刻<span
-							class="relative inline-block text-brass-300"
-							>欢度美妙时光<span
-								class="absolute inset-x-0 -bottom-0.5 h-px bg-gradient-to-r from-transparent via-brass-400/80 to-transparent"
-								aria-hidden="true" /></span
-						>。
-					</h2>
-					<p
-						class="rise-in mt-5 max-w-xl text-[14px] leading-7 text-bone/45"
-						style="animation-delay: 120ms">
-						{{ playableCount }} 款单人桌游，点开即玩。每一局都会留下记录，随时可以逐步回放。
-					</p>
-					<div
-						class="rise-in eyebrow mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-bone/35"
-						style="animation-delay: 180ms">
-						<span>单人</span>
-						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
-						<span>离线可玩</span>
-						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
-						<span>逐步回放</span>
-						<span class="h-3 w-px bg-line-strong" aria-hidden="true" />
-						<span>云存档</span>
-					</div>
+				<section class="hero">
+					<h1 class="hero-title" data-reveal>
+						挑一个游戏，<br />立刻欢度美妙时光。
+					</h1>
 				</section>
 
-				<div class="relative mx-auto w-full max-w-5xl">
-					<div class="mb-4 flex items-center gap-4">
-						<span class="eyebrow shrink-0 text-bone/40">Index · 游戏目录</span>
-						<span class="hairline flex-1" aria-hidden="true" />
-						<span class="eyebrow shrink-0 text-bone/30 tabular-nums">
-							01 — {{ String(games.length).padStart(2, "0") }}
-						</span>
+				<section class="index" aria-labelledby="index-title">
+					<div class="section-head" data-reveal>
+						<h2 id="index-title" class="section-title">全部桌游</h2>
+						<p class="section-note">
+							共 {{ games.length }} 款，全部可离线游玩。
+						</p>
 					</div>
-					<ChromaGrid
-						:items="games"
-						:radius="320"
-						:damping="0.45"
-						:fade-out="0.6"
-						ease="power3.out"
-						@select="openGame" />
-				</div>
+
+					<ul class="list">
+						<li
+							v-for="(game, i) in games"
+							:key="game.title"
+							data-reveal
+							:style="{ '--d': `${40 + i * 45}ms` }">
+							<a
+								:href="game.url"
+								class="row"
+								:class="{ 'is-active': i === selected }"
+								@mouseenter="select(i)"
+								@focus="select(i)"
+								@click.prevent="openGame(game)">
+								<img
+									:src="game.image"
+									alt=""
+									class="row-thumb"
+									width="64"
+									height="64"
+									loading="lazy"
+									decoding="async" />
+								<span class="row-main">
+									<span class="row-title">{{
+										game.title
+									}}</span>
+									<span class="row-sub">{{
+										game.subtitle
+									}}</span>
+									<span
+										v-if="game.tags?.length"
+										class="row-tags">
+										{{ game.tags.join(" · ") }}
+									</span>
+								</span>
+								<span class="row-side">
+									<span class="row-status">
+										<span
+											class="row-status-dot"
+											aria-hidden="true" />
+										{{ game.status }}
+									</span>
+									<span class="row-go" aria-hidden="true"
+										>→</span
+									>
+								</span>
+							</a>
+						</li>
+					</ul>
+				</section>
 			</main>
 		</div>
 
 		<CloudPanel v-model:show="cloudShow" />
 	</div>
 </template>
+
+<style scoped>
+.home {
+	--ink: #07080a;
+	--field: #0d0f14;
+	--tone: #15181f;
+	--bone: #f2efe7;
+	--soft: rgb(242 239 231 / 0.7);
+	--mute: rgb(242 239 231 / 0.56);
+	--brass: #dcb56b;
+	--brass-hi: #eed08f;
+	--ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+	min-height: 100dvh;
+	background: var(--ink);
+	color: var(--bone);
+	font-family: var(--font-display);
+}
+
+.split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- 左半屏：封面舞台 ---------- */
+
+.stage {
+	background: var(--field);
+	padding: 36px 20px 30px;
+}
+
+.stage-inner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 18px;
+	max-width: 480px;
+	margin: 0 auto;
+}
+
+.stage-covers {
+	position: relative;
+	width: min(68vw, 420px);
+	aspect-ratio: 1 / 1;
+}
+
+.stage-cover {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: 0;
+	transform: scale(1.02);
+	transition:
+		opacity 0.9s ease,
+		transform 0.9s var(--ease);
+	pointer-events: none;
+}
+
+.stage-cover.is-active {
+	opacity: 1;
+	transform: scale(1);
+}
+
+.stage-caption {
+	margin: 0;
+	font-size: 14px;
+	letter-spacing: 0.01em;
+	color: var(--soft);
+	text-align: center;
+}
+
+.stage-name {
+	color: var(--bone);
+	font-weight: 600;
+}
+
+.stage-sep {
+	margin: 0 6px;
+	color: var(--mute);
+}
+
+.stage-note {
+	display: none;
+	margin: 0;
+	font-size: 14px;
+	line-height: 1.6;
+	color: var(--mute);
+	text-align: center;
+	max-width: 30ch;
+	text-wrap: balance;
+}
+
+/* ---------- 右半屏：文字栏 ---------- */
+
+.read {
+	min-width: 0;
+	padding: 22px 20px 56px;
+}
+
+.top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.brand {
+	color: var(--bone);
+	font-size: 22px;
+	font-weight: 650;
+	letter-spacing: 0.01em;
+	text-decoration: none;
+}
+
+.top-nav {
+	display: flex;
+	align-items: center;
+	gap: 22px;
+}
+
+.nav-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	color: var(--soft);
+	font-size: 14px;
+	text-decoration: none;
+	transition: color 0.2s ease;
+}
+
+.nav-link:hover {
+	color: var(--bone);
+}
+
+.nav-button {
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+	font: inherit;
+	font-size: 14px;
+}
+
+.dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 999px;
+}
+
+.hero {
+	padding-top: 64px;
+}
+
+.hero-title {
+	margin: 0;
+	font-size: clamp(2.25rem, 9.3vw, 3.4rem);
+	line-height: 1.12;
+	font-weight: 700;
+	letter-spacing: -0.028em;
+	color: var(--bone);
+}
+
+.hero-lead {
+	margin: 22px 0 0;
+	max-width: 34ch;
+	font-size: 17px;
+	line-height: 1.75;
+	color: var(--soft);
+	text-wrap: balance;
+}
+
+.hero-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px 26px;
+	margin-top: 30px;
+}
+
+.btn-solid {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 50px;
+	padding: 12px 22px;
+	border: 0;
+	background: var(--brass);
+	color: #14110a;
+	font: inherit;
+	font-size: 17px;
+	font-weight: 650;
+	letter-spacing: 0.01em;
+	cursor: pointer;
+	transition:
+		background-color 0.2s ease,
+		transform 0.16s var(--ease);
+}
+
+.btn-solid:hover {
+	background: var(--brass-hi);
+}
+
+.btn-solid:active {
+	transform: scale(0.97);
+}
+
+.btn-solid span {
+	transition: transform 0.25s var(--ease);
+}
+
+.btn-solid:hover span {
+	transform: translateX(3px);
+}
+
+.text-link {
+	color: var(--soft);
+	font-size: 14px;
+	text-decoration: none;
+	transition: color 0.2s ease;
+}
+
+.text-link:hover {
+	color: var(--bone);
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+
+.section-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px 24px;
+	flex-wrap: wrap;
+}
+
+.section-title {
+	margin: 0;
+	font-size: 32px;
+	line-height: 1.2;
+	font-weight: 650;
+	letter-spacing: -0.015em;
+	color: var(--bone);
+}
+
+.section-note {
+	margin: 0;
+	font-size: 14px;
+	color: var(--mute);
+}
+
+.index {
+	padding-top: 76px;
+}
+
+.list {
+	margin: 26px 0 0;
+	padding: 0;
+	list-style: none;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: 64px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 18px;
+	padding: 14px 16px;
+	color: inherit;
+	text-decoration: none;
+	background: transparent;
+	transition: background-color 0.28s ease;
+}
+
+.row.is-active {
+	background: var(--tone);
+}
+
+.row-thumb {
+	display: block;
+	width: 64px;
+	height: 64px;
+	object-fit: cover;
+}
+
+.row-main {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.row-title {
+	font-size: 22px;
+	line-height: 1.25;
+	font-weight: 650;
+	letter-spacing: -0.01em;
+	color: var(--bone);
+}
+
+.row-sub {
+	font-size: 14px;
+	line-height: 1.55;
+	color: var(--soft);
+	display: -webkit-box;
+	-webkit-line-clamp: 1;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+
+.row-tags {
+	font-size: 14px;
+	line-height: 1.5;
+	color: var(--mute);
+}
+
+.row-side {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 8px;
+	padding-left: 4px;
+}
+
+.row-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 14px;
+	white-space: nowrap;
+	color: var(--soft);
+}
+
+.row-status-dot {
+	width: 6px;
+	height: 6px;
+	background: var(--brass);
+}
+
+.row-go {
+	font-size: 18px;
+	color: var(--mute);
+	opacity: 0;
+	transform: translateX(-4px);
+	transition:
+		opacity 0.25s ease,
+		transform 0.25s var(--ease);
+}
+
+.row.is-active .row-go {
+	opacity: 1;
+	transform: none;
+	color: var(--brass);
+}
+
+/* ---------- 焦点与入场 ---------- */
+
+.home a:focus-visible,
+.home button:focus-visible {
+	outline: 2px solid var(--brass-hi);
+	outline-offset: 3px;
+}
+
+.reveal-ready [data-reveal] {
+	opacity: 0;
+	transform: translateY(20px);
+	transition:
+		opacity 0.7s var(--ease),
+		transform 0.7s var(--ease);
+	transition-delay: var(--d, 0ms);
+}
+
+.reveal-ready [data-reveal].is-in {
+	opacity: 1;
+	transform: none;
+}
+
+/* ---------- 手机：列表行给文字让出空间，状态让位给封面与简介 ---------- */
+
+@media (max-width: 639px) {
+	.row {
+		grid-template-columns: 56px minmax(0, 1fr) auto;
+		gap: 14px;
+		padding: 12px 12px;
+	}
+
+	.row-thumb {
+		width: 56px;
+		height: 56px;
+	}
+
+	.row-status {
+		display: none;
+	}
+
+	.row-go {
+		opacity: 1;
+		transform: none;
+	}
+
+	.row.is-active .row-go {
+		color: var(--brass);
+	}
+}
+
+/* ---------- 平板 / 桌面：左右分屏，左侧钉住 ---------- */
+
+@media (min-width: 1024px) {
+	.split {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.stage {
+		position: sticky;
+		top: 0;
+		height: 100svh;
+		padding: 0 48px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.stage-inner {
+		gap: 22px;
+		max-width: none;
+		width: 100%;
+	}
+
+	.stage-covers {
+		width: min(64%, 400px);
+	}
+
+	.stage-caption {
+		font-size: 14px;
+	}
+
+	.stage-note {
+		display: block;
+	}
+
+	.read {
+		padding: 40px 40px 88px;
+	}
+
+	.hero {
+		padding-top: 96px;
+	}
+
+	.hero-title {
+		font-size: clamp(2.3rem, 4.6vw, 4.2rem);
+	}
+
+	.index {
+		padding-top: 110px;
+	}
+}
+
+@media (min-width: 1440px) {
+	.stage {
+		padding: 0 64px;
+	}
+
+	.stage-covers {
+		width: 420px;
+	}
+
+	.read {
+		padding: 44px 56px 96px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.stage-cover,
+	.row,
+	.row-go,
+	.btn-solid,
+	.btn-solid span {
+		transition: none;
+	}
+
+	.reveal-ready [data-reveal] {
+		opacity: 1;
+		transform: none;
+		transition: none;
+	}
+}
+</style>

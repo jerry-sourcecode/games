@@ -215,6 +215,8 @@ const statusText = computed(() => {
 	if (game.state.phase === "ended") return "对局已经结束";
 	if (game.state.phase === "setup") return "选择对手后开始";
 	if (aiThinking.value) return `${game.persona.name} 正在行动…`;
+	if (game.state.playerSkippedRound)
+		return `你已跳过本轮，${game.persona.name} 行动结束后进入下一轮`;
 	if (game.state.playerPassed)
 		return `你已跳过，等待 ${game.persona.name} 行动后轮到你`;
 	if (game.state.turn === "ai") return `${game.persona.name} 的回合`;
@@ -253,6 +255,12 @@ function doPass() {
 	if (props.replayMode) return;
 	if (!game.canAct) return;
 	game.pass();
+}
+
+function doSkipRound() {
+	if (props.replayMode) return;
+	if (!game.canAct) return;
+	game.skipRound();
 }
 
 function doRestart() {
@@ -527,7 +535,9 @@ onBeforeUnmount(() => {
 						"
 						@click="setupPersona = ai.id">
 						<div class="flex gap-2">
-							<div class="relative h-20 w-14 shrink-0">
+							<div
+								v-hover-preview="`/MintWorks/ai-${ai.no}.webp`"
+								class="relative h-20 w-14 shrink-0">
 								<img
 									:alt="ai.name"
 									class="h-full w-full rounded-lg border border-white/15 object-cover"
@@ -652,7 +662,11 @@ onBeforeUnmount(() => {
 								: 'border-white/10 hover:border-white/25'
 						"
 						@click="setupAdvanced = loc.no">
-						<div class="relative">
+						<div
+							v-hover-preview="
+								`/MintWorks/location-${loc.no}.webp`
+							"
+							class="relative">
 							<img
 								:src="`/MintWorks/location-${loc.no}.webp`"
 								:alt="loc.name"
@@ -868,6 +882,19 @@ onBeforeUnmount(() => {
 								title="跳过这次行动：对手行动后还会轮到你；双方都跳过才结束本轮"
 								@click="doPass">
 								跳过
+							</button>
+							<button
+								type="button"
+								class="rounded-full border px-3.5 py-1.5 text-[calc(14px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+								:class="
+									game.canAct && !aiThinking && !replayMode
+										? 'border-amber-300/45 bg-amber-400/10 text-amber-100 hover:-translate-y-0.5 hover:bg-amber-400/20'
+										: 'cursor-not-allowed border-white/10 bg-white/5 text-white/30'
+								"
+								:disabled="!game.canAct || aiThinking || replayMode"
+								title="跳过本轮剩余行动：对手继续行动直到本轮结束，下一轮再轮到你"
+								@click="doSkipRound">
+								跳过本轮
 							</button>
 						</div>
 					</div>

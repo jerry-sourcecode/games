@@ -10,6 +10,7 @@ import { useCloudSave } from "@/cloud/store";
 import { NDataTable } from "naive-ui";
 import { h } from "vue";
 import { formatDateTime } from "@/utils/utils";
+import { deleteRecordFlow } from "@/utils/recordActions";
 import type { HabitsResultRecord } from "@/habits/modal/habitModal";
 
 const started = ref(false);
@@ -145,6 +146,36 @@ void cloud.ready();
 											},
 										},
 										h('span', isSuccess ? '胜利' : '失败'),
+									);
+								},
+							},
+							{
+								title: '操作',
+								key: 'delete',
+								render(rowData: HabitsResultRecord) {
+									return h(
+										'button',
+										{
+											type: 'button',
+											title: '删除这条记录',
+											onClick: () =>
+												void deleteRecordFlow(
+													habitsRecord.result,
+													rowData,
+													'习惯',
+													`${rowData.result === 'win' ? '胜利' : '失败'} · ${formatDateTime(rowData.time)}`,
+												),
+											style: {
+												padding: '2px 10px',
+												borderRadius: '6px',
+												fontSize: '12px',
+												cursor: 'pointer',
+												color: 'rgba(242,239,231,0.55)',
+												backgroundColor: 'rgba(242,239,231,0.05)',
+												border: '1px solid rgba(242,239,231,0.14)',
+											},
+										},
+										'删除',
 									);
 								},
 							},

@@ -24,7 +24,7 @@ const open = ref(false);
 				</button>
 				<button
 					type="button"
-					class="press min-w-11 cursor-pointer text-center font-mono text-[calc(11.5px*var(--ui-fs))] text-brass-200/80 tabular-nums hover:text-brass-100 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+					class="press min-w-11 cursor-pointer text-center text-[calc(11.5px*var(--ui-fs))] font-medium text-brass-200/80 tabular-nums hover:text-brass-100 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 					title="点击恢复 100%"
 					@click="fontScale.reset()">
 					{{ fontScale.percent.value }}%
@@ -41,7 +41,7 @@ const open = ref(false);
 		</Transition>
 		<button
 			type="button"
-			class="press pointer-events-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full border bg-ink-900/85 font-mono text-[calc(12px*var(--ui-fs))] font-semibold backdrop-blur hover:border-brass-300/45 hover:text-brass-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+			class="press pointer-events-auto grid h-9 w-9 cursor-pointer place-items-center rounded-full border bg-ink-900/85 text-[calc(12px*var(--ui-fs))] font-semibold tracking-[0.01em] backdrop-blur hover:border-brass-300/45 hover:text-brass-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 			:class="
 				open
 					? 'border-brass-300/45 text-brass-200'

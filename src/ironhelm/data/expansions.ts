@@ -37,7 +37,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a1-despair-lair-separator-cover",
         map: "a1-despair-lair-map-dungeon-map-1",
         heroes: 1,
-        intro: "等级 2 的巢穴：独眼巨人守着深处，格伦克与瞬移怪成群游荡，火焰是它们共同的弱点。",
+        intro: "本扩展增加了 1 位英雄（奥兹洛）、1 位首领（独眼巨人）、3 种敌人、4 件装备与 3 张剧情卡，并把火焰作为该巢穴敌人的共同弱点。",
     },
     {
         id: "a2-scorched-depths",
@@ -48,7 +48,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a2-scorched-depths-separator-cover",
         map: "a2-scorched-depths-map-dungeon-map-1",
         heroes: 1,
-        intro: "等级 3 的焦土：巢母在深处孵育虫群，余烬蜂结队袭人，冰霜是它们共同的弱点。",
+        intro: "本扩展增加了 1 位英雄（卡拉）、1 位首领（巢母）、3 种敌人、6 件装备与 2 张剧情卡，并把冰霜作为该深窟敌人的共同弱点。",
     },
     {
         id: "a3-garnok",
@@ -59,7 +59,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a3-garnok-separator-cover",
         map: "a3-garnok-map-dungeon-map-1",
         heroes: 1,
-        intro: "等级 2 的迷宫：加尔诺克守着深处，浮空颅骨与死亡先知在回廊间游荡，沿途散落着米兹拉克的遗物。",
+        intro: "本扩展增加了 1 位英雄（阿兹拉尔）、1 位首领（加尔诺克）、2 种敌人、5 件装备与 3 张剧情卡，沿途散落着米兹拉克的遗物。",
     },
     {
         id: "a4-crystal-cavern",
@@ -70,7 +70,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a4-crystal-cavern-separator-cover",
         map: "a4-crystal-cavern-map-dungeon-map-1",
         heroes: 1,
-        intro: "等级 3 的晶洞：寒冰生物在霜雾里出没，水晶龙盘踞在洞窟尽头，冰霜是它们共同的弱点。",
+        intro: "本扩展增加了 1 位英雄（布拉兹维茨）、1 位首领（水晶龙）、2 种敌人、6 件装备与 3 张剧情卡，并以冰霜为主要弱点。",
     },
     {
         id: "s1-loot-legends",
@@ -81,7 +81,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "s1-loot-legends-separator-cover",
         map: "",
         heroes: 3,
-        intro: "补充包：三位新英雄、七件新装备与三处奇遇。",
+        intro: "《战利品与传说》是《铁盔》基础游戏的扩展包，旨在与核心游戏相辅相成，为游戏带来更多变数，并以若干细微方式调整游戏。",
     },
     {
         id: "s2-beasts-burdens",
@@ -92,7 +92,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "s2-beasts-burdens-separator-cover",
         map: "",
         heroes: 0,
-        intro: "补充包：八只凶兽，外加八张重担——开局随机背上一个，整局都甩不掉。",
+        intro: "将此扩展包加入基础游戏会显著提升难度：新增敌人让牌堆更凶险，三张「小首领」剧情牌各提供 3 只眼睛，并引入会改变游戏规则的「灾厄」。",
     },
     {
         id: "s3-realms-ruins",
@@ -103,7 +103,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "s3-realms-ruins-separator-cover",
         map: "s3-realms-ruins-map-swampland",
         heroes: 0,
-        intro: "补充包：九张环境牌让每层地下城各有风貌，外加八件稀有神器——可花祝福标记从神器牌库抽取。",
+        intro: "加入环境牌让地下城的每一层都独一无二，并整体提高难度；此外还包含极为稀有的神器牌，可支付祝福标记从神器牌库抽取。",
     },
     {
         id: "s4-troll-tavern",
@@ -114,7 +114,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "s4-troll-tavern-separator-cover",
         map: "",
         heroes: 1,
-        intro: "补充包：八位可雇佣的随从（营地酒馆）、七件新装备，以及一无所有却额外 +10 分的乞丏米兹拉克。",
+        intro: "可从酒馆雇佣随从，随从以士气决定能力与互动；本扩展还包含大量新装备，以及初始一无所有、若能完成冒险则额外 +10 分的乞丏米兹拉克。",
     },
     {
         id: "a5-ember-throne",
@@ -125,7 +125,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a5-ember-throne-separator-cover",
         map: "a5-ember-throne-map-dungeon-map-1",
         heroes: 1,
-        intro: "等级 2 的熔炉：火元素盘踞余烬王座，蜥蜴人与火蝠成群出没；格里姆利带着疾行、朝圣者之杖与水壶踏入火光。",
+        intro: "本扩展增加了 1 位英雄（格里姆利）、1 位首领（火元素）、2 种敌人、6 件装备与 3 张剧情卡，火焰与冰霜交替登场。",
     },
     {
         id: "a6-malicia",
@@ -136,7 +136,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a6-malicia-separator-cover",
         map: "a6-malicia-separator-anemic-lands-cover",
         heroes: 1,
-        intro: "等级 3 的贫血之地：玛莉西亚的伤害随道德值起伏，堕落祭司与战士索求祝福；艾尔朵拉以生命汲取对抗亡灵。",
+        intro: "本扩展增加了 1 位英雄（艾尔朵拉）、1 位首领（玛莉西亚）、3 种敌人、5 件物品与 3 张剧情卡，玛莉西亚的伤害随道德值起伏。",
     },
     {
         id: "a7-zogar-tower",
@@ -147,7 +147,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "a7-zogar-tower-separator-cover",
         map: "a7-zogar-tower-map-tower-of-zogar",
         heroes: 0,
-        intro: "等级 4 的诅咒高塔：佐加尔免疫火焰与冰霜，乌姆鲁斯、被附身者与骸骨领主在塔中巡行；五张剧情卡与五张战利品在此汇集。",
+        intro: "残月微光下，你踏上被诅咒高塔的最后一级台阶。阴影中浮现出那道身影——折磨你灵魂、统御暗影的暴君佐加尔。",
     },
     {
         id: "f1-fanny-pack",
@@ -158,7 +158,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "f1-fanny-pack-separator-cover",
         map: "",
         heroes: 2,
-        intro: "粉丝创作合集：格林瓦尔德与野蛮人纳诺克两位英雄、八件奇物，以及哥布林王、魔镜、刺客、巨型蜘蛛与陷阱陷阱。",
+        intro: "本扩展增加了 2 位英雄（格林瓦尔德、野蛮人纳诺克）、8 件奇物、3 种敌人、1 个小首领与 2 张剧情卡。",
     },
     {
         id: "s5-liuru",
@@ -169,7 +169,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "s5-liuru-separator-cover",
         map: "",
         heroes: 15,
-        intro: "补充包：8 个种族与 7 位角色、星座系统（熟练度 / 初始道德值 / 初始装备）、19 个敌人、8 件奇物、8 项技能、21 张剧情卡与 4 张环境牌。",
+        intro: "包含已发布的乌尔恩-罗尔克角色卡，以及一套全新的角色创建系统：8 张双面种族/职业卡与 6 张双面星座卡。",
     },
     {
         id: "d2-howling-abyss",
@@ -180,7 +180,7 @@ export const EXPANSIONS: ExpansionDef[] = [
         cover: "d2-howling-abyss-separator-cover",
         map: "",
         heroes: 0,
-        intro: "地下城牌组 #2：13 张专属地下城卡（凶残遭遇、层数加生命、箭雨陷阱、商人货架等）与 3 张剧情卡。",
+        intro: "本扩展增加了一套独立的地牢牌组：13 张专属地下城卡（凶残遭遇、层数加生命、箭矢陷阱、商人货架等）与 3 张剧情卡。",
     },
 ];
 

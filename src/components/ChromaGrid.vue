@@ -127,15 +127,16 @@ const handleMove = (e: PointerEvent) => {
   const r = rootRef.value?.getBoundingClientRect();
   if (!r) return;
   moveTo(e.clientX - r.left, e.clientY - r.top);
+  // 静止时保持封面原色；指针进入后才开启「聚光灯」压暗效果
   if (fadeRef.value) {
-    gsap.to(fadeRef.value, { opacity: 0, duration: 0.25, overwrite: true });
+    gsap.to(fadeRef.value, { opacity: 1, duration: 0.35, overwrite: true });
   }
 };
 
 const handleLeave = () => {
   if (fadeRef.value) {
     gsap.to(fadeRef.value, {
-      opacity: 1,
+      opacity: 0,
       duration: props.fadeOut,
       overwrite: true
     });
@@ -159,8 +160,8 @@ const handleCardMove = (e: MouseEvent) => {
 };
 
 const spotlightStyle = {
-  backdropFilter: 'grayscale(1) brightness(0.78)',
-  WebkitBackdropFilter: 'grayscale(1) brightness(0.78)',
+  backdropFilter: 'grayscale(1) brightness(0.84)',
+  WebkitBackdropFilter: 'grayscale(1) brightness(0.84)',
   background: 'rgba(0,0,0,0.001)',
   maskImage:
     'radial-gradient(circle var(--r) at var(--x) var(--y),transparent 0%,transparent 15%,rgba(0,0,0,0.10) 30%,rgba(0,0,0,0.22) 45%,rgba(0,0,0,0.35) 60%,rgba(0,0,0,0.50) 75%,rgba(0,0,0,0.68) 88%,white 100%)',
@@ -174,7 +175,7 @@ const fadeStyle = {
     'radial-gradient(circle var(--r) at var(--x) var(--y),white 0%,white 15%,rgba(255,255,255,0.90) 30%,rgba(255,255,255,0.78) 45%,rgba(255,255,255,0.65) 60%,rgba(255,255,255,0.50) 75%,rgba(255,255,255,0.32) 88%,transparent 100%)',
   WebkitMaskImage:
     'radial-gradient(circle var(--r) at var(--x) var(--y),white 0%,white 15%,rgba(255,255,255,0.90) 30%,rgba(255,255,255,0.78) 45%,rgba(255,255,255,0.65) 60%,rgba(255,255,255,0.50) 75%,rgba(255,255,255,0.32) 88%,transparent 100%)',
-  opacity: 1
+  opacity: 0
 };
 </script>
 
@@ -194,10 +195,10 @@ const fadeStyle = {
     <article
       v-for="(c, i) in data"
       :key="`${c.title}-${i}`"
-      class="rise-in group relative flex min-w-0 items-stretch overflow-hidden rounded-[22px] border border-line p-2.5 transition-[transform,border-color,box-shadow] duration-300 hover:border-[var(--card-border)] focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+      class="card rise-in group relative flex min-w-0 items-stretch overflow-hidden rounded-[24px] border border-line p-3 transition-[transform,border-color,box-shadow] duration-[450ms] ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-[var(--card-border)] focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
       :class="
         c.url
-          ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_30px_60px_-32px_var(--card-border)]'
+          ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_34px_70px_-36px_var(--card-border)]'
           : 'cursor-default'
       "
       :style="{ ...cardStyle(c), animationDelay: `${0.12 + i * 0.06}s` }"
@@ -210,8 +211,14 @@ const fadeStyle = {
     >
       <!-- 左侧强调脊：跟随游戏主题色 -->
       <span
-        class="pointer-events-none absolute inset-y-6 left-0 z-10 w-px opacity-60 transition-opacity duration-300 group-hover:opacity-100"
+        class="pointer-events-none absolute inset-y-7 left-0 z-10 w-px opacity-70 transition-opacity duration-300 group-hover:opacity-100"
         :style="{ background: `linear-gradient(180deg, transparent, ${c.borderColor || 'rgba(242,239,231,0.4)'}, transparent)` }"
+        aria-hidden="true"
+      />
+      <!-- 顶部高光发丝边：悬停时透出主题色 -->
+      <span
+        class="pointer-events-none absolute inset-x-8 top-0 z-10 h-px opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+        :style="{ background: `linear-gradient(90deg, transparent, ${withAlpha(c.borderColor, 0.9)}, transparent)` }"
         aria-hidden="true"
       />
 
@@ -224,56 +231,92 @@ const fadeStyle = {
         }"
       />
 
-      <div class="relative z-10 w-[92px] shrink-0 self-center sm:w-[108px] md:w-[128px]">
-        <div class="overflow-hidden rounded-[15px] border border-white/10 shadow-[0_18px_36px_-22px_rgba(0,0,0,0.95)]">
+      <!-- 封面：角标叠层 + 主题色氛围光 + 悬停播放徽标 -->
+      <div class="relative z-10 w-[100px] shrink-0 self-center sm:w-[118px] md:w-[132px]">
+        <div
+          class="pointer-events-none absolute -inset-2 rounded-[26px] opacity-0 blur-xl transition-opacity duration-500 group-hover:opacity-80"
+          :style="{ background: withAlpha(c.borderColor, 0.4) }"
+          aria-hidden="true"
+        />
+        <div class="relative overflow-hidden rounded-[17px] border border-white/15 bg-ink-950 shadow-[0_22px_42px_-24px_rgba(0,0,0,0.95)]">
           <img
             :src="c.image"
             :alt="c.title"
             loading="lazy"
-            class="block aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.05]"
+            class="block aspect-square w-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:scale-[1.07]"
           />
+          <span
+            class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-white/15"
+            aria-hidden="true"
+          />
+          <span
+            v-if="c.url"
+            class="pointer-events-none absolute inset-0 grid place-items-center bg-ink-950/35 opacity-0 backdrop-blur-[1.5px] transition-opacity duration-300 group-hover:opacity-100"
+            aria-hidden="true"
+          >
+            <span
+              class="grid h-10 w-10 translate-y-1.5 place-items-center rounded-full border border-white/25 bg-ink-950/75 text-bone shadow-[0_12px_26px_-10px_rgba(0,0,0,0.85)] transition-transform duration-300 group-hover:translate-y-0"
+            >
+              <svg viewBox="0 0 24 24" class="ml-0.5 h-4 w-4" fill="currentColor">
+                <path d="M8 5.2v13.6L19 12z" />
+              </svg>
+            </span>
+          </span>
         </div>
       </div>
 
-      <div class="relative z-10 flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-2 pr-2 pl-4 md:pl-5">
+      <div class="relative z-10 flex min-w-0 flex-1 flex-col justify-center gap-2 py-2 pr-1.5 pl-4 sm:pl-5">
         <div class="flex items-start justify-between gap-2">
-          <h3 class="m-0 truncate font-display text-[1.08rem] leading-6 font-semibold tracking-[-0.01em] text-bone">
+          <h3
+            class="m-0 truncate font-display text-[calc(1.12rem*var(--ui-fs))] leading-6 font-semibold tracking-[-0.01em] text-bone transition-colors duration-300 group-hover:text-brass-100"
+          >
             {{ c.title }}
           </h3>
-          <span class="mt-1 shrink-0 font-mono text-[10px] tracking-[0.16em] text-bone/25 tabular-nums">
+          <span
+            class="mt-0.5 shrink-0 rounded-md border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[10px] leading-none tracking-[0.12em] text-bone/30 tabular-nums transition-colors duration-300 group-hover:border-[var(--card-border)] group-hover:text-bone/65"
+          >
             {{ String(i + 1).padStart(2, '0') }}
           </span>
         </div>
 
-        <p class="m-0 line-clamp-2 text-[calc(13px*var(--ui-fs))] leading-[1.65] text-bone/45">
+        <p class="m-0 line-clamp-2 text-[calc(13px*var(--ui-fs))] leading-[1.65] text-bone/50">
           {{ c.subtitle }}
         </p>
 
-        <div v-if="c.tags?.length" class="mt-1 flex flex-wrap gap-1.5">
+        <div v-if="c.tags?.length" class="mt-0.5 flex flex-wrap gap-1.5">
           <span
             v-for="tag in c.tags"
             :key="tag"
-            class="rounded-full border border-line px-2 py-0.5 font-mono text-[calc(10.5px*var(--ui-fs))] leading-4 tracking-[0.04em] text-bone/50"
+            class="rounded-full border border-line bg-white/[0.02] px-2 py-0.5 font-mono text-[calc(10px*var(--ui-fs))] leading-4 tracking-[0.04em] text-bone/45"
           >
             # {{ tag }}
           </span>
         </div>
 
-        <div v-if="c.cta || c.url" class="mt-2 flex items-center justify-between gap-2">
+        <div v-if="c.cta || c.url" class="mt-2.5 flex items-center justify-between gap-2">
           <span
             v-if="c.status"
-            class="inline-flex items-center gap-1.5 text-[calc(11px*var(--ui-fs))] text-bone/35"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[calc(10.5px*var(--ui-fs))] leading-4"
+            :style="{
+              borderColor: withAlpha(c.borderColor, 0.3),
+              backgroundColor: withAlpha(c.borderColor, 0.09),
+              color: withAlpha(c.borderColor, 0.92)
+            }"
           >
             <span class="h-1 w-1 rounded-full" :style="{ background: c.borderColor || '#dcb56b' }" />
             {{ c.status }}
           </span>
           <span v-else />
           <span
-            class="inline-flex items-center gap-1.5 text-[calc(12px*var(--ui-fs))] font-medium"
-            :style="{ color: c.borderColor || '#eed08f' }"
+            class="card-cta inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[calc(12px*var(--ui-fs))] leading-5 font-medium transition-[background-color,border-color,color] duration-300"
+            :style="{
+              '--cta': c.borderColor || '#eed08f',
+              '--cta-border': withAlpha(c.borderColor, 0.32),
+              '--cta-tint': withAlpha(c.borderColor, 0.09)
+            }"
           >
             {{ c.cta || '开始游戏' }}
-            <span aria-hidden="true" class="transition-transform duration-300 group-hover:translate-x-1">→</span>
+            <span aria-hidden="true" class="transition-transform duration-300 group-hover:translate-x-0.5">→</span>
           </span>
         </div>
       </div>
@@ -289,6 +332,20 @@ const fadeStyle = {
 </template>
 
 <style scoped>
+/* 行动胶囊：静止时主题色描边浅染，悬停整卡时填满主题色 */
+.card-cta {
+    border-color: var(--cta-border);
+    background-color: var(--cta-tint);
+    color: var(--cta);
+}
+
+.card:hover .card-cta,
+.card:focus-visible .card-cta {
+    border-color: transparent;
+    background-color: var(--cta);
+    color: #14110a;
+}
+
 /* No pointer, no spotlight: keep the cards in full color on touch-only devices. */
 @media (hover: none) {
   .chroma-spotlight,

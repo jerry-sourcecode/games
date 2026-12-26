@@ -25,26 +25,32 @@ const props = defineProps<{
 		flipped: boolean;
 		legal: boolean;
 	} | null;
+	/** 开局 / 读档 / 回放重建时递增，用来触发重新铺满并居中 */
+	viewEpoch?: number;
 }>();
 
-/** 棋盘留白的基准区组数（100% 缩放时） */
+/** 铺满时四周留白的基准区组数 */
 const PAD_BLOCKS = 2;
 const CARD_RATIO = 647 / 900;
 const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 10;
 
 const wrapperRef = useTemplateRef<HTMLElement>("wrapperRef");
-const canvasRef = useTemplateRef<HTMLElement>("canvasRef");
 
-/** 自适应得到的区组边长 */
+/** 自适应得到的区组边长（只在重新铺满时更新，落子不会改动它） */
 const fitted = ref(80);
 /** 玩家手动缩放倍数，1 = 正好铺满 */
 const zoom = ref(1);
+/** 世界原点相对视口左上角的平移（px）；落子不动它，只有平移/缩放会改 */
+const panX = ref(0);
+const panY = ref(0);
 
 const blockWidth = computed(() =>
 	Math.max(8, Math.round(fitted.value * zoom.value)),
 );
+const blockHeight = computed(() => blockWidth.value * CARD_RATIO);
 
+/** 当前城市覆盖的格位范围：只用于铺满与居中，不参与每张卡的定位 */
 const bounds = computed(() => {
 	if (!props.placed.length) return { minBx: 0, maxBx: 1, minBy: 0, maxBy: 1 };
 	const bx = props.placed.flatMap((card) => [card.bx, card.bx + 1]);
@@ -57,37 +63,20 @@ const bounds = computed(() => {
 	};
 });
 
-const canvasCols = computed(
-	() => bounds.value.maxBx - bounds.value.minBx + 1,
-);
-const canvasRows = computed(
-	() => bounds.value.maxBy - bounds.value.minBy + 1,
-);
-
-const blockHeight = computed(() => blockWidth.value * CARD_RATIO);
-
 /**
- * 画布留白：100% 时是 2 个区组，放大后逐渐收敛到 1.2 个区组，
- * 免得放大到 500% 时满屏都是空白边距。
+ * 世界坐标 → 舞台坐标：格位 (0,0) 固定在原点，卡片位置只由自身格位决定。
+ * 这样城市向左上扩建时，已有卡片也不需要重排。
  */
-const padX = computed(() =>
-	Math.max(PAD_BLOCKS * fitted.value, blockWidth.value * 1.2),
-);
-const padY = computed(() => padX.value * CARD_RATIO);
-
-const canvasWidth = computed(
-	() => canvasCols.value * blockWidth.value + padX.value * 2,
-);
-const canvasHeight = computed(
-	() => canvasRows.value * blockHeight.value + padY.value * 2,
-);
-
 function originX(gx: number) {
-	return (gx - bounds.value.minBx) * blockWidth.value + padX.value;
+	return gx * blockWidth.value;
 }
 function originY(gy: number) {
-	return (gy - bounds.value.minBy) * blockHeight.value + padY.value;
+	return gy * blockHeight.value;
 }
+
+const stageStyle = computed(() => ({
+	transform: `translate3d(${panX.value}px, ${panY.value}px, 0)`,
+}));
 
 const cardStyle = (card: PlacedCard, index: number) => ({
 	left: `${originX(card.bx)}px`,
@@ -171,69 +160,106 @@ const monsterCells = computed(() => {
 	return out;
 });
 
-/* ---------- 尺寸 ---------- */
+/* ---------- 视口：铺满 / 居中 / 尺寸变化 ---------- */
 
-function resize() {
-	const el = wrapperRef.value;
-	if (!el) return;
-	const byWidth = el.clientWidth / (canvasCols.value + PAD_BLOCKS * 2);
-	const byHeight =
-		el.clientHeight / ((canvasRows.value + PAD_BLOCKS * 2) * CARD_RATIO);
-	fitted.value = Math.max(
-		6,
-		Math.min(140, Math.floor(Math.min(byWidth, byHeight))),
-	);
-}
+let lastW = 0;
+let lastH = 0;
+let ready = false;
+let pendingFit = true;
 
 /** 指针位置 → 吸附后的卡位（以指针为卡片中心） */
 function snap(
 	clientX: number,
 	clientY: number,
 ): { bx: number; by: number } | null {
-	const el = canvasRef.value;
+	const el = wrapperRef.value;
 	if (!el) return null;
 	const rect = el.getBoundingClientRect();
-	const u =
-		(clientX - rect.left - padX.value) / blockWidth.value + bounds.value.minBx;
-	const v =
-		(clientY - rect.top - padY.value) / blockHeight.value + bounds.value.minBy;
+	const u = (clientX - rect.left - panX.value) / blockWidth.value;
+	const v = (clientY - rect.top - panY.value) / blockHeight.value;
 	return { bx: Math.round(u - 1), by: Math.round(v - 1) };
+}
+
+/** 按当前城市范围重新铺满并居中；只在开局、读档、回放重建与用户主动点击时调用 */
+function fitView() {
+	const el = wrapperRef.value;
+	if (!el) return;
+	const w = el.clientWidth;
+	const h = el.clientHeight;
+	if (!w || !h) {
+		// 棋盘还没显示出来（v-show），等显示后的尺寸回调再铺满
+		pendingFit = true;
+		return;
+	}
+	pendingFit = false;
+	const b = bounds.value;
+	const cols = b.maxBx - b.minBx + 1 + PAD_BLOCKS * 2;
+	const rows = b.maxBy - b.minBy + 1 + PAD_BLOCKS * 2;
+	const byWidth = w / cols;
+	const byHeight = h / (rows * CARD_RATIO);
+	fitted.value = Math.max(
+		6,
+		Math.min(140, Math.floor(Math.min(byWidth, byHeight))),
+	);
+	zoom.value = 1;
+	const cw = blockWidth.value;
+	const ch = blockHeight.value;
+	// 城市中心（区组坐标）对齐到视口中心
+	const cx = ((b.minBx + b.maxBx + 1) / 2) * cw;
+	const cy = ((b.minBy + b.maxBy + 1) / 2) * ch;
+	panX.value = w / 2 - cx;
+	panY.value = h / 2 - cy;
+}
+
+function handleResize() {
+	const el = wrapperRef.value;
+	if (!el) return;
+	const w = el.clientWidth;
+	const h = el.clientHeight;
+	if (!w || !h) {
+		// 隐藏了：下次显示重新铺满，避免从 0 尺寸算平移
+		ready = false;
+		lastW = 0;
+		lastH = 0;
+		return;
+	}
+	if (!ready || pendingFit) {
+		lastW = w;
+		lastH = h;
+		ready = true;
+		fitView();
+		return;
+	}
+	if (w === lastW && h === lastH) return;
+	// 容器尺寸变化（窗口缩放等）：让视口中心对着的世界点保持不变
+	panX.value += (w - lastW) / 2;
+	panY.value += (h - lastH) / 2;
+	lastW = w;
+	lastH = h;
 }
 
 /* ---------- 缩放 ---------- */
 
-const zooming = ref(false);
-
 /** 以某个锚点为中心缩放，让光标/手指下的内容保持不动 */
 function setZoom(next: number, anchorX?: number, anchorY?: number) {
 	const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+	if (Math.abs(clamped - zoom.value) < 0.001) return;
 	const el = wrapperRef.value;
-	if (!el || Math.abs(clamped - zoom.value) < 0.001) {
-		zoom.value = clamped;
-		return;
-	}
-	const ax = anchorX ?? el.clientWidth / 2;
-	const ay = anchorY ?? el.clientHeight / 2;
+	const ax = anchorX ?? (el ? el.clientWidth / 2 : 0);
+	const ay = anchorY ?? (el ? el.clientHeight / 2 : 0);
 	const prevW = blockWidth.value;
 	const prevH = blockHeight.value;
-	const contentX = (el.scrollLeft + ax) / prevW;
-	const contentY = (el.scrollTop + ay) / prevH;
-
 	zoom.value = clamped;
-	zooming.value = true;
-	void nextTick(() => {
-		const width = blockWidth.value;
-		const height = blockHeight.value;
-		el.scrollLeft = contentX * width - ax;
-		el.scrollTop = contentY * height - ay;
-		window.setTimeout(() => {
-			zooming.value = false;
-		}, 160);
-	});
+	const nextW = blockWidth.value;
+	const nextH = blockHeight.value;
+	// 缩放前后保持锚点下的世界位置不动
+	panX.value = ax - (ax - panX.value) * (nextW / prevW);
+	panY.value = ay - (ay - panY.value) * (nextH / prevH);
 }
 
+/** 恢复铺满：按当前城市范围重新计算基准尺寸并居中（用户主动操作） */
 function resetZoom() {
-	setZoom(1);
+	fitView();
 }
 
 const zoomLabel = computed(() => `${Math.round(zoom.value * 100)}%`);
@@ -256,7 +282,8 @@ function onWheel(event: WheelEvent) {
 /* ---------- 拖动平移 / 双指缩放 ---------- */
 
 const pointers = new Map<number, { x: number; y: number }>();
-let panStart: { x: number; y: number; left: number; top: number } | null = null;
+let panStart: { x: number; y: number; panX: number; panY: number } | null =
+	null;
 let pinchStart: { dist: number; zoom: number; cx: number; cy: number } | null =
 	null;
 
@@ -278,13 +305,11 @@ function onPointerDown(event: PointerEvent) {
 		return;
 	}
 
-	const el = wrapperRef.value;
-	if (!el) return;
 	panStart = {
 		x: event.clientX,
 		y: event.clientY,
-		left: el.scrollLeft,
-		top: el.scrollTop,
+		panX: panX.value,
+		panY: panY.value,
 	};
 }
 
@@ -306,12 +331,11 @@ function onPointerMove(event: PointerEvent) {
 		return;
 	}
 
-	const el = wrapperRef.value;
-	if (!panStart || !el) return;
+	if (!panStart) return;
 	const dx = event.clientX - panStart.x;
 	const dy = event.clientY - panStart.y;
-	el.scrollLeft = panStart.left - dx;
-	el.scrollTop = panStart.top - dy;
+	panX.value = panStart.panX + dx;
+	panY.value = panStart.panY + dy;
 }
 
 function onPointerUp(event: PointerEvent) {
@@ -321,26 +345,17 @@ function onPointerUp(event: PointerEvent) {
 }
 
 let observer: ResizeObserver | undefined;
-let rafId = 0;
-
-/** 布局稳定后再算一次，避免首次挂载时拿到中间态尺寸 */
-function resizeSoon() {
-	cancelAnimationFrame(rafId);
-	rafId = requestAnimationFrame(() => {
-		resize();
-		rafId = requestAnimationFrame(resize);
-	});
-}
 
 watch(
-	() => [props.placed.length, canvasCols.value, canvasRows.value],
-	() => void nextTick(resizeSoon),
+	() => props.viewEpoch,
+	() => {
+		void nextTick(fitView);
+	},
 );
 
 onMounted(() => {
-	resize();
-	resizeSoon();
-	observer = new ResizeObserver(resize);
+	handleResize();
+	observer = new ResizeObserver(handleResize);
 	if (wrapperRef.value) {
 		observer.observe(wrapperRef.value);
 		wrapperRef.value.addEventListener("wheel", onWheel, { passive: false });
@@ -350,7 +365,6 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-	cancelAnimationFrame(rafId);
 	observer?.disconnect();
 	observer = undefined;
 	wrapperRef.value?.removeEventListener("wheel", onWheel);
@@ -358,28 +372,33 @@ onBeforeUnmount(() => {
 	window.removeEventListener("pointercancel", onPointerUp);
 });
 
-defineExpose({ snap, resize, setZoom, resetZoom });
+defineExpose({
+	snap,
+	resize: handleResize,
+	setZoom,
+	resetZoom,
+	fitView,
+});
 </script>
 
 <template>
 	<div class="relative h-full w-full">
 		<div
 			ref="wrapperRef"
-			class="no-scrollbar absolute inset-0 flex touch-none select-none overflow-auto rounded-xl"
+			class="no-scrollbar absolute inset-0 touch-none overflow-hidden rounded-xl select-none"
 			@pointerdown="onPointerDown"
 			@pointermove="onPointerMove">
+			<!-- 世界舞台：只做整体平移，落子不改动它的变换 -->
 			<div
-				ref="canvasRef"
-				class="relative m-auto shrink-0"
-				:class="zooming ? '' : 'transition-[width,height] duration-150'"
-				:style="{ width: `${canvasWidth}px`, height: `${canvasHeight}px` }">
+				class="absolute top-0 left-0 will-change-transform"
+				:style="stageStyle">
 				<!-- 城市：后放的卡在上层，自然形成覆盖 -->
 				<img
 					v-for="(card, index) in placed"
 					:key="`${card.bx},${card.by},${index}`"
 					:src="cardImage(card.cardNo)"
 					:alt="`城市卡 ${card.cardNo}`"
-					class="pointer-events-none absolute rounded-[5px] object-cover shadow-[0_18px_32px_-14px_rgba(0,0,0,0.95)] ring-1 ring-black/40"
+					class="pointer-events-none absolute max-w-none rounded-[5px] object-cover shadow-[0_18px_32px_-14px_rgba(0,0,0,0.95)] ring-1 ring-black/40"
 					:class="card.flipped ? 'rotate-180' : ''"
 					:style="cardStyle(card, index)"
 					draggable="false" />
@@ -410,7 +429,7 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 					v-if="ghost && ghostStyle"
 					:src="cardImage(ghost.cardNo)"
 					alt=""
-					class="pointer-events-none absolute rounded-[5px] object-cover opacity-75 shadow-[0_22px_40px_-14px_rgba(0,0,0,0.95)]"
+					class="pointer-events-none absolute max-w-none rounded-[5px] object-cover opacity-75 shadow-[0_22px_40px_-14px_rgba(0,0,0,0.95)]"
 					:class="[
 						ghost.flipped ? 'rotate-180' : '',
 						ghost.legal
@@ -419,13 +438,13 @@ defineExpose({ snap, resize, setZoom, resetZoom });
 					]"
 					:style="ghostStyle"
 					draggable="false" />
-
-				<p
-					v-if="!placed.length"
-					class="absolute inset-0 grid place-items-center text-[calc(13px*var(--ui-fs))] text-white/30">
-					还没有城市
-				</p>
 			</div>
+
+			<p
+				v-if="!placed.length"
+				class="pointer-events-none absolute inset-0 grid place-items-center text-[calc(13px*var(--ui-fs))] text-white/30">
+				还没有城市
+			</p>
 		</div>
 
 		<!-- 缩放控件 -->

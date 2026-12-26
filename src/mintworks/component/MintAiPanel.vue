@@ -70,6 +70,7 @@ const portrait = computed(() => aiImage(props.persona.no));
 		</div>
 
 		<div
+			v-hover-preview="portrait"
 			class="relative mt-2 overflow-hidden rounded-xl border border-white/15 bg-black/20">
 			<img
 				:src="portrait"

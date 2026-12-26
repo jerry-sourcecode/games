@@ -14,9 +14,10 @@
     --color-brass-500: #bf9650;
     --color-line: rgb(242 239 231 / 0.1);
     --color-line-strong: rgb(242 239 231 / 0.2);
+    /* 全站唯一界面字体栈：首页、游戏介绍、各游戏内页与弹层共用 */
     --font-display:
-        "Segoe UI Variable Display", "SF Pro Display", -apple-system,
-        BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+        -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei",
         system-ui, sans-serif;
     --font-mono:
         ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo,
@@ -46,10 +47,7 @@
         background: var(--bg-ink);
         color: var(--bone);
         /* Apple 系统字体栈（apple-ui §1），不打包字体文件 */
-        font-family:
-            -apple-system, BlinkMacSystemFont, "SF Pro Text",
-            "Segoe UI Variable", "Segoe UI", "PingFang SC", "Microsoft YaHei",
-            system-ui, sans-serif;
+        font-family: var(--font-display);
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
         text-rendering: optimizeLegibility;
@@ -84,6 +82,40 @@
     input[type="range"] {
         accent-color: #dcb56b;
     }
+
+    /* 全站滚动条：暗轨 + 细黄铜滑块（Chromium 走自定义样式，Firefox 用标准属性兜底） */
+    @supports not (-moz-appearance: none) {
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            border: 3px solid transparent;
+            border-radius: 999px;
+            background: rgb(220 181 107 / 0.34);
+            background-clip: padding-box;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgb(220 181 107 / 0.6);
+            background-clip: padding-box;
+        }
+    }
+
+    @supports (-moz-appearance: none) {
+        html {
+            scrollbar-color: rgb(220 181 107 / 0.38) transparent;
+            scrollbar-width: thin;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
+    }
 }
 
 @layer components {
@@ -94,6 +126,19 @@
         overflow: hidden;
         pointer-events: none;
         --lamp: 220 181 107;
+        /* 底部压暗 + 对角冷暖微光：给纯黑底一点空间纵深 */
+        background:
+            radial-gradient(
+                58% 46% at 86% 102%,
+                rgb(72 104 148 / 0.11),
+                transparent 72%
+            ),
+            radial-gradient(
+                46% 38% at 8% 92%,
+                rgb(var(--lamp) / 0.055),
+                transparent 72%
+            ),
+            linear-gradient(180deg, transparent 58%, rgb(0 0 0 / 0.32) 100%);
     }
 
     .page-backdrop::before {
@@ -106,8 +151,8 @@
         transform: translateX(-50%);
         background: radial-gradient(
             closest-side,
-            rgb(var(--lamp) / 0.17),
-            rgb(var(--lamp) / 0.055) 52%,
+            rgb(var(--lamp) / 0.2),
+            rgb(var(--lamp) / 0.06) 52%,
             transparent 100%
         );
     }
@@ -160,6 +205,22 @@
             rgb(255 255 255 / 0.035),
             rgb(255 255 255 / 0.012)
         );
+    }
+
+    /* 抬升面板：带顶部内高光，用于作者卡等大块内容 */
+    .surface-raised {
+        position: relative;
+        border: 1px solid rgb(242 239 231 / 0.1);
+        background:
+            linear-gradient(
+                180deg,
+                rgb(255 255 255 / 0.05),
+                rgb(255 255 255 / 0.015) 46%,
+                rgb(255 255 255 / 0.008)
+            );
+        box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 0.07),
+            0 30px 70px -46px rgb(0 0 0 / 0.9);
     }
 }
 

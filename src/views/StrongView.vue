@@ -17,6 +17,7 @@ import { useTmbGame } from "@/strong/tmb/game/store";
 import { useTgtGame } from "@/strong/tgt/game/store";
 import { useCloudSave } from "@/cloud/store";
 import { formatDateTime } from "@/utils/utils";
+import { deleteRecordFlow } from "@/utils/recordActions";
 
 const started = ref(false);
 /** 进入游戏后先选模组：solar = 太阳哨兵，tmb = 骸骨险境，tgt = 崇高胜利 */
@@ -226,6 +227,23 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 	return rows.sort((a, b) => b.time - a.time);
 });
 
+function onDelete(row: CombinedRecord) {
+	const list =
+		row.moduleKey === "solar"
+			? strongRecord.records
+			: row.moduleKey === "tmb"
+				? tmbRecord.records
+				: tgtRecord.records;
+	const item = list.find((entry) => entry.time === row.time);
+	if (!item) return;
+	void deleteRecordFlow(
+		list,
+		item,
+		`20 强 · ${row.module}`,
+		`${row.hero} 对阵 ${row.boss} · ${formatDateTime(row.time)}`,
+	);
+}
+
 /** 从模组内退出到游戏主页（玩法介绍） */
 function backToHome() {
 	moduleId.value = null;
@@ -346,6 +364,31 @@ const recordColumns = [
 					},
 				},
 				"回放",
+			);
+		},
+	},
+	{
+		title: "操作",
+		key: "delete",
+		render(row: CombinedRecord) {
+			return h(
+				"button",
+				{
+					type: "button",
+					class: "press",
+					title: "删除回放或这条记录",
+					onClick: () => onDelete(row),
+					style: {
+						padding: "2px 10px",
+						borderRadius: "6px",
+						fontSize: "12px",
+						cursor: "pointer",
+						color: "rgba(242,239,231,0.55)",
+						backgroundColor: "rgba(242,239,231,0.05)",
+						border: "1px solid rgba(242,239,231,0.14)",
+					},
+				},
+				"删除",
 			);
 		},
 	},

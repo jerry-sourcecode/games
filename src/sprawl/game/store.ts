@@ -153,6 +153,8 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 	const actions = ref<SprawlPlaceAction[]>([]);
 	/** 回放模式：只读驱动局面，禁交互、不写存档、不写战绩 */
 	const replayMode = ref(false);
+	/** 视图重置代数：新局 / 读档 / 回放重建时递增，通知棋盘重新铺满并居中 */
+	const viewEpoch = ref(0);
 	/** 回放帧缓存：只在重建时整体写入、之后只读，shallowRef + markRaw 避免深度代理 */
 	const replayFrames = shallowRef<SprawlReplayFrame[]>([]);
 	const replayIndex = ref(0);
@@ -395,6 +397,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 
 	function newGame(fixedSeed?: number) {
 		seed.value = fixedSeed ?? randomSeed();
+		viewEpoch.value += 1;
 		const rng = mulberry32(seed.value);
 		replayMode.value = false;
 		actions.value = [];
@@ -626,6 +629,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		replayFrames.value = [];
 		replayIndex.value = 0;
 		restore(file);
+		viewEpoch.value += 1;
 		startedAt.value = file.startedAt ?? Date.now();
 		history.value = [];
 		return true;
@@ -739,6 +743,7 @@ export const useSprawlGame = defineStore("sprawlGame", () => {
 		legalPositions,
 		startedAt,
 		seed,
+		viewEpoch,
 		actions,
 		replayMode,
 		replayFrames,

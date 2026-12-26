@@ -27,6 +27,7 @@ const emit = defineEmits<{ zoom: [] }>();
 <template>
 	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
 		<div
+			v-hover-preview="image"
 			class="relative mx-auto w-full max-w-[200px] overflow-hidden rounded-lg border border-white/10 lg:max-w-none">
 			<img :src="image" alt="" class="block w-full" />
 			<ZoomBadge @zoom="emit('zoom')" />

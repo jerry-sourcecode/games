@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { ComponentPublicInstance } from "vue";
 import BackHome from "@/components/BackHome.vue";
 import FlipCard from "@/components/FlipCard.vue";
@@ -13,6 +13,7 @@ import {
 	findEnemy,
 	findItem,
 	findStory,
+	type ConstellationChoice,
 	type ItemDef,
 } from "./data/cards";
 import { cardImage } from "./data/cards";
@@ -61,6 +62,32 @@ const creationSkills = computed(() => {
 	const cls = game.classes.find((item) => item.id === game.creationClassId);
 	return cls?.skills ?? [];
 });
+
+/** 星座初始装备悬浮预览：非金币选项悬浮时在屏幕左侧中间显示 1~2 张装备卡 */
+const hoverEquipIds = ref<string[]>([]);
+const isDesktop = ref(true);
+function onHoverResize() {
+	isDesktop.value = window.innerWidth >= 1024;
+	if (!isDesktop.value) hoverEquipIds.value = [];
+}
+onMounted(() => {
+	isDesktop.value = window.innerWidth >= 1024;
+	window.addEventListener("resize", onHoverResize);
+});
+onBeforeUnmount(() => window.removeEventListener("resize", onHoverResize));
+function showEquipPreview(choice: ConstellationChoice) {
+	const ids = game.constellationChoiceItems(choice);
+	hoverEquipIds.value = ids.length ? ids : [];
+}
+function hideEquipPreview() {
+	hoverEquipIds.value = [];
+}
+watch(
+	() => game.phase,
+	(phase) => {
+		if (phase !== "setup") hideEquipPreview();
+	},
+);
 
 watch(
 	() => game.availableHeroes.map((hero) => hero.id),
@@ -472,8 +499,8 @@ const undeadKillOk = computed(() => {
 const magicAcornReady = computed(() =>
 	Boolean(
 		game.combat &&
-			!game.combat.boss &&
-			game.backpack.includes("f1-item-magic-acorn"),
+		!game.combat.boss &&
+		game.backpack.includes("f1-item-magic-acorn"),
 	),
 );
 
@@ -483,15 +510,9 @@ const BASE_PACK_COVER = "base-separator-cover";
 /** 选人页的扩展分类：基础（常驻）+ 冒险 / 补充 / 粉丝，共四类 */
 const expansionGroups = computed(() => [
 	{
-		id: "base",
-		label: "基础",
-		note: "始终启用",
-		packs: [] as typeof EXPANSIONS,
-	},
-	{
 		id: "adventure",
 		label: "冒险扩展",
-		note: "整套地牢 · 可选多包叠加",
+		note: "整套地牢",
 		packs: EXPANSIONS.filter((pack) => pack.kind === "adventure"),
 	},
 	{
@@ -754,15 +775,19 @@ function useBagItem(id: string) {
 					<div
 						v-if="s5Enabled && selectedRace"
 						class="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
-						<div class="flex flex-wrap items-baseline justify-between gap-2">
-							<p class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+						<div
+							class="flex flex-wrap items-baseline justify-between gap-2">
+							<p
+								class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
 								职业
 							</p>
-							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+							<p
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
 								{{ selectedRace.name }} · 翻到职业面
 							</p>
 						</div>
-						<div class="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+						<div
+							class="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 							<button
 								v-for="cls in game.classes"
 								:key="cls.id"
@@ -783,15 +808,19 @@ function useBagItem(id: string) {
 									">
 									{{ cls.name }}
 								</p>
-								<p class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
-									{{ cls.code }} · 生命 +{{ cls.life }} / 能量 +{{ cls.energy }} ·
-									负重 {{ cls.encumbrance }} · 口粮 {{ cls.rations }} · 金币
+								<p
+									class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+									{{ cls.code }} · 生命 +{{ cls.life }} / 能量
+									+{{ cls.energy }} · 负重
+									{{ cls.encumbrance }} · 口粮
+									{{ cls.rations }} · 金币
 									{{ cls.gold }}
 								</p>
 							</button>
 						</div>
 						<div v-if="creationSkills.length" class="mt-2">
-							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+							<p
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
 								初始技能四选一：
 							</p>
 							<div class="mt-1 flex flex-wrap gap-2">
@@ -816,28 +845,44 @@ function useBagItem(id: string) {
 					<div
 						v-if="game.pendingExpansions.includes('s5-liuru')"
 						class="mt-3 rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
-						<div class="flex flex-wrap items-baseline justify-between gap-2">
-							<p class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+						<div
+							class="flex flex-wrap items-baseline justify-between gap-2">
+							<p
+								class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
 								星座
 							</p>
-							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+							<p
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
 								决定熟练度、初始道德值与初始装备
 							</p>
 						</div>
-						<div class="mt-1.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+						<div
+							class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
 							<button
 								v-for="c in game.constellations"
 								:key="c.id"
 								type="button"
-								class="rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
+								class="group flex flex-col items-center rounded-lg border p-1.5 transition-colors focus-visible:outline-none"
 								:class="
 									game.constellationId === c.id
-										? 'border-amber-300/50 bg-amber-300/[0.08]'
-										: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+										? 'border-amber-300/70 bg-amber-300/[0.08] ring-2 ring-amber-300/40'
+										: 'border-white/10 bg-white/[0.02] hover:border-amber-300/50'
 								"
+								:aria-pressed="game.constellationId === c.id"
+								:title="`${c.name} · ${c.text}`"
 								@click="game.chooseConstellation(c.id, null)">
+								<div
+									v-hover-preview="cardImage(c.id)"
+									class="relative w-full">
+									<img
+										:src="cardImage(c.id)"
+										:alt="c.name"
+										class="w-full rounded border border-white/10"
+										draggable="false" />
+									<IhZoom compact @zoom="zoomId = c.id" />
+								</div>
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-medium"
+									class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] font-medium"
 									:class="
 										game.constellationId === c.id
 											? 'text-amber-200'
@@ -845,14 +890,14 @@ function useBagItem(id: string) {
 									">
 									{{ c.name }}
 								</p>
-								<p class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
-									{{ c.text }}
-								</p>
 							</button>
 						</div>
-						<div v-if="game.constellation" class="mt-2">
-							<p class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
-								初始装备三选一：
+						<div
+							v-if="game.constellation"
+							class="mt-2.5 border-t border-white/10 pt-2.5">
+							<p
+								class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+								初始装备三选一（悬浮可预览装备）：
 							</p>
 							<div class="mt-1 flex flex-wrap gap-2">
 								<button
@@ -865,6 +910,10 @@ function useBagItem(id: string) {
 											? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
 											: 'border-white/10 bg-white/[0.02] text-white/50 hover:text-white/75'
 									"
+									@mouseenter="showEquipPreview(item)"
+									@mouseleave="hideEquipPreview"
+									@focus="showEquipPreview(item)"
+									@blur="hideEquipPreview"
 									@click="
 										game.chooseConstellation(
 											game.constellation?.id ?? '',
@@ -910,79 +959,71 @@ function useBagItem(id: string) {
 									{{ group.note }}
 								</span>
 							</div>
-							<div
-								v-if="!group.packs.length"
-								class="mt-1.5 flex items-center gap-2.5">
-								<img
-									:src="cardImage(BASE_PACK_COVER)"
-									alt="基础包封面"
-									class="w-[46px] shrink-0 rounded border border-white/10"
-									draggable="false" />
-								<p
-									class="text-[calc(11px*var(--ui-fs))] text-white/35">
-									基础包英雄与基础牌堆常驻，无需勾选。
-								</p>
-							</div>
-							<div v-else class="mt-1.5 flex flex-wrap gap-2">
-							<button
-								v-for="pack in group.packs"
-								:key="pack.id"
-								type="button"
-								class="relative flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
-								:class="
-									game.pendingExpansions.includes(pack.id)
-										? 'border-amber-300/50 bg-amber-300/[0.08]'
-										: 'border-white/10 bg-white/[0.02] hover:border-white/25'
-								"
-								@click="game.togglePendingExpansion(pack.id)">
-								<!-- 已选中的角标（替代原来的「启用」标签） -->
-								<span
-									v-if="
+
+							<div class="mt-1.5 flex flex-wrap gap-2">
+								<button
+									v-for="pack in group.packs"
+									:key="pack.id"
+									type="button"
+									class="relative flex items-center gap-2.5 rounded-lg border p-2 text-left transition-colors focus-visible:outline-none"
+									:class="
 										game.pendingExpansions.includes(pack.id)
+											? 'border-amber-300/50 bg-amber-300/[0.08]'
+											: 'border-white/10 bg-white/[0.02] hover:border-white/25'
 									"
-									class="absolute -top-1.5 -right-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-amber-300 text-[#14060f] shadow-[0_2px_8px_rgba(0,0,0,0.6)] ring-2 ring-[#0b0d13]"
-									title="已启用"
-									aria-label="已启用">
-									<svg
-										viewBox="0 0 24 24"
-										class="h-3 w-3"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="3.4"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										aria-hidden="true">
-										<path d="m5 12.5 4.5 4.5L19 7" />
-									</svg>
-								</span>
-								<img
-									:src="cardImage(pack.cover)"
-									:alt="pack.name"
-									class="w-[58px] shrink-0 rounded border border-white/10"
-									draggable="false" />
-								<span class="min-w-0">
+									@click="
+										game.togglePendingExpansion(pack.id)
+									">
+									<!-- 已选中的角标（替代原来的「启用」标签） -->
 									<span
-										class="block text-[calc(12.5px*var(--ui-fs))] font-medium"
-										:class="
+										v-if="
 											game.pendingExpansions.includes(
 												pack.id,
 											)
-												? 'text-amber-200'
-												: 'text-white/70'
-										">
-										{{ pack.name }}
+										"
+										class="absolute -top-1.5 -right-1.5 z-10 grid h-5 w-5 place-items-center rounded-full bg-amber-300 text-[#14060f] shadow-[0_2px_8px_rgba(0,0,0,0.6)] ring-2 ring-[#0b0d13]"
+										title="已启用"
+										aria-label="已启用">
+										<svg
+											viewBox="0 0 24 24"
+											class="h-3 w-3"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="3.4"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true">
+											<path d="m5 12.5 4.5 4.5L19 7" />
+										</svg>
 									</span>
-									<span
-										class="mt-0.5 block text-[calc(10.5px*var(--ui-fs))] text-white/35">
-										{{ pack.pack
-										}}{{
-											pack.level
-												? ` · 等级 ${pack.level}`
-												: ""
-										}}
+									<img
+										:src="cardImage(pack.cover)"
+										:alt="pack.name"
+										class="w-[58px] shrink-0 rounded border border-white/10"
+										draggable="false" />
+									<span class="min-w-0">
+										<span
+											class="block text-[calc(12.5px*var(--ui-fs))] font-medium"
+											:class="
+												game.pendingExpansions.includes(
+													pack.id,
+												)
+													? 'text-amber-200'
+													: 'text-white/70'
+											">
+											{{ pack.name }}
+										</span>
+										<span
+											class="mt-0.5 block text-[calc(10.5px*var(--ui-fs))] text-white/35">
+											{{ pack.pack
+											}}{{
+												pack.level
+													? ` · 等级 ${pack.level}`
+													: ""
+											}}
+										</span>
 									</span>
-								</span>
-							</button>
+								</button>
 							</div>
 						</div>
 					</div>
@@ -1001,7 +1042,9 @@ function useBagItem(id: string) {
 							:aria-pressed="selectedHero === hero.id"
 							:title="`${hero.name} · 生命 ${hero.life} · 能量 ${hero.energy} · 负重 ${hero.encumbrance}`"
 							@click="selectedHero = hero.id">
-							<div class="relative w-full">
+							<div
+								v-hover-preview="cardImage(hero.id)"
+								class="relative w-full">
 								<img
 									:src="cardImage(hero.id)"
 									:alt="hero.name"
@@ -1062,14 +1105,20 @@ function useBagItem(id: string) {
 						:eyes="game.eyes" />
 
 					<!-- 中段滚动区：战斗时敌人面板在最上面（敌方在顶部、玩家在底部） -->
+					<!-- 开局采购时由商店面板自己占满高度，只有货架列表内部滚动，避免内外两条滚动条 -->
 					<div
-						class="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
+						class="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5"
+						:class="
+							game.phase === 'market'
+								? 'lg:flex lg:flex-col lg:overflow-hidden'
+								: ''
+						">
 						<!-- 开局采购：网店式货架 -->
 						<div
 							v-if="game.phase === 'market'"
-							class="rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
+							class="flex min-h-0 flex-1 flex-col rounded-2xl border border-amber-300/25 bg-amber-300/[0.04] p-3">
 							<div
-								class="flex flex-wrap items-start justify-between gap-2">
+								class="flex shrink-0 flex-wrap items-start justify-between gap-2">
 								<div>
 									<p
 										class="text-[calc(16px*var(--ui-fs))] font-semibold text-amber-200">
@@ -1096,7 +1145,7 @@ function useBagItem(id: string) {
 							</div>
 
 							<div
-								class="mt-3 grid max-h-[46dvh] grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
+								class="mt-3 grid min-h-0 grid-cols-1 gap-2 overflow-y-auto pr-1 max-lg:max-h-[46dvh] sm:grid-cols-2 lg:flex-1 xl:grid-cols-3">
 								<div
 									v-for="item in game.setupCatalog"
 									:key="item.id"
@@ -1193,15 +1242,10 @@ function useBagItem(id: string) {
 							</div>
 
 							<div
-								class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+								class="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
 								<div
 									class="text-[calc(12px*var(--ui-fs))] text-white/55">
-									购物车
-									<span
-										class="font-semibold text-amber-200 tabular-nums"
-										>{{ game.setupCartCount }}</span
-									>
-									件 · 合计
+									合计
 									<span
 										class="font-semibold text-amber-200 tabular-nums"
 										>{{ game.setupCartTotal }}</span
@@ -1243,7 +1287,9 @@ function useBagItem(id: string) {
 								class="min-w-0 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
 								<p
 									class="text-[calc(12.5px*var(--ui-fs))] font-medium text-sky-200">
-									先知之刃 · 敌人牌堆下一张：{{ seersPeekCard.name }}
+									先知之刃 · 敌人牌堆下一张：{{
+										seersPeekCard.name
+									}}
 								</p>
 								<p class="mt-0.5">
 									生命 {{ seersPeekCard.life }} · 伤害
@@ -1317,7 +1363,15 @@ function useBagItem(id: string) {
 											</div>
 										</div>
 									</div>
-									<div v-else class="relative">
+									<div
+										v-else
+										v-hover-preview="
+											game.peekAll ||
+											game.picked === sideOf(index)
+												? cardImage(id)
+												: null
+										"
+										class="relative">
 										<FlipCard
 											:flipped="
 												game.peekAll ||
@@ -1616,7 +1670,9 @@ function useBagItem(id: string) {
 										game.luckyAsk.step === "initial"
 											? "敌人的初始攻击"
 											: "敌人的反击"
-									}}掷出 [{{ game.luckyAsk.values.join(" ") }}]，预计命中。可以弃掉背包里的幸运药水，重掷它的全部攻击骰；也可以保留药水照常结算。
+									}}掷出 [{{
+										game.luckyAsk.values.join(" ")
+									}}]，预计命中。可以弃掉背包里的幸运药水，重掷它的全部攻击骰；也可以保留药水照常结算。
 								</p>
 								<div class="mt-2 flex flex-wrap gap-2">
 									<button
@@ -1641,15 +1697,17 @@ function useBagItem(id: string) {
 							class="rounded-2xl border border-violet-400/25 bg-violet-500/[0.05] p-3">
 							<div
 								v-if="
-									game.skills.includes('s5-liuru-skill-blur') &&
-									game.perLevel.blur < 1
+									game.skills.includes(
+										's5-liuru-skill-blur',
+									) && game.perLevel.blur < 1
 								"
 								class="mb-2">
 								<button
 									type="button"
 									class="rounded-full border border-sky-300/40 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
 									@click="game.useBlur()">
-									迅不可视：移除一张只有 1 只眼睛的剧情卡（每层一次）
+									迅不可视：移除一张只有 1
+									只眼睛的剧情卡（每层一次）
 								</button>
 							</div>
 							<template v-if="game.coinAsk">
@@ -1920,23 +1978,36 @@ function useBagItem(id: string) {
 								<div class="mt-2 flex flex-wrap gap-2">
 									<button
 										v-if="
-											game.skills.includes('s5-liuru-skill-dark-arts') &&
-											game.perLevel.darkArts < 1
+											game.skills.includes(
+												's5-liuru-skill-dark-arts',
+											) && game.perLevel.darkArts < 1
 										"
 										type="button"
 										class="rounded-full border border-violet-300/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
 										@click="game.useDarkArts()">
-										黑暗技艺：把一瓶药剂换成另一瓶（道德 −1，每层一次）
+										黑暗技艺：把一瓶药剂换成另一瓶（道德
+										−1，每层一次）
 									</button>
 									<button
-										v-if="game.followers.some((f) => f.id === 's5-follower-rim')"
+										v-if="
+											game.followers.some(
+												(f) =>
+													f.id === 's5-follower-rim',
+											)
+										"
 										type="button"
 										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
 										@click="game.giftRim()">
-										给魅魔莉姆送礼物（2 金币，好感 {{ game.rimHearts }}/3）
+										给魅魔莉姆送礼物（2 金币，好感
+										{{ game.rimHearts }}/3）
 									</button>
 									<button
-										v-if="game.followers.some((f) => f.id === 's5-follower-rim')"
+										v-if="
+											game.followers.some(
+												(f) =>
+													f.id === 's5-follower-rim',
+											)
+										"
 										type="button"
 										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
 										@click="game.rimHeal()">
@@ -2252,12 +2323,7 @@ function useBagItem(id: string) {
 									class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
 									<div
 										class="text-[calc(12px*var(--ui-fs))] text-white/55">
-										购物车
-										<span
-											class="font-semibold text-amber-200 tabular-nums"
-											>{{ game.shopCartCount }}</span
-										>
-										件 · 合计
+										合计
 										<span
 											class="font-semibold text-amber-200 tabular-nums"
 											>{{ game.shopCartTotal }}</span
@@ -2322,6 +2388,28 @@ function useBagItem(id: string) {
 					:entries="game.log" />
 			</div>
 		</div>
+
+		<!-- 星座初始装备悬浮预览：桌面端悬浮非金币选项时，屏幕左侧中间展示 1~2 张装备卡 -->
+		<Teleport to="body">
+			<Transition name="fade">
+				<div
+					v-if="hoverEquipIds.length && isDesktop && !zoomId"
+					class="pointer-events-none fixed top-1/2 left-[clamp(10px,2vw,34px)] z-[80] flex -translate-y-1/2 items-center gap-3">
+					<img
+						v-for="id in hoverEquipIds"
+						:key="id"
+						:src="cardImage(id)"
+						:alt="findItem(id)?.name ?? ''"
+						class="max-h-[min(74dvh,660px)] rounded-xl object-contain shadow-[0_30px_70px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/15"
+						:style="
+							hoverEquipIds.length > 1
+								? 'width: min(24vw, 260px)'
+								: 'width: min(34vw, 330px)'
+						"
+						draggable="false" />
+				</div>
+			</Transition>
+		</Teleport>
 
 		<!-- 卡牌放大：只有图片本身，点一下或按 Esc 关闭 -->
 		<Teleport to="body">

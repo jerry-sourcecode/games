@@ -20,6 +20,7 @@ import {
 import { NDataTable } from "naive-ui";
 import type { DataTableColumns } from "naive-ui";
 import { formatDateTime } from "@/utils/utils";
+import { deleteRecordFlow } from "@/utils/recordActions";
 
 const started = ref(false);
 const palmRecord = usePalmRecord();
@@ -58,6 +59,15 @@ function openReplay(record: PalmRecord) {
 	replayCollapsed.value = false;
 	replayMode.value = true;
 	started.value = true;
+}
+
+function onDelete(row: PalmRecord) {
+	void deleteRecordFlow(
+		palmRecord.records,
+		row,
+		"棕榈岛",
+		`${row.score} 分 · 评价 ${row.grade} · ${formatDateTime(row.time)}`,
+	);
 }
 
 function replayStep(delta: number) {
@@ -238,6 +248,29 @@ const columns: DataTableColumns<PalmRecord> = [
 						: "无",
 			);
 		},
+	},
+	{
+		title: "操作",
+		key: "delete",
+		render: (row) =>
+			h(
+				"button",
+				{
+					type: "button",
+					title: "删除回放或这条记录",
+					onClick: () => onDelete(row),
+					style: {
+						padding: "2px 10px",
+						borderRadius: "6px",
+						fontSize: "12px",
+						cursor: "pointer",
+						color: "rgba(242,239,231,0.55)",
+						backgroundColor: "rgba(242,239,231,0.05)",
+						border: "1px solid rgba(242,239,231,0.14)",
+					},
+				},
+				"删除",
+			),
 	},
 ];
 </script>

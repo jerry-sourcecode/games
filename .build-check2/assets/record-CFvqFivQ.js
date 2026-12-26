@@ -1,0 +1,1 @@
+import{b as e,wt as t}from"./useApi-CUWMwLLw-QCA2bMJ7.js";var n=50,r=e(`ironHelmRecord`,()=>{let e=t([]);function r(t){return e.value.push(t),e.value.length>n&&e.value.splice(0,e.value.length-n),e.value[e.value.length-1]}function i(){e.value=[]}return{records:e,add:r,clear:i}},{persist:{key:`ironhelm:records`}});export{r as t};

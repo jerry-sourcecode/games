@@ -8,6 +8,7 @@ import {
 	type GlobalThemeOverrides,
 } from "naive-ui";
 import FontScaleControl from "@/components/FontScaleControl.vue";
+import HoverPreview from "@/components/HoverPreview.vue";
 
 const themeOverrides: GlobalThemeOverrides = {
 	common: {
@@ -66,6 +67,7 @@ const themeOverrides: GlobalThemeOverrides = {
 					</Transition>
 				</RouterView>
 				<FontScaleControl />
+				<HoverPreview />
 			</n-dialog-provider>
 		</n-message-provider>
 	</n-config-provider>

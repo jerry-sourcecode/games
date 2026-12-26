@@ -21,6 +21,18 @@ export const D2_PACK = "d2-howling-abyss";
 
 /* ------------------------------------------------------------------ 星座 */
 
+/** 星座初始装备选项：可为单件装备、两件装备组合，或若干金币 */
+export interface ConstellationChoice {
+    /** 选项 id：单件装备 id / 组合选项 id / "gold:N" */
+    id: string;
+    /** 选项展示文案 */
+    name: string;
+    /** 该选项发放的实际装备 id；单件装备可省略（默认取 id），金币选项为空 */
+    itemIds?: string[];
+    /** 金币数量（仅金币选项） */
+    gold?: number;
+}
+
 /** 星座卡：设定熟练度、初始道德值，并三选一初始装备 */
 export interface ConstellationDef {
     id: string;
@@ -31,7 +43,7 @@ export interface ConstellationDef {
     /** 初始道德值 */
     morality: number;
     /** 初始装备三选一 */
-    items: { id: string; name: string }[];
+    items: ConstellationChoice[];
     text: string;
 }
 
@@ -82,9 +94,17 @@ export const CONSTELLATIONS: ConstellationDef[] = [
         specialty: "mind",
         morality: -2,
         items: [
-            { id: "base-item-circlet", name: "头环" },
-            { id: "s4-item-poison-dart", name: "毒镖" },
-            { id: "s4-item-garlic", name: "大蒜" },
+            {
+                id: "serpent:circlet-torch",
+                name: "头环与火把",
+                itemIds: ["base-item-circlet", "base-item-torch"],
+            },
+            {
+                id: "serpent:poison-dart-garlic",
+                name: "毒镖与大蒜",
+                itemIds: ["s4-item-poison-dart", "s4-item-garlic"],
+            },
+            { id: "gold:2", name: "2 枚金币", gold: 2 },
         ],
         text: "选择初始装备：头环与火把、毒镖与大蒜，或 2 枚金币。",
     },
@@ -110,7 +130,7 @@ export const CONSTELLATIONS: ConstellationDef[] = [
         items: [
             { id: "base-item-iron-helm", name: "铁盔" },
             { id: "a1-item-battle-axe", name: "战斧" },
-            { id: "gold:2", name: "2 枚金币" },
+            { id: "gold:2", name: "2 枚金币", gold: 2 },
         ],
         text: "选择初始装备：铁盔、战斧或 2 枚金币。",
     },
@@ -148,7 +168,7 @@ export const CONSTELLATIONS: ConstellationDef[] = [
         morality: 1,
         items: [
             { id: "base-loot-provisions", name: "口粮" },
-            { id: "base-item-oil-lamp", name: "油灯" },
+            { id: "a5-item-waterskin", name: "水壶" },
             { id: "s4-item-garlic", name: "大蒜" },
         ],
         text: "选择初始装备：口粮、水壶或大蒜。",
@@ -175,7 +195,7 @@ export const CONSTELLATIONS: ConstellationDef[] = [
         items: [
             { id: "base-item-circlet", name: "头环" },
             { id: "a4-item-dwarven-blade", name: "矮人利刃" },
-            { id: "gold:2", name: "2 枚金币" },
+            { id: "gold:2", name: "2 枚金币", gold: 2 },
         ],
         text: "选择初始装备：头环、矮人利刃或 2 枚金币。",
     },

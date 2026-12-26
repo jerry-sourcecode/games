@@ -413,7 +413,9 @@ onUnmounted(() => {
 								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
 						"
 						@click="pickHero = hero.no">
-						<div class="relative">
+						<div
+							v-hover-preview="heroImage(hero.no)"
+							class="relative">
 							<img
 								:src="heroImage(hero.no)"
 								alt=""
@@ -444,7 +446,9 @@ onUnmounted(() => {
 								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
 						"
 						@click="pickDictator = boss.no">
-						<div class="relative">
+						<div
+							v-hover-preview="bossArt(boss.no)"
+							class="relative">
 							<img
 								:src="bossArt(boss.no)"
 								alt=""
@@ -1945,7 +1949,9 @@ onUnmounted(() => {
 											: 'border-white/12'
 								"
 								@click="onCardClick(card)">
-								<div class="relative">
+								<div
+									v-hover-preview="cardImage(card)"
+									class="relative">
 									<img
 										:src="cardImage(card)"
 										alt=""
@@ -2017,6 +2023,12 @@ onUnmounted(() => {
 										<div class="flex gap-1.5">
 											<div
 												v-if="item.no"
+												v-hover-preview="
+													unlockArt(
+														item.no,
+														item.unlocked,
+													)
+												"
 												class="relative w-10 shrink-0 self-start">
 												<img
 													:src="
@@ -2112,6 +2124,7 @@ onUnmounted(() => {
 									独裁者
 								</p>
 								<div
+									v-hover-preview="bossArt(game.dictator.no)"
 									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="bossArt(game.dictator.no)"

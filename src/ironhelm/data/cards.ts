@@ -26,7 +26,7 @@ import {
 } from "./cardsS5";
 
 export { CONSTELLATIONS, S5_CLASSES };
-export type { ClassDef, ConstellationDef } from "./cardsS5";
+export type { ClassDef, ConstellationChoice, ConstellationDef } from "./cardsS5";
 
 /** 倈儒扩展的种族能力 */
 export type RaceAbility =

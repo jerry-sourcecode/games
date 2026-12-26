@@ -52,6 +52,7 @@ function onClick() {
 		role="button"
 		:tabindex="interactive && !disabled && !hidden ? 0 : -1"
 		:aria-disabled="disabled || hidden"
+		v-hover-preview="hidden ? null : image"
 		class="group relative block shrink-0 overflow-hidden rounded-lg border text-left transition-all duration-200 focus-visible:ring-2 focus-visible:ring-emerald-300/70 focus-visible:outline-none"
 		:class="[
 			WIDTH[size],

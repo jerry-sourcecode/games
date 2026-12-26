@@ -59,7 +59,7 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 		]"
 		:title="status.ok ? def.effect : status.reason"
 		@click="emit('pick')">
-		<div class="relative">
+		<div v-hover-preview="image" class="relative">
 			<img
 				:src="image"
 				:alt="def.name"

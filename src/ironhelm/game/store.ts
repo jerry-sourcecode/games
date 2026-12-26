@@ -461,6 +461,25 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             itemId && found.items.some((item) => item.id === itemId) ? itemId : null;
     }
 
+    /** 星座初始装备选项包含的实际装备 id（金币选项为空） */
+    function constellationChoiceItems(choice: {
+        id: string;
+        itemIds?: string[];
+    } | null): string[] {
+        if (!choice) return [];
+        if (choice.itemIds) return choice.itemIds;
+        return choice.id.startsWith("gold:") ? [] : [choice.id];
+    }
+
+    /** 星座初始装备选项的金币数 */
+    function constellationChoiceGold(choice: {
+        id: string;
+        gold?: number;
+    } | null): number {
+        if (!choice) return 0;
+        return choice.gold ?? (choice.id.startsWith("gold:") ? Number(choice.id.slice(5)) || 0 : 0);
+    }
+
     /** 倈儒扩展：选择职业（种族卡翻面）与初始技能 */
     function chooseClass(id: string) {
         const found = S5_CLASSES.find((item) => item.id === id);
@@ -892,20 +911,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         poison.value = 0;
         baseMorality.value = 0;
         blessings.value = [];
-        // 倈儒扩展：星座决定初始道德值与初始装备
-        if (constellation.value) {
-            baseMorality.value = constellation.value.morality;
-            pushLog(`星座：${constellation.value.name} · ${constellation.value.text}`, "info");
-            if (constellationItemId.value) {
-                if (constellationItemId.value.startsWith("gold:")) {
-                    const coins = Number(constellationItemId.value.slice(5)) || 0;
-                    gold.value += coins;
-                    pushLog(`星座初始奖励：${coins} 枚金币`, "good");
-                } else {
-                    // 初始装备在背包清空之后再发放（见下方「起始装备」之后）
-                }
-            }
-        }
+        // 倈儒扩展：星座决定初始道德值（日志与金币奖励在日志清空、职业金币设定之后结算）
+        if (constellation.value) baseMorality.value = constellation.value.morality;
         // 种族能力（倈儒扩展）：开局自选药剂 / 多拿 1 件 1 金物品
         if (def.raceAbility === "startPotion") {
             const potion = drawPotion();
@@ -942,6 +949,19 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         eyes.value = 0;
         log.value = [];
         logId = 0;
+        // 倈儒扩展：星座日志与金币奖励（职业金币已设定，避免被覆盖或随日志清空丢失）
+        if (constellation.value) {
+            pushLog(`星座：${constellation.value.name} · ${constellation.value.text}`, "info");
+            const choice =
+                constellation.value.items.find(
+                    (item) => item.id === constellationItemId.value,
+                ) ?? null;
+            const coins = constellationChoiceGold(choice);
+            if (coins > 0) {
+                gold.value += coins;
+                pushLog(`星座初始奖励：${coins} 枚金币`, "good");
+            }
+        }
         drawPair.value = null;
         picked.value = null;
         seen.value = [];
@@ -985,12 +1005,21 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         for (const itemId of def.trappings) {
             equip(itemId, true);
         }
-        // 星座初始装备（背包清空之后再放，避免被 newGame 重置）
-        if (constellation.value && constellationItemId.value && !constellationItemId.value.startsWith("gold:")) {
-            const item = findItem(constellationItemId.value);
-            if (item) {
-                gainItem(item.id);
-                pushLog(`星座初始装备：${item.name}`, "good");
+        // 星座初始装备（背包清空之后再放，避免被 newGame 重置；一个选项可含 1~2 件装备）
+        if (constellation.value) {
+            const choice =
+                constellation.value.items.find(
+                    (item) => item.id === constellationItemId.value,
+                ) ?? null;
+            const gained = constellationChoiceItems(choice)
+                .map((id) => findItem(id))
+                .filter((item): item is ItemDef => !!item);
+            for (const item of gained) gainItem(item.id);
+            if (gained.length) {
+                pushLog(
+                    `星座初始装备：${gained.map((item) => item.name).join("、")}`,
+                    "good",
+                );
             }
         }
         pushLog(`${def.name} 进入地下城：生命 ${def.life}、能量 ${def.energy}、负重 ${def.encumbrance}`, "info");
@@ -6129,6 +6158,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         constellationId,
         constellationItemId,
         chooseConstellation,
+        constellationChoiceItems,
+        constellationChoiceGold,
         clearConstellation,
         heroSpecialty,
         // 倈儒扩展：职业与初始技能

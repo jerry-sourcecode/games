@@ -81,6 +81,8 @@ export interface MintState {
     difficulty?: DifficultyId;
     playerPassed: boolean;
     aiPassed: boolean;
+    /** 玩家选择「跳过本轮」：本轮剩余行动不再参与，由 AI 继续行动直到本轮结束 */
+    playerSkippedRound?: boolean;
 }
 
 export interface PlaceChoices {

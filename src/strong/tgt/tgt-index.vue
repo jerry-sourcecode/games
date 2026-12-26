@@ -28,6 +28,14 @@ import {
 } from "./data/cards";
 
 const game = useTgtGame();
+
+/** 营地顶牌图片（悬浮预览用）；空营地返回 null */
+function campTopImage(index: number): string | null {
+	const top = game.campTops[index];
+	if (top?.conflict) return conflictImage(top.conflict.no);
+	if (top?.primusNo) return primusImage(top.primusNo);
+	return null;
+}
 const message = useMessage();
 const dialog = useDialog();
 
@@ -376,6 +384,11 @@ function useItem(uid: string) {
 					<div
 						v-for="scion in TGT_SCIONS"
 						:key="scion.no"
+						v-hover-preview="
+							scionFace === 'rules'
+								? scionRulesImage(scion.no)
+								: scionImage(scion.no)
+						"
 						class="relative">
 						<button
 							type="button"
@@ -435,7 +448,11 @@ function useItem(uid: string) {
 					</button>
 				</div>
 				<div class="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-					<div v-for="no in heroDraw" :key="no" class="relative">
+					<div
+						v-for="no in heroDraw"
+						:key="no"
+						v-hover-preview="heroImage(no)"
+						class="relative">
 						<button
 							type="button"
 							class="w-full overflow-hidden rounded-xl border text-left transition-colors"
@@ -476,6 +493,7 @@ function useItem(uid: string) {
 					<div
 						v-for="tactic in TGT_TACTICS"
 						:key="tactic.no"
+						v-hover-preview="tacticImage(tactic.no)"
 						class="relative">
 						<button
 							type="button"
@@ -1093,6 +1111,15 @@ function useItem(uid: string) {
 								class="mx-auto mt-1.5 grid w-full max-w-[560px] grid-cols-8 gap-1.5">
 								<!-- 山顶：头目（第 1 行，占中间两格，与营地同宽） -->
 								<div
+									v-hover-preview="
+										game.endgameReady
+											? scionRulesImage(
+													game.scion.no,
+												)
+											: scionImage(
+													game.scion.no,
+												)
+									"
 									class="relative col-span-2 col-start-4 row-start-1 min-w-0">
 									<button
 										type="button"
@@ -1139,6 +1166,7 @@ function useItem(uid: string) {
 								<div
 									v-for="index in CAMP_IDS"
 									:key="index"
+									v-hover-preview="campTopImage(index)"
 									class="relative min-w-0"
 									:style="campStyle(index)">
 									<button
@@ -1271,7 +1299,9 @@ function useItem(uid: string) {
 											: 'border-white/12'
 								"
 								@click="applyTo(card)">
-								<div class="relative">
+								<div
+									v-hover-preview="enemyImage(card)"
+									class="relative">
 									<img
 										:src="enemyImage(card)"
 										alt=""
@@ -1621,6 +1651,7 @@ function useItem(uid: string) {
 									头目 · {{ game.scion.name }}
 								</p>
 								<div
+									v-hover-preview="scionRulesImage(game.scion.no)"
 									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="scionRulesImage(game.scion.no)"

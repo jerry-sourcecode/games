@@ -31,7 +31,7 @@ const TONE: Record<string, string> = {
 
 <template>
 	<div class="flex gap-2 rounded-xl border p-2" :class="TONE[tone]">
-		<div class="relative w-16 shrink-0 self-start">
+		<div v-hover-preview="image" class="relative w-16 shrink-0 self-start">
 			<img
 				:src="image"
 				alt=""

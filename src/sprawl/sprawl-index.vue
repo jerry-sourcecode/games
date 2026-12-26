@@ -202,10 +202,10 @@ function placeAt(cardNo: number, bx: number, by: number, flipped: boolean) {
 	if (!game.place(cardNo, bx, by, flipped)) return;
 	if (flips.value[cardNo]) {
 		const next = { ...flips.value };
-		delete next[cardNo];
+		delete flips.value[cardNo];
 		flips.value = next;
 	}
-	void nextTick(() => boardRef.value?.resize());
+	// 落子只新增板块：不重算棋盘尺寸、不动视口，其余板块保持在屏幕原处
 }
 
 function rotate(cardNo: number) {
@@ -442,7 +442,8 @@ onBeforeUnmount(() => {
 						:placed="game.placed"
 						:analysis="game.analysis"
 						:highlight="highlight"
-						:ghost="ghost" />
+						:ghost="ghost"
+						:view-epoch="game.viewEpoch" />
 
 					<!-- 区组颜色图例 -->
 					<div

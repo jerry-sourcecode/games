@@ -606,7 +606,7 @@ export const useStrongGame = defineStore("strongGame", () => {
     /* ---------- 快照 ---------- */
     function snapshot(): Snapshot {
         return {
-            hp: hp.value,            round: round.value,
+            hp: hp.value, round: round.value,
             phase: phase.value,
             settleStep: settleStep.value,
             throwsUsed: throwsUsed.value,
@@ -1541,7 +1541,7 @@ export const useStrongGame = defineStore("strongGame", () => {
         defeatsThisCombat.value += 1;
     }
 
-    /** 骰盘触发：结果互换、反噬伤害、自我退场 */
+    /** 骰盘触发：结果互换、受到反击伤害、自我退场 */
     function applyRollEffects() {
         const rule = rules.value;
         if (rule.rollConvert) {
@@ -1752,7 +1752,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (removed) say(`${reason}：弃置牌堆 ${index + 1} 顶部「${removed.name}」`);
     }
 
-    function discardTop(pileIndexes: number[], count: number) {        for (const index of pileIndexes) {
+    function discardTop(pileIndexes: number[], count: number) {
+        for (const index of pileIndexes) {
             const pile = piles.value[index];
             if (!pile?.length) continue;
             const removed = pile.splice(0, count);
@@ -3048,7 +3049,8 @@ export const useStrongGame = defineStore("strongGame", () => {
         showReplayFrame,
         exitReplay,
         exportReplay,
-        resetToSetup,    };
+        resetToSetup,
+    };
 });
 
 // 改动 store 时热更新会替换动作，避免页面继续用旧实例（例如新增的 recoverPick 找不到）

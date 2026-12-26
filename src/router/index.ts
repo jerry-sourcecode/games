@@ -50,6 +50,11 @@ const router = createRouter({
             component: () => import('@/views/IronHelmView.vue'),
         },
         {
+            path: '/marvel',
+            name: 'marvel',
+            component: () => import('@/views/MarvelView.vue'),
+        },
+        {
             path: '/:pathMatch(.*)*',
             redirect: '/',
         },

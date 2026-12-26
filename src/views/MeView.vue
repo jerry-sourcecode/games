@@ -3,6 +3,11 @@ import { computed } from "vue";
 import { useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
 import { formatDateTime } from "@/utils/utils";
+import { deleteRecordFlow } from "@/utils/recordActions";
+import {
+	hoverPreviewEnabled,
+	setHoverPreviewEnabled,
+} from "@/utils/hoverPreview";
 import { useHabitsRecord } from "@/habits/data/gameRecord";
 import { usePalmRecord, type PalmGrade } from "@/palm/data/palmRecord";
 import { useRegicideRecord } from "@/regicide/data/regicideRecord";
@@ -34,6 +39,8 @@ interface MeRecord {
 	title: string;
 	detail: string;
 	hasReplay: boolean;
+	/** 打开删除确认：可选仅删回放，或删除整条记录 */
+	onDelete: () => Promise<boolean>;
 }
 
 interface MeGame {
@@ -94,6 +101,13 @@ const habitGame = computed<MeGame>(() => {
 						: ""
 				}`,
 				hasReplay: false,
+				onDelete: () =>
+					deleteRecordFlow(
+						habitStore.result,
+						item,
+						"习惯",
+						`${item.result === "win" ? "胜利" : item.result === "lose" ? "失败" : "平局"} · ${formatDateTime(item.time)}`,
+					),
 			};
 		});
 	const judged = rows.filter((item) => item.win !== null);
@@ -121,7 +135,14 @@ const palmGame = computed<MeGame>(() => {
 			win: null,
 			title: `${item.score} 分 · 评价 ${item.grade}`,
 			detail: `${item.turns} 回合 · 升级 ${item.upgrades} 次`,
-			hasReplay: Boolean(item.replayV2),
+			hasReplay: Boolean(item.replayV2 || item.replay),
+			onDelete: () =>
+				deleteRecordFlow(
+					palmStore.records,
+					item,
+					"棕榈岛",
+					`${item.score} 分 · 评价 ${item.grade} · ${formatDateTime(item.time)}`,
+				),
 		}));
 	const total = rows.length;
 	const avg = total
@@ -170,7 +191,14 @@ const regicideGame = computed<MeGame>(() => {
 			detail: `击败 ${item.defeated}/12 · ${item.turns} 回合${
 				item.converted ? ` · 感化 ${item.converted}` : ""
 			}`,
-			hasReplay: Boolean(item.replayV2),
+			hasReplay: Boolean(item.replayV2 || item.log?.length),
+			onDelete: () =>
+				deleteRecordFlow(
+					regicideStore.records,
+					item,
+					"弑君",
+					`${item.result === "won" ? "胜利" : `失败 · 止步 ${item.boss}`} · ${formatDateTime(item.time)}`,
+				),
 		}));
 	const wins = rows.filter((item) => item.win).length;
 	return {
@@ -201,6 +229,13 @@ const sprawlGame = computed<MeGame>(() => {
 				item.beachName ? ` · 海滩` : ""
 			}${item.czName ? ` · 施工区域` : ""}${item.monsterDetail ? " · 破坏王" : ""}`,
 			hasReplay: Boolean(item.replayV2),
+			onDelete: () =>
+				deleteRecordFlow(
+					sprawlStore.records,
+					item,
+					"无限都市",
+					`${item.total} / ${item.target} 分 · ${formatDateTime(item.time)}`,
+				),
 		}));
 	const wins = rows.filter((item) => item.win).length;
 	return {
@@ -234,7 +269,14 @@ const mintGame = computed<MeGame>(() => {
 						: "平局"
 			} · ${item.playerScore} : ${item.aiScore}`,
 			detail: `${item.aiName} · ${item.rounds} 轮 · 建筑 ${item.playerBuildings} : ${item.aiBuildings}`,
-			hasReplay: Boolean(item.replayV2),
+			hasReplay: Boolean(item.replayV2 || item.log?.length),
+			onDelete: () =>
+				deleteRecordFlow(
+					mintStore.records,
+					item,
+					"薄荷工厂",
+					`${item.playerScore} : ${item.aiScore} · ${formatDateTime(item.time)}`,
+				),
 		}));
 	const wins = rows.filter((item) => item.win).length;
 	return {
@@ -263,6 +305,13 @@ const strongGame = computed<MeGame>(() => {
 			item.level ? ` · 等级 ${item.level}` : ""
 		}${item.task ? ` · 任务：${item.task}` : ""}`,
 		hasReplay: Boolean(item.replayV2),
+		onDelete: () =>
+			deleteRecordFlow(
+				strongStore.records,
+				item,
+				"20 强 · 太阳哨兵",
+				`${item.hero} 对阵 ${item.boss} · ${formatDateTime(item.time)}`,
+			),
 	}));
 	const tmb: MeRecord[] = tmbStore.records.map((item, index) => ({
 		key: `tmb-${item.time}-${index}`,
@@ -273,6 +322,13 @@ const strongGame = computed<MeGame>(() => {
 			item.level ? ` · 等级 ${item.level}` : ""
 		}`,
 		hasReplay: Boolean(item.replayV2),
+		onDelete: () =>
+			deleteRecordFlow(
+				tmbStore.records,
+				item,
+				"20 强 · 骸骨险境",
+				`${item.hero} 对阵 ${item.dictator} · ${formatDateTime(item.time)}`,
+			),
 	}));
 	const tgt: MeRecord[] = tgtStore.records.map((item, index) => ({
 		key: `tgt-${item.time}-${index}`,
@@ -283,6 +339,13 @@ const strongGame = computed<MeGame>(() => {
 			item.rank ? ` · Rank ${item.rank}` : ""
 		}`,
 		hasReplay: Boolean(item.replayV2),
+		onDelete: () =>
+			deleteRecordFlow(
+				tgtStore.records,
+				item,
+				"20 强 · 崇高胜利",
+				`${item.hero} 对阵 ${item.scion} · ${formatDateTime(item.time)}`,
+			),
 	}));
 	const rows = [...solar, ...tmb, ...tgt].sort((a, b) => b.time - a.time);
 	const wins = rows.filter((item) => item.win).length;
@@ -317,6 +380,13 @@ const ironGame = computed<MeGame>(() => {
 			title: `${item.win ? "胜利" : "失败"} · ${item.hero} 对阵 ${item.boss}`,
 			detail: `等级 ${item.level} · ${item.turns} 回合 · ${item.score} 分`,
 			hasReplay: Boolean(item.replayV2),
+			onDelete: () =>
+				deleteRecordFlow(
+					ironStore.records,
+					item,
+					"铁盔",
+					`${item.hero} 对阵 ${item.boss} · ${formatDateTime(item.time)}`,
+				),
 		}));
 	const wins = rows.filter((item) => item.win).length;
 	return {
@@ -391,7 +461,7 @@ function openGame(game: MeGame) {
 						我的
 					</h1>
 					<p class="mt-3 text-[13px] leading-6 text-bone/45">
-						游玩数据统计与各游戏记录；点「回放」可跳到对应游戏，从开局起重看那一局。
+						游玩数据统计与各游戏记录；点「回放」可重看那一局，点「删除」可仅清除回放或删掉整条记录。
 					</p>
 				</header>
 
@@ -425,6 +495,43 @@ function openGame(game: MeGame) {
 							按有胜负判定的 {{ totalJudged }} 局计算
 						</p>
 					</div>
+				</section>
+
+				<!-- 显示偏好：悬浮左侧大图预览开关 -->
+				<section
+					class="surface rise-in mt-5 flex items-center justify-between gap-4 rounded-[22px] px-5 py-4"
+					style="animation-delay: 100ms">
+					<div class="min-w-0">
+						<p
+							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+							悬浮大图预览
+						</p>
+						<p
+							class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+							桌面端鼠标悬停在带放大镜的卡图上时，在屏幕左侧显示放大预览；点放大镜仍可全屏查看。
+						</p>
+					</div>
+					<button
+						type="button"
+						role="switch"
+						:aria-checked="hoverPreviewEnabled"
+						aria-label="悬浮大图预览"
+						class="press relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+						:class="
+							hoverPreviewEnabled
+								? 'border-brass-300/70 bg-brass-300/85'
+								: 'border-line-strong bg-white/[0.06]'
+						"
+						@click="setHoverPreviewEnabled(!hoverPreviewEnabled)">
+						<span
+							class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-200"
+							:class="
+								hoverPreviewEnabled
+									? 'left-[calc(100%-1.125rem)] bg-[#14110a]'
+									: 'left-1 bg-bone/60'
+							"
+							aria-hidden="true" />
+					</button>
 				</section>
 
 				<!-- 各游戏战绩 -->
@@ -553,6 +660,13 @@ function openGame(game: MeGame) {
 									title="这局没有留下回放">
 									无回放
 								</span>
+								<button
+									type="button"
+									class="press shrink-0 cursor-pointer rounded-full border border-line px-2 py-1 text-[calc(11.5px*var(--ui-fs))] text-bone/35 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									title="删除回放或这条记录"
+									@click="item.onDelete()">
+									删除
+								</button>
 							</li>
 						</ul>
 						<p

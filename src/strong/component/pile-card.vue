@@ -31,7 +31,7 @@ function onClick() {
 			:class="scouted ? 'text-violet-200/70' : 'text-white/35'">
 			{{ label }} · {{ count }} 张
 		</p>
-		<div v-if="image" class="relative">
+		<div v-if="image" v-hover-preview="image" class="relative">
 			<button
 				type="button"
 				class="w-full overflow-hidden rounded-lg border p-1.5 text-left transition-colors"

@@ -394,7 +394,9 @@ function confirmUseItem(index: number) {
 								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
 						"
 						@click="pickHero = hero.no">
-						<div class="relative">
+						<div
+							v-hover-preview="heroImage(hero.no)"
+							class="relative">
 							<img
 								:src="heroImage(hero.no)"
 								alt=""
@@ -1218,6 +1220,7 @@ function confirmUseItem(index: number) {
 								</p>
 								<div
 									v-if="top"
+									v-hover-preview="enemyImage(top.no)"
 									class="relative cursor-pointer rounded-lg border p-1.5 transition-colors"
 									:class="
 										pileEnabled(index)
@@ -1268,7 +1271,13 @@ function confirmUseItem(index: number) {
 										: '',
 								]"
 								@click="onCardClick(card)">
-								<div class="relative">
+								<div
+									v-hover-preview="
+										card.isBoss
+											? bossImage(card.no)
+											: enemyImage(card.no)
+									"
+									class="relative">
 									<img
 										:src="
 											card.isBoss
@@ -1507,6 +1516,7 @@ function confirmUseItem(index: number) {
 									头目
 								</p>
 								<div
+									v-hover-preview="bossImage(game.boss.no)"
 									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="bossImage(game.boss.no)"

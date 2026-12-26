@@ -14,6 +14,7 @@ import {
 import { sprawlGame } from "@/sprawl/data/sprawlGame";
 import { useSprawlGame } from "@/sprawl/game/store";
 import SprawlIndex from "@/sprawl/sprawl-index.vue";
+import { deleteRecordFlow } from "@/utils/recordActions";
 
 const started = ref(false);
 const resumable = ref(false);
@@ -60,6 +61,15 @@ function openReplay(item: SprawlRecord) {
 	replayCollapsed.value = false;
 	setupOpen.value = false;
 	started.value = true;
+}
+
+function onDelete(item: SprawlRecord) {
+	void deleteRecordFlow(
+		record.records,
+		item,
+		"无限都市",
+		`${item.total} / ${item.target} 分 · ${formatTime(item.time)}`,
+	);
 }
 
 function replayStep(delta: number) {
@@ -271,6 +281,13 @@ function backToSetup() {
 									:title="item.replayV2 ? '逐步回放这一局' : '这局没有留下回放'"
 									@click="openReplay(item)">
 									回放
+								</button>
+								<button
+									type="button"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									title="删除回放或这条记录"
+									@click="onDelete(item)">
+									删除
 								</button>
 							</li>
 						</ul>

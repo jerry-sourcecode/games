@@ -63,7 +63,8 @@ function mkUid() {
 /** 一局里的一个玩家操作。AI 回合是确定性的，回放只需保存玩家的放置/跳过 */
 export type MintAction =
     | { t: "place"; no: number; choices: PlaceChoices }
-    | { t: "pass" };
+    | { t: "pass" }
+    | { t: "skipRound" };
 
 /** 回放的一帧：操作描述 + 完整局面（markRaw 避免深度代理） */
 export interface MintReplayFrame {
@@ -105,6 +106,7 @@ function emptyState(): MintState {
         difficulty: DEFAULT_DIFFICULTY,
         playerPassed: false,
         aiPassed: false,
+        playerSkippedRound: false,
     };
 }
 
@@ -341,6 +343,7 @@ export const useMintGame = defineStore("mintGame", () => {
             state.value = data;
             state.value.turn = data.turn === "ai" ? "ai" : "player";
             state.value.difficulty = findDifficulty(data.difficulty).id;
+            state.value.playerSkippedRound = !!data.playerSkippedRound;
             logId = state.value.log.reduce(
                 (max, item) => Math.max(max, item.id + 1),
                 0,
@@ -463,6 +466,7 @@ export const useMintGame = defineStore("mintGame", () => {
             difficulty: difficulty.id,
             playerPassed: false,
             aiPassed: false,
+            playerSkippedRound: false,
         };
         logId = 0;
         pushLog(
@@ -1416,6 +1420,7 @@ export const useMintGame = defineStore("mintGame", () => {
         if (state.value.phase !== "development") return;
         state.value.playerPassed = false;
         state.value.aiPassed = false;
+        if (actor === "player") state.value.playerSkippedRound = false;
         state.value.turn = otherOwner(actor);
     }
 
@@ -1462,6 +1467,26 @@ export const useMintGame = defineStore("mintGame", () => {
             save();
         }
         afterAction({ t: "pass" }, "跳过");
+        return true;
+    }
+
+    /**
+     * 跳过本轮：玩家退出本轮剩余行动，由 AI 继续行动（每完成一次行动仍轮到 AI），
+     * 直到 AI 也无法行动 / 选择跳过，本轮才进入维护阶段；下一轮恢复由玩家行动。
+     */
+    function skipRound(): boolean {
+        if (!canAct.value) return false;
+        state.value.playerSkippedRound = true;
+        state.value.playerPassed = true;
+        pushLog("你选择跳过本轮，本轮剩余行动交由对手继续。", "info");
+        if (state.value.aiPassed) {
+            // 对手本轮已经跳过：双方都不再行动，直接进入维护
+            runMaintenance();
+        } else {
+            state.value.turn = "ai";
+            save();
+        }
+        afterAction({ t: "skipRound" }, "跳过本轮");
         return true;
     }
 
@@ -1684,11 +1709,20 @@ export const useMintGame = defineStore("mintGame", () => {
             // AI 这一回合一次行动都没做出：视为跳过。
             // 如果玩家刚才也跳过（中间没人放置），本轮结束进入维护。
             state.value.aiPassed = true;
-            if (state.value.playerPassed) {
+            if (state.value.playerPassed || state.value.playerSkippedRound) {
                 runMaintenance();
                 return;
             }
             state.value.turn = "player";
+            save();
+            return;
+        }
+
+        if (state.value.playerSkippedRound) {
+            // 玩家已跳过本轮：AI 继续行动，直到其无法行动后本轮结束
+            state.value.aiPassed = false;
+            state.value.playerPassed = true;
+            state.value.turn = "ai";
             save();
             return;
         }
@@ -1855,6 +1889,7 @@ export const useMintGame = defineStore("mintGame", () => {
         state.value.round += 1;
         state.value.playerPassed = false;
         state.value.aiPassed = false;
+        state.value.playerSkippedRound = false;
         state.value.firstPlayer = state.value.pendingFirstPlayer;
         state.value.turn = state.value.firstPlayer;
         state.value.phase = "development";
@@ -2018,7 +2053,9 @@ export const useMintGame = defineStore("mintGame", () => {
             const ok =
                 action.t === "place"
                     ? place(action.no, { ...action.choices }).ok
-                    : pass();
+                    : action.t === "skipRound"
+                        ? skipRound()
+                        : pass();
             if (ok) settleAiTurns();
             rebuildingFrames = false;
             if (!ok) break; // 单步失败：保留此前帧，中止后续
@@ -2065,7 +2102,7 @@ export const useMintGame = defineStore("mintGame", () => {
                         choices: { ...action.choices },
                     };
                 }
-                return { t: "pass" };
+                return { t: action.t };
             }),
         };
     }
@@ -2123,6 +2160,7 @@ export const useMintGame = defineStore("mintGame", () => {
         quote,
         place,
         pass,
+        skipRound,
         aiTakeTurn,
         maxSpent,
         firstOwner,

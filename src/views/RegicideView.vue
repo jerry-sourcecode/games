@@ -14,6 +14,7 @@ import {
 } from "@/regicide/data/regicideRecord";
 import { useRegicideGame } from "@/regicide/game/regicideStore";
 import RegicideIndex from "@/regicide/regicide-index.vue";
+import { deleteRecordFlow } from "@/utils/recordActions";
 
 const started = ref(false);
 
@@ -59,6 +60,15 @@ function openReplay(item: RegicideRecord) {
 	if (!game.rebuildReplay(item.replayV2)) return;
 	replayCollapsed.value = false;
 	started.value = true;
+}
+
+function onDelete(item: RegicideRecord) {
+	void deleteRecordFlow(
+		record.records,
+		item,
+		"弑君",
+		`${item.result === "won" ? "胜利" : `失败 · 止步 ${item.boss}`} · ${formatTime(item.time)}`,
+	);
 }
 
 function replayStep(delta: number) {
@@ -241,6 +251,13 @@ const logSubtitle = computed(() => {
 									"
 									@click="openReplay(item)">
 									回放
+								</button>
+								<button
+									type="button"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									title="删除回放或这条记录"
+									@click="onDelete(item)">
+									删除
 								</button>
 							</li>
 						</ul>
