@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount } from "vue";
 import { cardOf } from "../game/store";
 import MZoomBadge from "./MZoomBadge.vue";
+import { isSidewaysScheme } from "./orientation";
 import { clearHoverCard, setHoverCard } from "./preview";
 import { openZoom } from "./zoom";
 
@@ -48,9 +49,7 @@ const landscape = computed(() => props.cardId.startsWith("status-"));
 const rotated = computed(
 	() =>
 		!landscape.value &&
-		(props.rotated ||
-			props.cardId.includes("main_scheme") ||
-			props.cardId.includes("side_scheme")),
+		(props.rotated || isSidewaysScheme(props.cardId)),
 );
 
 /** 过小的牌（升级 / 支援 48px）不显示放大镜，避免遮住卡面 */
@@ -79,8 +78,9 @@ function onClick() {
 	if (props.interactable) emit("click");
 }
 
-function onEnter() {
-	if (props.hoverPreview) setHoverCard(props.cardId);
+function onEnter(e: MouseEvent) {
+	if (props.hoverPreview)
+		setHoverCard(props.cardId, e.currentTarget as HTMLElement | null);
 }
 
 function onLeave() {

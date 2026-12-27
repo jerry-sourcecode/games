@@ -4,6 +4,7 @@ import {
 	NConfigProvider,
 	NDialogProvider,
 	NMessageProvider,
+	NNotificationProvider,
 	darkTheme,
 	type GlobalThemeOverrides,
 } from "naive-ui";
@@ -61,13 +62,15 @@ const themeOverrides: GlobalThemeOverrides = {
 	<n-config-provider :theme="darkTheme" :theme-overrides="themeOverrides">
 		<n-message-provider>
 			<n-dialog-provider>
-				<RouterView v-slot="{ Component }">
-					<Transition name="fade" mode="out-in">
-						<component :is="Component" />
-					</Transition>
-				</RouterView>
-				<FontScaleControl />
-				<HoverPreview />
+				<n-notification-provider :max="4">
+					<RouterView v-slot="{ Component }">
+						<Transition name="fade" mode="out-in">
+							<component :is="Component" />
+						</Transition>
+					</RouterView>
+					<FontScaleControl />
+					<HoverPreview />
+				</n-notification-provider>
 			</n-dialog-provider>
 		</n-message-provider>
 	</n-config-provider>

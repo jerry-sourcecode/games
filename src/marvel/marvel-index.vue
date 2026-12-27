@@ -20,6 +20,7 @@ import MHoverPreview from "./component/MHoverPreview.vue";
 import MPlayerZone from "./component/MPlayerZone.vue";
 import MZoom from "./component/MZoom.vue";
 import MRevealModal from "./component/MRevealModal.vue";
+import MTopPickModal from "./component/MTopPickModal.vue";
 import MResIcon from "./component/MResIcon.vue";
 import MZoomBadge from "./component/MZoomBadge.vue";
 import {
@@ -116,6 +117,9 @@ const HERO_ACCENT: Record<string, string> = {
 	"captain-marvel": "#eab308",
 	"black-panther": "#a78bfa",
 	"she-hulk": "#34d399",
+	"captain-america": "#3b82f6",
+	"hawkeye": "#f97316",
+	"ms-marvel": "#ec4899",
 };
 
 const VILLAIN_INFO: Record<string, { level: string; badge: string }> = {
@@ -130,6 +134,14 @@ const VILLAIN_INFO: Record<string, { level: string; badge: string }> = {
 	ultron: {
 		level: "困难",
 		badge: "border-rose-300/40 bg-rose-300/10 text-rose-200",
+	},
+	crossbones: {
+		level: "进阶",
+		badge: "border-orange-300/40 bg-orange-300/10 text-orange-200",
+	},
+	"absorbing-man": {
+		level: "进阶",
+		badge: "border-sky-300/40 bg-sky-300/10 text-sky-200",
 	},
 };
 
@@ -375,12 +387,65 @@ function igniteOf(key: string): number {
 	return game.ignite[key] ?? 0;
 }
 
+/** 牌桌点选的目标（治疗 / 伤害 / 击晕 / 化解等效果目标统一走同一交互） */
+const boardPick = computed(() =>
+	game.pendingTarget?.presentation === "board" ? game.pendingTarget : null,
+);
+/** 处于选择玩家 / 目标状态（非回放）：行动与出牌均被锁定，手牌区显示锁定特效 */
+const handLocked = computed(() => !!game.pendingTarget && !game.replayMode);
+const pickKeys = computed(
+	() => new Set((boardPick.value?.options ?? []).map((o) => o.key)),
+);
+const pickLabel = computed(() => boardPick.value?.actionLabel ?? "选择");
+/** 多选目标状态（牌桌点选多个目标后确认） */
+const multiPick = computed(() =>
+	game.pendingTarget?.multi ? game.pendingTarget : null,
+);
+const multiPicked = computed(() => new Set(game.pendingPicks));
+function isMultiPicked(key: string): boolean {
+	return multiPicked.value.has(key);
+}
+function canPick(key: string): boolean {
+	return pickKeys.value.has(key);
+}
+function choosePick(key: string) {
+	if (!canPick(key)) return;
+	if (game.pendingTarget?.multi) game.togglePick(key);
+	else game.chooseTarget(key);
+}
+
 const showAttackTargets = computed(
-	() => actorActive.value && (actor.value?.attack ?? 0) > 0,
+	() =>
+		!boardPick.value &&
+		!game.pendingTarget &&
+		actorActive.value &&
+		(actor.value?.attack ?? 0) > 0,
 );
 const showThwartTargets = computed(
-	() => actorActive.value && (actor.value?.thwart ?? 0) > 0,
+	() =>
+		!boardPick.value &&
+		!game.pendingTarget &&
+		actorActive.value &&
+		(actor.value?.thwart ?? 0) > 0,
 );
+
+/** 点击敌人卡：效果点选优先，其次才是攻击 */
+function onVillainClick() {
+	if (canPick("villain")) choosePick("villain");
+	else doAttack("villain");
+}
+function onMinionClick(uid: string) {
+	if (canPick(uid)) choosePick(uid);
+	else doAttack(uid);
+}
+function onMainSchemeClick() {
+	if (canPick("main")) choosePick("main");
+	else doThwart("main");
+}
+function onSideSchemeClick(uid: string) {
+	if (canPick(uid)) choosePick(uid);
+	else doThwart(uid);
+}
 
 watch(
 	[showAttackTargets, showThwartTargets, () => game.pendingTarget],
@@ -473,6 +538,7 @@ function toggleReadyDiscard(cardId: string) {
 }
 
 function selectHand(cardId: string) {
+	if (game.pendingTarget) return;
 	if (game.phase === "ready") {
 		toggleReadyDiscard(cardId);
 		return;
@@ -536,6 +602,7 @@ function isStatusPicked(kind: StatusKind): boolean {
 
 function doAttack(target: string) {
 	const a = actor.value;
+	if (game.pendingTarget) return;
 	if (!a || !a.ready || a.attack <= 0) return;
 	if (target === "villain" && !canAttackVillain.value) return;
 	if (game.attack(a.source, target)) picked.value = null;
@@ -543,6 +610,7 @@ function doAttack(target: string) {
 
 function doThwart(target: string) {
 	const a = actor.value;
+	if (game.pendingTarget) return;
 	if (!a || !a.ready || a.thwart <= 0) return;
 	if (target === "main" && !game.canThwartMain) return;
 	if (game.thwart(a.source, target)) picked.value = null;
@@ -553,10 +621,10 @@ function doThwart(target: string) {
 const selectedHandCard = computed(() =>
 	picked.value?.kind === "hand" ? cardOf(picked.value.cardId) : null,
 );
-/** 选中手牌不能打出 / 尚不可打出的原因；空串表示可以打出 */
+/** 选中手牌不能打出的原因；空串表示可打出，或尚未选中手牌（不提示，仅禁用按钮） */
 const selectedHandReason = computed(() => {
 	const id = picked.value?.kind === "hand" ? picked.value.cardId : "";
-	if (!id) return "先点击选择一张手牌";
+	if (!id) return "";
 	const card = cardOf(id);
 	if (!card) return "未找到这张手牌";
 	if (REACTIVE_EVENTS[id]) return REACTIVE_EVENTS[id]!;
@@ -754,11 +822,15 @@ function openPay(req: PayRequest) {
 
 function cancelPay() {
 	const req = payReq.value;
-	payReq.value = null;
-	paySel.value = [];
-	payBonusSel.value = [];
-	// 紧急联络的支付步骤被取消：放弃本次打出，回滚到操作前状态
-	if (req?.type === "revive") game.cancelRevivePay();
+	// 强制二选一后的支付步骤不可取消（须完成支付才能继续结算）
+	if (req?.hideCancel) return;
+	if (req) {
+		payReq.value = null;
+		paySel.value = [];
+		payBonusSel.value = [];
+		// 紧急联络的支付步骤被取消：放弃本次打出，回滚到操作前状态
+		if (req.type === "revive") game.cancelRevivePay();
+	}
 }
 
 function togglePay(idx: number) {
@@ -867,12 +939,16 @@ watch(
 			return;
 		}
 		openPay({
-			action: `紧急联络：支付【${req.name}】的印刷费用`,
+			action:
+				req.action ??
+				`紧急联络：支付【${req.name}】的印刷费用`,
 			type: "revive",
 			cost: req.cost,
 			need: req.cost,
+			icons: req.icons,
 			cardId: req.cardId,
 			closeOnDone: false,
+			hideCancel: req.noCancel,
 		});
 	},
 );
@@ -903,6 +979,11 @@ function startPlayerPhase() {
 
 function chooseDefense(key: string) {
 	game.chooseDefense(key);
+}
+
+/** 取消目标选择（仅「选择弃牌堆中的盟友」等声明可取消的弹窗）：放弃本次打出并回滚 */
+function cancelTargetSelection() {
+	if (game.pendingTarget?.cancellable) game.cancelTarget();
 }
 
 /* ---------------------------------------------------------- 弹层与快捷键 */
@@ -999,6 +1080,10 @@ function onKeydown(event: KeyboardEvent) {
 		cancelPay();
 		return;
 	}
+	if (game.pendingTarget?.cancellable) {
+		cancelTargetSelection();
+		return;
+	}
 	if (exitShow.value) {
 		exitShow.value = false;
 		return;
@@ -1010,6 +1095,15 @@ function onKeydown(event: KeyboardEvent) {
 function onResize() {
 	viewportW.value = window.innerWidth;
 	if (window.innerWidth < 1024) clearHoverCard();
+}
+
+/** 回放锁定：只允许放大镜 / 大图等只读入口，其余点击（出牌 / 选目标 / 结束回合等）一律拦下 */
+function onReplayClickCapture(event: MouseEvent) {
+	if (!game.replayMode) return;
+	const target = event.target as HTMLElement | null;
+	if (target?.closest?.(".replay-allow, .cursor-zoom-in, [data-zoom-overlay]")) return;
+	event.preventDefault();
+	event.stopPropagation();
 }
 
 watch(
@@ -1294,7 +1388,8 @@ onBeforeUnmount(() => {
 		<section
 			v-else
 			class="mx-auto flex min-h-0 w-full max-w-[1400px] flex-1 flex-col px-2 sm:px-4"
-			:class="game.replayMode ? 'pointer-events-none select-none' : ''">
+			:class="game.replayMode ? 'replay-view-lock select-none' : ''"
+			@click.capture="onReplayClickCapture">
 			<!-- 顶栏 -->
 			<header
 				class="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
@@ -1323,6 +1418,13 @@ onBeforeUnmount(() => {
 					</span>
 				</div>
 				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(14px*var(--ui-fs))] text-bone/60 transition-colors hover:border-brass-300/45 hover:text-brass-100 lg:hidden"
+						title="查看本局行动日志"
+						@click="showLog = true">
+						战报
+					</button>
 					<button
 						type="button"
 						class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(14px*var(--ui-fs))] transition-colors"
@@ -1441,16 +1543,19 @@ onBeforeUnmount(() => {
 										:card-id="game.villainId"
 										:width="116"
 										:interactable="
-											showAttackTargets &&
-											canAttackVillain
+											(showAttackTargets &&
+												canAttackVillain) ||
+											canPick('villain')
 										"
 										:glow="
-											showAttackTargets &&
-											canAttackVillain
-												? 'red'
-												: 'none'
+											canPick('villain')
+												? 'gold'
+												: showAttackTargets &&
+														canAttackVillain
+													? 'red'
+													: 'none'
 										"
-										@click="doAttack('villain')" />
+										@click="onVillainClick" />
 									<span
 										v-if="igniteOf('villain') > 0"
 										class="pointer-events-none absolute -top-2 -right-2 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-semibold text-orange-300 shadow-[0_0_12px_rgba(251,146,60,0.35)]"
@@ -1460,7 +1565,14 @@ onBeforeUnmount(() => {
 										}}
 									</span>
 									<button
-										v-if="
+										v-if="canPick('villain')"
+										type="button"
+										class="target-btn target-btn-gold"
+										@click.stop="choosePick('villain')">
+										{{ pickLabel }}
+									</button>
+									<button
+										v-else-if="
 											showAttackTargets &&
 											canAttackVillain
 										"
@@ -1551,18 +1663,27 @@ onBeforeUnmount(() => {
 										:width="227"
 										rotated
 										:interactable="
-											showThwartTargets &&
-											game.canThwartMain
+											canPick('main') ||
+											(showThwartTargets &&
+												game.canThwartMain)
 										"
 										:glow="
-											showThwartTargets &&
-											game.canThwartMain
+											canPick('main') ||
+											(showThwartTargets &&
+												game.canThwartMain)
 												? 'gold'
 												: 'none'
 										"
-										@click="doThwart('main')" />
+										@click="onMainSchemeClick" />
 									<button
-										v-if="
+										v-if="canPick('main')"
+										type="button"
+										class="target-btn target-btn-gold"
+										@click.stop="choosePick('main')">
+										{{ pickLabel }}
+									</button>
+									<button
+										v-else-if="
 											showThwartTargets &&
 											game.canThwartMain
 										"
@@ -1632,12 +1753,49 @@ onBeforeUnmount(() => {
 											"
 											:title="cardOf(m.cardId)?.name" />
 									</div>
+									<div
+										v-if="
+											typeof game.scenarioState.delay ===
+											'number'
+										"
+										class="mt-1.5 flex items-center justify-between text-[calc(12.5px*var(--ui-fs))]"
+										title="主线密谋上的延时指示物：吸收人反派环节步骤一后 +1；部分环境 / 诡计按数量加强">
+										<span class="text-bone/45"
+											>延时指示物</span
+										>
+										<span
+											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
+											{{ game.scenarioState.delay }}
+										</span>
+									</div>
 								</div>
 							</div>
 
 							<!-- 附属 / 支线密谋 / 爪牙 -->
 							<div
 								class="flex min-w-[218px] flex-1 flex-col gap-2.5">
+								<div
+									v-if="game.environments.length"
+									class="flex flex-col gap-1.5">
+									<div class="flex h-5 items-center gap-2">
+										<span
+											class="text-[calc(13px*var(--ui-fs))] tracking-wide text-bone/45"
+											>环境</span
+										>
+									</div>
+									<div class="flex flex-wrap items-start gap-3">
+										<div
+											v-for="env in game.environments"
+											:key="env"
+											class="relative">
+											<MCard
+												:card-id="env"
+												:width="126"
+												interactable
+												@click="openZoom(env)" />
+										</div>
+									</div>
+								</div>
 								<div
 									v-if="game.attachments.length"
 									class="flex flex-wrap items-center gap-1.5">
@@ -1710,21 +1868,34 @@ onBeforeUnmount(() => {
 												:card-id="s.cardId"
 												:width="168"
 												:interactable="
-													showThwartTargets
+													showThwartTargets ||
+													canPick(s.uid)
 												"
 												:glow="
-													showThwartTargets
+													showThwartTargets ||
+													canPick(s.uid)
 														? 'gold'
 														: 'none'
 												"
-												@click="doThwart(s.uid)" />
+												@click="
+													onSideSchemeClick(s.uid)
+												" />
 											<span
 												class="absolute -top-2 -left-2 z-10 rounded-full border border-amber-300/50 bg-ink-950/95 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] font-semibold text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.25)]"
 												:title="`威胁值 ${s.threat}`">
 												{{ s.threat }}
 											</span>
 											<button
-												v-if="showThwartTargets"
+												v-if="canPick(s.uid)"
+												type="button"
+												class="target-btn target-btn-gold target-btn-sm"
+												@click.stop="
+													choosePick(s.uid)
+												">
+												{{ pickLabel }}
+											</button>
+											<button
+												v-else-if="showThwartTargets"
 												type="button"
 												class="target-btn target-btn-gold target-btn-sm"
 												@click.stop="doThwart(s.uid)">
@@ -1746,14 +1917,17 @@ onBeforeUnmount(() => {
 												:card-id="m.cardId"
 												:width="96"
 												:interactable="
-													showAttackTargets
+													showAttackTargets ||
+													canPick(m.uid)
 												"
 												:glow="
-													showAttackTargets
-														? 'red'
-														: 'none'
+													canPick(m.uid)
+														? 'gold'
+														: showAttackTargets
+															? 'red'
+															: 'none'
 												"
-												@click="doAttack(m.uid)" />
+												@click="onMinionClick(m.uid)" />
 											<span
 												v-if="igniteOf(m.uid) > 0"
 												class="pointer-events-none absolute -top-1.5 -right-1.5 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-1.5 py-0.5 text-[11px] font-semibold text-orange-300 shadow-[0_0_10px_rgba(251,146,60,0.3)]"
@@ -1788,7 +1962,14 @@ onBeforeUnmount(() => {
 												不屈
 											</button>
 											<button
-												v-if="showAttackTargets"
+												v-if="canPick(m.uid)"
+												type="button"
+												class="target-btn target-btn-gold target-btn-sm"
+												@click.stop="choosePick(m.uid)">
+												{{ pickLabel }}
+											</button>
+											<button
+												v-else-if="showAttackTargets"
 												type="button"
 												class="target-btn target-btn-red target-btn-sm"
 												@click.stop="doAttack(m.uid)">
@@ -1806,10 +1987,11 @@ onBeforeUnmount(() => {
 									v-if="
 										!game.sideSchemes.length &&
 										!game.minions.length &&
-										!game.attachments.length
+										!game.attachments.length &&
+										!game.environments.length
 									"
 									class="text-[calc(13.5px*var(--ui-fs))] leading-6 text-bone/25">
-									场上暂时没有支线密谋、爪牙或附属。结束回合后反派会翻开遭遇牌。
+									场上暂时没有支线密谋、爪牙、附属或环境。结束回合后反派会翻开遭遇牌。
 								</p>
 							</div>
 						</div>
@@ -1821,12 +2003,16 @@ onBeforeUnmount(() => {
 						class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3">
 						<MPlayerZone
 							:picked="picked"
+							:pick-keys="boardPick ? boardPick.options.map((o) => o.key) : []"
+							:pick-label="pickLabel"
+							:multi-picks="game.pendingPicks"
 							@select-hero="selectHero"
 							@select-ally="selectAlly"
 							@select-upgrade="selectUpgrade"
 							@select-support="selectSupport"
 							@select-status="selectStatus"
 							@select-obligation="selectObligation"
+							@pick="choosePick"
 							@pay="openPay" />
 					</section>
 
@@ -1861,7 +2047,8 @@ onBeforeUnmount(() => {
 
 						<!-- 手牌 -->
 						<section
-							class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3">
+							class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3"
+							:class="handLocked ? 'hand-locked' : ''">
 							<div
 								class="mb-2 flex flex-wrap items-center justify-between gap-2">
 								<div class="flex flex-wrap items-center gap-2">
@@ -1872,6 +2059,31 @@ onBeforeUnmount(() => {
 										class="text-[calc(13px*var(--ui-fs))] text-bone/40">
 										{{ game.hand.length }} 张 / 上限
 										{{ game.handSize }}
+									</span>
+									<span
+										v-if="handLocked"
+										class="hand-lock-badge">
+										<span
+											class="hand-lock-dot"
+											aria-hidden="true" />
+										<svg
+											viewBox="0 0 24 24"
+											class="h-3 w-3 shrink-0"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.2"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											aria-hidden="true">
+											<rect
+												x="4"
+												y="11"
+												width="16"
+												height="10"
+												rx="2" />
+											<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+										</svg>
+										选择目标中 · 暂不可行动或出牌
 									</span>
 									<span
 										v-if="game.discount > 0"
@@ -1906,6 +2118,7 @@ onBeforeUnmount(() => {
 										v-if="game.phase === 'ready'"
 										type="button"
 										class="end-turn-btn"
+										:disabled="handLocked"
 										@click="startPlayerPhase">
 										{{
 											readyDiscard.length
@@ -1919,7 +2132,8 @@ onBeforeUnmount(() => {
 										class="end-turn-btn"
 										:disabled="
 											game.phase !== 'player' ||
-											game.result !== null
+											game.result !== null ||
+											handLocked
 										"
 										@click="endTurn">
 										结束回合
@@ -1927,56 +2141,95 @@ onBeforeUnmount(() => {
 									<button
 										type="button"
 										class="play-hand-btn hidden lg:inline-flex"
-										:disabled="!canPlaySelectedHand"
+										:disabled="
+											!canPlaySelectedHand || handLocked
+										"
 										:title="
-											selectedHandReason ||
-											'打出选中的手牌'
+											handLocked
+												? '正在选择目标，暂不可出牌'
+												: selectedHandReason || undefined
 										"
 										@click="playSelectedHand">
 										打出
 									</button>
 								</div>
 							</div>
-							<div
-								v-if="game.hand.length"
-								class="flex items-start gap-2.5 overflow-x-auto pt-2 pb-1.5">
+							<div v-if="game.hand.length" class="relative">
 								<div
-									v-for="id in game.hand"
-									:key="id"
-									class="relative shrink-0">
-									<MCard
-										:card-id="id"
-										:width="handWidth"
-										:interactable="true"
-										:dim="
-											game.phase !== 'ready' &&
-											isPlayableKind(cardOf(id)) &&
-											!game.canPlayCard(id)
-										"
-										:selected="
-											game.phase !== 'ready' &&
-											picked?.kind === 'hand' &&
-											picked.cardId === id
-										"
-										:glow="
-											game.phase === 'ready'
-												? isReadyDiscard(id)
-													? 'red'
-													: 'none'
-												: picked?.kind === 'hand' &&
-													  picked.cardId === id
-													? 'gold'
-													: 'none'
-										"
-										@click="selectHand(id)" />
-									<!-- 重整阶段：已标记弃掉重抽的角标 -->
-									<span
-										v-if="
-											game.phase === 'ready' &&
-											isReadyDiscard(id)
-										"
-										class="pointer-events-none absolute -top-1.5 -left-1.5 z-10 rounded-full border border-rose-200/60 bg-rose-500 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-none font-semibold text-white shadow-[0_2px_8px_rgba(244,63,94,0.55)]">
-										弃
+									class="flex items-start gap-2.5 overflow-x-auto pt-2 pb-1.5"
+									:class="
+										handLocked ? 'hand-locked-cards' : ''
+									">
+									<div
+										v-for="id in game.hand"
+										:key="id"
+										class="relative shrink-0">
+										<MCard
+											:card-id="id"
+											:width="handWidth"
+											:interactable="true"
+											:dim="
+												(game.phase !== 'ready' &&
+													isPlayableKind(cardOf(id)) &&
+													!game.canPlayCard(id)) ||
+												handLocked
+											"
+											:selected="
+												!handLocked &&
+												game.phase !== 'ready' &&
+												picked?.kind === 'hand' &&
+												picked.cardId === id
+											"
+											:glow="
+												handLocked
+													? 'none'
+													: game.phase === 'ready'
+														? isReadyDiscard(id)
+															? 'red'
+															: 'none'
+														: picked?.kind ===
+																	'hand' &&
+															  picked.cardId ===
+																	id
+															? 'gold'
+															: 'none'
+											"
+											@click="selectHand(id)" />
+										<!-- 重整阶段：已标记弃掉重抽的角标 -->
+										<span
+											v-if="
+												game.phase === 'ready' &&
+												isReadyDiscard(id)
+											"
+											class="pointer-events-none absolute -top-1.5 -left-1.5 z-10 rounded-full border border-rose-200/60 bg-rose-500 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-none font-semibold text-white shadow-[0_2px_8px_rgba(244,63,94,0.55)]">
+											弃
+										</span>
+									</div>
+								</div>
+								<!-- 选择玩家 / 目标期间：斜纹流动遮罩 + 扫光 + 锁定标签 -->
+								<div
+									v-if="handLocked"
+									class="hand-lock-veil"
+									aria-hidden="true">
+									<span class="hand-lock-sheen" />
+									<span class="hand-lock-tag">
+										<svg
+											viewBox="0 0 24 24"
+											class="h-3.5 w-3.5 shrink-0"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="2.2"
+											stroke-linecap="round"
+											stroke-linejoin="round">
+											<rect
+												x="4"
+												y="11"
+												width="16"
+												height="10"
+												rx="2" />
+											<path d="M8 11V7a4 4 0 0 1 8 0v4" />
+										</svg>
+										请先在牌桌选择目标
 									</span>
 								</div>
 							</div>
@@ -2001,12 +2254,16 @@ onBeforeUnmount(() => {
 						<MPlayerZone
 							v-if="isDesktop"
 							:picked="picked"
+							:pick-keys="boardPick ? boardPick.options.map((o) => o.key) : []"
+							:pick-label="pickLabel"
+							:multi-picks="game.pendingPicks"
 							@select-hero="selectHero"
 							@select-ally="selectAlly"
 							@select-upgrade="selectUpgrade"
 							@select-support="selectSupport"
 							@select-status="selectStatus"
 							@select-obligation="selectObligation"
+							@pick="choosePick"
 							@pay="openPay" />
 					</section>
 
@@ -2142,8 +2399,13 @@ onBeforeUnmount(() => {
 
 		<!-- ============================== 选择攻击 / 化解目标弹窗 ============================== -->
 		<div
-			v-if="game.pendingTarget && !game.replayMode"
-			class="fixed inset-0 z-[65] grid place-items-center bg-ink-950/85 p-4 backdrop-blur-md">
+			v-if="
+				game.pendingTarget &&
+				!game.replayMode &&
+				game.pendingTarget.presentation !== 'board'
+			"
+			class="fixed inset-0 z-[65] grid place-items-center bg-ink-950/85 p-4 backdrop-blur-md"
+			@click.self="cancelTargetSelection">
 			<div
 				class="w-full rounded-3xl border border-brass-300/40 bg-gradient-to-b from-brass-300/[0.12] to-ink-900 p-5 shadow-2xl"
 				:class="pendingTargetCardId ? 'max-w-lg' : 'max-w-md'">
@@ -2177,8 +2439,17 @@ onBeforeUnmount(() => {
 						:key="opt.key"
 						type="button"
 						:disabled="opt.disabled"
-						class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-left transition hover:border-brass-300/55 hover:bg-brass-300/10 disabled:cursor-not-allowed disabled:border-white/5 disabled:opacity-40 disabled:hover:border-white/5 disabled:hover:bg-white/[0.04]"
-						@click="game.chooseTarget(opt.key)">
+						class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition disabled:cursor-not-allowed disabled:border-white/5 disabled:opacity-40 disabled:hover:border-white/5 disabled:hover:bg-white/[0.04]"
+						:class="
+							game.pendingTarget.multi && isMultiPicked(opt.key)
+								? 'border-brass-300/75 bg-brass-300/15'
+								: 'border-white/12 bg-white/[0.04] hover:border-brass-300/55 hover:bg-brass-300/10'
+						"
+						@click="
+							game.pendingTarget.multi
+								? game.togglePick(opt.key)
+								: game.chooseTarget(opt.key)
+						">
 						<MCard
 							v-if="opt.cardId"
 							:card-id="opt.cardId"
@@ -2197,6 +2468,48 @@ onBeforeUnmount(() => {
 								{{ opt.detail }}
 							</span>
 						</span>
+						<span
+							v-if="game.pendingTarget.multi && isMultiPicked(opt.key)"
+							class="shrink-0 rounded-full border border-brass-300/60 bg-brass-300/15 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-brass-100">
+							已选
+						</span>
+					</button>
+				</div>
+				<p
+					v-if="game.pickError"
+					class="mt-2 text-[calc(13px*var(--ui-fs))] text-rose-300">
+					{{ game.pickError }}
+				</p>
+				<div
+					v-if="game.pendingTarget.multi"
+					class="mt-3 flex items-center justify-end gap-2">
+					<span
+						class="mr-auto text-[calc(13px*var(--ui-fs))] text-bone/50">
+						已选 {{ game.pendingPicks.length }} 项
+					</span>
+					<button
+						v-if="game.pendingTarget.cancellable"
+						type="button"
+						class="action-btn shrink-0"
+						@click="cancelTargetSelection">
+						取消
+					</button>
+					<button
+						type="button"
+						class="action-btn-gold shrink-0"
+						@click="game.confirmMultiPick()">
+						确认（{{ game.pendingPicks.length }}）
+					</button>
+				</div>
+				<div
+					v-else-if="game.pendingTarget.cancellable"
+					class="mt-3 flex justify-end">
+					<button
+						type="button"
+						class="action-btn shrink-0"
+						aria-label="取消选择（放弃本次打出）"
+						@click="cancelTargetSelection">
+						取消
 					</button>
 				</div>
 			</div>
@@ -2255,6 +2568,7 @@ onBeforeUnmount(() => {
 						</p>
 					</div>
 					<button
+						v-if="!payReq.hideCancel"
 						type="button"
 						class="pay-cancel action-btn shrink-0"
 						@click="cancelPay">
@@ -2522,6 +2836,68 @@ onBeforeUnmount(() => {
 			@setup="exitToSetup"
 			@home="exitToHome" />
 
+		<!-- 多选确认条（牌桌点选多目标后确认，如人多势众） -->
+		<div
+			v-if="multiPick && !game.replayMode"
+			class="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex justify-center px-3">
+			<div
+				class="pointer-events-auto flex w-full max-w-xl flex-col gap-2 rounded-2xl border border-brass-300/40 bg-ink-950/95 px-4 py-3 shadow-2xl">
+				<div class="flex items-start justify-between gap-3">
+					<div class="min-w-0">
+						<p class="eyebrow text-brass-300/75">
+							{{ multiPick.eyebrow ?? '选择目标' }}
+						</p>
+						<h3
+							class="mt-1 text-[calc(18px*var(--ui-fs))] font-semibold text-bone">
+							{{ multiPick.title }}
+						</h3>
+						<p
+							v-if="multiPick.hint"
+							class="mt-1 text-[calc(13px*var(--ui-fs))] leading-5 text-bone/55">
+							{{ multiPick.hint }}
+						</p>
+					</div>
+					<span
+						class="shrink-0 rounded-full border border-brass-300/45 bg-brass-300/10 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-brass-100">
+						已选 {{ game.pendingPicks.length }}
+					</span>
+				</div>
+				<div
+					v-if="game.pendingPicks.length"
+					class="flex flex-wrap gap-1.5">
+					<span
+						v-for="key in game.pendingPicks"
+						:key="`mp-${key}`"
+						class="rounded-full border border-brass-300/40 bg-brass-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-brass-100">
+						{{
+							multiPick.options.find((o) => o.key === key)?.label ??
+							key
+						}}
+					</span>
+				</div>
+				<p
+					v-if="game.pickError"
+					class="text-[calc(13px*var(--ui-fs))] text-rose-300">
+					{{ game.pickError }}
+				</p>
+				<div class="flex items-center justify-end gap-2">
+					<button
+						v-if="multiPick.cancellable"
+						type="button"
+						class="action-btn shrink-0"
+						@click="cancelTargetSelection">
+						取消
+					</button>
+					<button
+						type="button"
+						class="action-btn-gold shrink-0"
+						@click="game.confirmMultiPick()">
+						确认（{{ game.pendingPicks.length }}）
+					</button>
+				</div>
+			</div>
+		</div>
+
 		<!-- 回放控制条 -->
 		<ReplayBar
 			v-if="game.replayMode"
@@ -2544,6 +2920,9 @@ onBeforeUnmount(() => {
 
 		<!-- 翻开遭遇牌确认弹层 -->
 		<MRevealModal />
+
+		<!-- 查看牌库顶选牌弹层（钢铁侠第二身份「未来学家」） -->
+		<MTopPickModal />
 	</div>
 </template>
 
@@ -2719,40 +3098,141 @@ onBeforeUnmount(() => {
 	box-shadow: none;
 	cursor: not-allowed;
 }
-.target-btn {
-	position: absolute;
-	z-index: 20;
-	bottom: -0.55rem;
-	left: 50%;
-	transform: translateX(-50%);
+
+/* 选择玩家 / 目标期间：手牌区锁定特效 */
+.hand-locked {
+	border-color: rgb(238 208 143 / 0.42);
+	animation: hand-lock-glow 1.7s ease-in-out infinite;
+}
+@keyframes hand-lock-glow {
+	0%,
+	100% {
+		box-shadow:
+			0 0 0 1px rgb(238 208 143 / 0.06),
+			0 0 20px -10px rgb(238 208 143 / 0.35);
+	}
+	50% {
+		box-shadow:
+			0 0 0 1px rgb(238 208 143 / 0.26),
+			0 0 28px -8px rgb(238 208 143 / 0.6);
+	}
+}
+.hand-lock-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
 	border-radius: 9999px;
-	padding: 0.2rem 0.6rem;
-	font-size: calc(10.5px * var(--ui-fs));
-	font-weight: 600;
+	border: 1px solid rgb(238 208 143 / 0.45);
+	background: linear-gradient(
+		90deg,
+		rgb(238 208 143 / 0.16),
+		rgb(238 208 143 / 0.04),
+		rgb(238 208 143 / 0.16)
+	);
+	background-size: 200% 100%;
+	animation: hand-lock-flow 2.4s linear infinite;
+	padding: 0.12rem 0.6rem;
+	font-size: calc(12px * var(--ui-fs));
+	line-height: 1.5;
+	color: #fbf3dc;
 	white-space: nowrap;
-	color: #fff;
-	cursor: pointer;
-	box-shadow: 0 10px 22px -10px rgb(0 0 0 / 0.85);
+}
+.hand-lock-dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 9999px;
+	background: #f2d08f;
+	box-shadow: 0 0 8px #f2d08f;
+	animation: hand-lock-pulse 1.15s ease-in-out infinite;
+}
+@keyframes hand-lock-flow {
+	from {
+		background-position: 200% 0;
+	}
+	to {
+		background-position: -200% 0;
+	}
+}
+@keyframes hand-lock-pulse {
+	0%,
+	100% {
+		opacity: 0.35;
+		transform: scale(0.82);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1.18);
+	}
+}
+.hand-locked-cards {
+	filter: saturate(0.35) brightness(0.7);
+	opacity: 0.78;
 	transition:
-		filter 0.2s,
-		transform 0.2s;
+		filter 0.25s,
+		opacity 0.25s;
 }
-.target-btn:hover {
-	filter: brightness(1.1);
-	transform: translateX(-50%) translateY(-1px);
+.hand-lock-veil {
+	pointer-events: none;
+	position: absolute;
+	inset: 0.3rem 0 0.2rem;
+	z-index: 20;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	overflow: hidden;
+	border-radius: 0.9rem;
+	border: 1px dashed rgb(238 208 143 / 0.42);
+	background: repeating-linear-gradient(
+		-45deg,
+		rgb(238 208 143 / 0.07) 0 10px,
+		transparent 10px 20px
+	);
+	animation: hand-lock-stripes 1.5s linear infinite;
 }
-.target-btn-sm {
-	font-size: calc(9.5px * var(--ui-fs));
-	padding: 0.15rem 0.45rem;
-	bottom: -0.5rem;
+@keyframes hand-lock-stripes {
+	from {
+		background-position: 0 0;
+	}
+	to {
+		background-position: 28px 0;
+	}
 }
-.target-btn-red {
-	border: 1px solid rgb(253 164 175 / 0.55);
-	background: linear-gradient(180deg, #f43f5e, #be123c);
+.hand-lock-sheen {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		105deg,
+		transparent 35%,
+		rgb(251 243 220 / 0.2) 50%,
+		transparent 65%
+	);
+	transform: translateX(-100%);
+	animation: hand-lock-sweep 1.9s ease-in-out infinite;
 }
-.target-btn-gold {
-	border: 1px solid rgb(251 243 220 / 0.6);
-	background: linear-gradient(180deg, #dcb56b, #a97c36);
-	color: #17110a;
+@keyframes hand-lock-sweep {
+	0% {
+		transform: translateX(-100%);
+	}
+	60%,
+	100% {
+		transform: translateX(100%);
+	}
+}
+.hand-lock-tag {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	border-radius: 9999px;
+	border: 1px solid rgb(238 208 143 / 0.55);
+	background: rgb(12 10 8 / 0.74);
+	backdrop-filter: blur(4px);
+	padding: 0.28rem 0.85rem;
+	font-size: calc(12.5px * var(--ui-fs));
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	color: #fbf3dc;
+	white-space: nowrap;
+	box-shadow: 0 12px 26px -14px rgb(0 0 0 / 0.9);
 }
 </style>

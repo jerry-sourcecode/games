@@ -18,6 +18,7 @@ import { TASKS } from "./data/cards";
 import { damageOf } from "./game/engine";
 import { diceRolling } from "./data/diceTable";
 import DiceTable from "./component/dice-table.vue";
+import StrongLogModal from "./component/strong-log-modal.vue";
 import HeroSummary from "./component/hero-summary.vue";
 import DiceTray from "./component/dice-tray.vue";
 import ZoomBadge from "./component/zoom-badge.vue";
@@ -35,6 +36,8 @@ const dialog = useDialog();
 
 const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
+/** 移动端战报弹层 */
+const logShow = ref(false);
 
 // 需要额外激活随从 / 仆从时弹一条提醒
 watch(
@@ -528,6 +531,13 @@ function confirmUseItem(index: number) {
 					>
 					<span v-if="game.endgame" class="text-amber-300">终局</span>
 					<div class="ml-auto flex items-center gap-1.5">
+						<button
+							type="button"
+							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none lg:hidden"
+							title="查看本局战报"
+							@click="logShow = true">
+							战报
+						</button>
 						<span
 							v-if="game.savedInfo && !replayMode"
 							class="text-[calc(14px*var(--ui-fs))] text-white/25"
@@ -1586,7 +1596,8 @@ function confirmUseItem(index: number) {
 			</template>
 		</div>
 
-		<DiceTable v-if="started && !replayMode" />
+		<DiceTable v-if="started" />
+		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log" reversed />
 
 		<GameExitDialog
 			:show="exitShow && !replayMode"

@@ -7,13 +7,11 @@
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { cardImage } from "../data/cards";
 import { cardOf } from "../game/store";
+import { isSidewaysScheme } from "./orientation";
 import { closeZoom, zoomCardId } from "./zoom";
 
 const card = computed(() => (zoomCardId.value ? cardOf(zoomCardId.value) : null));
-const isRotated = computed(() => {
-	const id = zoomCardId.value ?? "";
-	return id.includes("main_scheme") || id.includes("side_scheme");
-});
+const isRotated = computed(() => isSidewaysScheme(zoomCardId.value ?? ""));
 const isToken = computed(() => (zoomCardId.value ?? "").startsWith("token-"));
 const visible = computed(() => !!zoomCardId.value && !!card.value && !isToken.value);
 

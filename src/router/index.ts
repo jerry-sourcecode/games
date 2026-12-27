@@ -50,6 +50,11 @@ const router = createRouter({
             component: () => import('@/views/IronHelmView.vue'),
         },
         {
+            path: '/resist',
+            name: 'resist',
+            component: () => import('@/views/ResistView.vue'),
+        },
+        {
             path: '/marvel',
             name: 'marvel',
             component: () => import('@/views/MarvelView.vue'),

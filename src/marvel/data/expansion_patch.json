@@ -1,0 +1,4569 @@
+{
+ "a-mess-of-things-minion-scorpion": {
+  "boost": 2
+ },
+ "a-mess-of-things-side-scheme-a-mess-of-things": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "a-mess-of-things-treachery-tail-sweep": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-attachment-ball-and-chain": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-environment-abandoned-facility": {
+  "traits": [
+   "金属"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-environment-dense-forest": {
+  "traits": [
+   "木"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-environment-rocky-outcrop": {
+  "traits": [
+   "岩石"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-environment-snowy-hillside": {
+  "traits": [
+   "冰"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-main-scheme-none-shall-pass": {
+  "schemeValue": 12
+ },
+ "absorbing-man-main-scheme-none-shall-pass-2": {
+  "schemeValue": 12
+ },
+ "absorbing-man-side-scheme-avalanche": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "absorbing-man-side-scheme-super-absorbing-power": {
+  "schemeValue": 3,
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-treachery-icy-grip": {
+  "boost": 3,
+  "boostStar": true
+ },
+ "absorbing-man-treachery-omni-morph-duplication": {
+  "boost": 1
+ },
+ "absorbing-man-treachery-piercing-thorns": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "absorbing-man-treachery-stall-tactics": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "absorbing-man-treachery-steel-kick": {
+  "boost": 2
+ },
+ "absorbing-man-treachery-swinging-stone": {
+  "boost": 1
+ },
+ "absorbing-man-villain-absorbing-man": {
+  "traits": [
+   "凶蛮罪犯"
+  ]
+ },
+ "anachronauts-minion-apocryphus": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "anachronauts-minion-deathunt-9000": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "anachronauts-minion-sir-raston": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "anachronauts-minion-terminatrix": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "anachronauts-minion-wildrun": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "anachronauts-side-scheme-the-anachronauts": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "anachronauts-treachery-kangs-chosen": {
+  "boost": 2
+ },
+ "ant-ally-ant-man": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "ant-ally-giant-man": {
+  "traits": [
+   "复仇者",
+   "巨大"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 5
+ },
+ "ant-ally-ronin": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "ant-ally-stinger": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "ant-ally-wasp": {
+  "traits": [
+   "飞行",
+   "复仇者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 3
+ },
+ "ant-alter-ego-scott-lang": {
+  "traits": [
+   "平民"
+  ],
+  "recover": 3
+ },
+ "ant-event-assess-the-situation": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "ant-event-call-for-aid": {
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "ant-event-first-aid": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "ant-event-giant-stomp": {
+  "traits": [
+   "攻击",
+   "巨大"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "ant-event-hive-mind": {
+  "traits": [
+   "化解",
+   "微小"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "ant-event-lay-down-the-law": {
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "ant-event-moment-of-triumph": {
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "ant-event-moxie": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "ant-event-muster-courage": {
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "ant-event-resize": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "ant-event-swarm-tactics": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "ant-hero-ant-man": {
+  "traits": [
+   "复仇者",
+   "微小"
+  ]
+ },
+ "ant-hero-ant-man-2": {
+  "traits": [
+   "复仇者",
+   "巨大"
+  ]
+ },
+ "ant-nemesis-attachment-size-increase": {
+  "boost": 1
+ },
+ "ant-nemesis-minion-yellowjacket": {
+  "boost": 2
+ },
+ "ant-nemesis-side-scheme-tech-theft": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "ant-nemesis-treachery-yellowjackets-plan": {
+  "boost": 1
+ },
+ "ant-obligation-care-for-cassie": {
+  "boost": 2
+ },
+ "ant-resource-pym-particles": {
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ]
+ },
+ "ant-resource-strength": {
+  "aspect": "basic",
+  "resources": [
+   "wild"
+  ]
+ },
+ "ant-support-army-of-ants": {
+  "traits": [
+   "蚂蚁",
+   "微小"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "ant-support-team-building-exercise": {
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "ant-upgrade-ant-mans-helmet": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "ant-upgrade-giant-strength": {
+  "traits": [
+   "状况",
+   "巨大"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "ant-upgrade-power-gloves": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "ant-upgrade-reinforced-suit": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "ant-upgrade-wrist-gauntlets": {
+  "traits": [
+   "物品",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "bkw-ally-agent-coulson": {
+  "traits": [
+   "神盾局",
+   "间谍"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "bkw-ally-quake": {
+  "traits": [
+   "复仇者",
+   "神盾局"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "bkw-event-stealth-strike": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "bkw-support-quincarrier": {
+  "traits": [
+   "复仇者",
+   "载具"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "bkw-upgrade-counterattack": {
+  "traits": [
+   "准备",
+   "战术"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "bkw-upgrade-counterintelligence": {
+  "traits": [
+   "准备",
+   "技能"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "bkw-upgrade-defensive-stance": {
+  "traits": [
+   "准备",
+   "战术"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "bkw-upgrade-espionage": {
+  "traits": [
+   "准备",
+   "技能"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "bkw-upgrade-rapid-response": {
+  "traits": [
+   "准备",
+   "战术"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "bkw-upgrade-spycraft": {
+  "traits": [
+   "准备",
+   "技能"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "bkw-upgrade-target-acquired": {
+  "traits": [
+   "准备",
+   "技能"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "black-widow-ally-winter-soldier": {
+  "traits": [
+   "复仇者",
+   "间谍"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "black-widow-alter-ego-natasha-romanoff": {
+  "traits": [
+   "神盾局",
+   "间谍"
+  ],
+  "recover": 3
+ },
+ "black-widow-event-covert-ops": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "black-widow-event-dance-of-death": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "black-widow-hero-black-widow": {
+  "traits": [
+   "复仇者",
+   "间谍"
+  ]
+ },
+ "black-widow-nemesis-minion-hydra-mercenary": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1
+ },
+ "black-widow-nemesis-minion-taskmaster": {
+  "traits": [
+   "九头蛇",
+   "精英"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "black-widow-nemesis-side-scheme-killer-for-hire": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "black-widow-nemesis-treachery-deadly-shot": {
+  "boost": 1
+ },
+ "black-widow-obligation-burn-notice": {
+  "boost": 2
+ },
+ "black-widow-support-safe-house-29": {
+  "traits": [
+   "地点",
+   "神盾局"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "black-widow-upgrade-attacrobatics": {
+  "traits": [
+   "攻击",
+   "准备",
+   "技能"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "black-widow-upgrade-black-widows-gauntlet": {
+  "traits": [
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "black-widow-upgrade-grappling-hook": {
+  "traits": [
+   "准备",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "black-widow-upgrade-synth-suit": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "black-widow-upgrade-widows-bite": {
+  "traits": [
+   "准备",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "bulldozer-attachment-bulldozers-helmet": {
+  "traits": [
+   "护甲"
+  ],
+  "boost": 3
+ },
+ "bulldozer-attachment-held-hostage": {
+  "traits": [
+   "状况"
+  ],
+  "boost": 2
+ },
+ "bulldozer-side-scheme-clear-the-road": {
+  "schemeValue": 4,
+  "boost": null
+ },
+ "bulldozer-treachery-bull-rush": {
+  "boost": 1
+ },
+ "bulldozer-treachery-headbutt": {
+  "boost": 1
+ },
+ "bulldozer-treachery-leading-the-charge": {
+  "boost": 2
+ },
+ "cap-ally-falcon": {
+  "traits": [
+   "飞行",
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "cap-ally-squirrel-girl": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "cap-event-avengers-assemble": {
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 4
+ },
+ "cap-event-strength-in-numbers": {
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "cap-support-avengers-tower": {
+  "traits": [
+   "复仇者",
+   "地点"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "cap-support-quinjet": {
+  "traits": [
+   "复仇者",
+   "载具"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "cap-upgrade-honorary-avenger": {
+  "traits": [
+   "称号"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "captain-america-ally-agent-13": {
+  "traits": [
+   "神盾局"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "captain-america-alter-ego-steve-rogers": {
+  "traits": [
+   "神盾局",
+   "士兵"
+  ],
+  "recover": 3
+ },
+ "captain-america-event-fearless-determination": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "captain-america-event-heroic-strike": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "captain-america-event-shield-block": {
+  "traits": [
+   "防御"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "captain-america-event-shield-toss": {
+  "traits": [
+   "攻击",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "captain-america-hero-captain-america": {
+  "traits": [
+   "复仇者",
+   "士兵"
+  ]
+ },
+ "captain-america-nemesis-minion-baron-zemo": {
+  "traits": [
+   "九头蛇",
+   "精英"
+  ],
+  "boost": 2
+ },
+ "captain-america-nemesis-minion-hydra-soldier": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1
+ },
+ "captain-america-nemesis-side-scheme-hit-squad": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "captain-america-nemesis-treachery-hail-hydra": {
+  "boost": null
+ },
+ "captain-america-obligation-man-out-of-time": {
+  "boost": 2
+ },
+ "captain-america-support-steves-apartment": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "captain-america-upgrade-captain-americas-helmet": {
+  "traits": [
+   "护甲"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "captain-america-upgrade-captain-americas-shield": {
+  "traits": [
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 1
+ },
+ "captain-america-upgrade-super-soldier-serum": {
+  "traits": [
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "core-event-chase-them-down": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "crossbones-attachment-crossbones-armor": {
+  "traits": [
+   "护甲"
+  ],
+  "boost": 3
+ },
+ "crossbones-attachment-crossbones-machine-gun": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 3
+ },
+ "crossbones-main-scheme-attack-on-mount-athena": {
+  "schemeValue": 3
+ },
+ "crossbones-main-scheme-attack-on-mount-athena-2": {
+  "schemeValue": 3
+ },
+ "crossbones-main-scheme-attack-on-mount-athena-3": {
+  "schemeValue": 3
+ },
+ "crossbones-main-scheme-the-infinity-stone": {
+  "schemeValue": 6
+ },
+ "crossbones-main-scheme-the-infinity-stone-2": {
+  "schemeValue": 6
+ },
+ "crossbones-main-scheme-the-infinity-stone-3": {
+  "schemeValue": 6
+ },
+ "crossbones-minion-hydra-bomber": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1
+ },
+ "crossbones-side-scheme-cornered-staff": {
+  "schemeValue": 3,
+  "boost": 2
+ },
+ "crossbones-side-scheme-crossbones-assault": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "crossbones-treachery-full-auto": {
+  "boost": 2
+ },
+ "crossbones-treachery-hard-as-nails": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "crossbones-treachery-raid-the-armory": {
+  "boost": 1
+ },
+ "crossbones-villain-crossbones": {
+  "traits": [
+   "九头蛇",
+   "雇佣兵"
+  ]
+ },
+ "doctor-strange-ally-wong": {
+  "traits": [
+   "神秘"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 3
+ },
+ "doctor-strange-alter-ego-stephen-strange": {
+  "traits": [
+   "神秘"
+  ],
+  "recover": 3
+ },
+ "doctor-strange-event-astral-projection": {
+  "traits": [
+   "法术",
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "doctor-strange-event-magic-blast": {
+  "traits": [
+   "攻击",
+   "法术"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "doctor-strange-event-master-of-the-mystic-arts": {
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "doctor-strange-event-mystical-studies": {
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "doctor-strange-event-protective-ward": {
+  "traits": [
+   "法术"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "doctor-strange-hero-doctor-strange": {
+  "traits": [
+   "复仇者",
+   "神秘"
+  ]
+ },
+ "doctor-strange-invocation-deck-event-crimson-bands-of-cyttorak": {
+  "traits": [
+   "咒术"
+  ],
+  "aspect": "hero",
+  "cost": 2
+ },
+ "doctor-strange-invocation-deck-event-images-of-ikonn": {
+  "traits": [
+   "咒术"
+  ],
+  "aspect": "hero",
+  "cost": 1
+ },
+ "doctor-strange-invocation-deck-event-seven-rings-of-raggadorr": {
+  "traits": [
+   "咒术"
+  ],
+  "aspect": "hero",
+  "cost": 1
+ },
+ "doctor-strange-invocation-deck-event-vapors-of-valtorr": {
+  "traits": [
+   "咒术"
+  ],
+  "aspect": "hero",
+  "cost": 0
+ },
+ "doctor-strange-invocation-deck-event-winds-of-watoomb": {
+  "traits": [
+   "咒术"
+  ],
+  "aspect": "hero",
+  "cost": 0
+ },
+ "doctor-strange-nemesis-attachment-counterspell": {
+  "traits": [
+   "状况",
+   "法术"
+  ],
+  "boost": 1
+ },
+ "doctor-strange-nemesis-minion-baron-mordo": {
+  "traits": [
+   "精英",
+   "神秘"
+  ],
+  "boost": 2
+ },
+ "doctor-strange-nemesis-side-scheme-open-the-dark-dimension": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "doctor-strange-nemesis-treachery-thoughtcasting": {
+  "boost": 1
+ },
+ "doctor-strange-obligation-physical-toll": {
+  "boost": 2
+ },
+ "doctor-strange-support-sanctum-sanctorum": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "doctor-strange-upgrade-cloak-of-levitation": {
+  "traits": [
+   "神器",
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "doctor-strange-upgrade-magical-enhancements": {
+  "traits": [
+   "状况",
+   "法术"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "doctor-strange-upgrade-the-eye-of-agamotto": {
+  "traits": [
+   "神器",
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "drs-ally-brother-voodoo": {
+  "traits": [
+   "复仇者",
+   "神秘"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "drs-ally-clea": {
+  "traits": [
+   "神秘"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "drs-ally-iron-fist": {
+  "traits": [
+   "捍卫者"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "drs-ally-iron-man": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "drs-event-desperate-defense": {
+  "traits": [
+   "防御"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "drs-event-foiled": {
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "drs-event-momentum-shift": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "drs-event-skilled-strike": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "drs-event-warning": {
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "drs-support-the-night-nurse": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "drs-upgrade-the-sorcerer-supreme": {
+  "traits": [
+   "称号"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "drs-upgrade-unflappable": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "exp-kang-villain-kang-rama-tut": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "exp-kang-villain-kang-the-conqueror": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "expcamp-obligation-anti-hero-propaganda": {
+  "boost": null
+ },
+ "expcamp-obligation-martial-law": {
+  "boost": null
+ },
+ "expcamp-obligation-medical-emergency": {
+  "boost": null
+ },
+ "expcamp-obligation-zolas-algorithm": {
+  "boost": null
+ },
+ "exper-weapon-attachment-energy-shield": {
+  "traits": [
+   "实验体",
+   "武器"
+  ],
+  "boost": 2
+ },
+ "exper-weapon-attachment-exo-suit": {
+  "traits": [
+   "实验体",
+   "武器"
+  ],
+  "boost": 2
+ },
+ "exper-weapon-attachment-laser-rifle": {
+  "traits": [
+   "实验体",
+   "武器"
+  ],
+  "boost": 2
+ },
+ "exper-weapon-attachment-power-gauntlets": {
+  "traits": [
+   "实验体",
+   "武器"
+  ],
+  "boost": 2
+ },
+ "gam-ally-angela": {
+  "traits": [
+   "阿斯加德",
+   "守护者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "gam-ally-drax": {
+  "traits": [
+   "守护者"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "gam-ally-nebula": {
+  "traits": [
+   "守护者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 2
+ },
+ "gam-alter-ego-gamora": {
+  "traits": [
+   "亡命徒"
+  ],
+  "recover": 3
+ },
+ "gam-event-acrobatic-move": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "gam-event-clobber": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "gam-event-crosscounter": {
+  "traits": [
+   "攻击",
+   "防御",
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "gam-event-decisive-blow": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "gam-event-first-hit": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "gam-event-forward-momentum": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "gam-event-hit-and-run": {
+  "traits": [
+   "攻击",
+   "化解"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "gam-event-pivotal-moment": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "gam-event-plan-of-attack": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "gam-event-set-the-pace": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "gam-event-set-the-pace-2": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "gam-event-true-grit": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "gam-hero-gamora": {
+  "traits": [
+   "守护者"
+  ]
+ },
+ "gam-nemesis-attachment-in-a-bind": {
+  "boost": 1
+ },
+ "gam-nemesis-minion-nebula": {
+  "traits": [
+   "精英",
+   "恶棍"
+  ],
+  "boost": 3
+ },
+ "gam-nemesis-side-scheme-sibling-rivalry": {
+  "schemeValue": 4,
+  "boost": 3
+ },
+ "gam-nemesis-treachery-waylay": {
+  "boost": 2
+ },
+ "gam-obligation-unfulfilled-destiny": {
+  "boost": 2
+ },
+ "gam-support-conditioning-room": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "gam-upgrade-comms-implant": {
+  "traits": [
+   "物品",
+   "科技"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "gam-upgrade-gamoras-sword": {
+  "traits": [
+   "武器"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "gam-upgrade-godslayer": {
+  "traits": [
+   "武器"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "gam-upgrade-keen-instincts": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "goblin-gimmicks-treachery-intimidation": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "goblin-gimmicks-treachery-regenerative-healing": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "hawkeye-ally-mockingbird": {
+  "traits": [
+   "复仇者",
+   "神盾局"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 3
+ },
+ "hawkeye-alter-ego-clint-barton": {
+  "traits": [
+   "神盾局"
+  ],
+  "recover": 3
+ },
+ "hawkeye-event-cable-arrow": {
+  "traits": [
+   "箭矢",
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "hawkeye-event-electric-arrow": {
+  "traits": [
+   "箭矢",
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "hawkeye-event-explosive-arrow": {
+  "traits": [
+   "箭矢"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "hawkeye-event-sonic-arrow": {
+  "traits": [
+   "箭矢",
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "hawkeye-event-vibranium-arrow": {
+  "traits": [
+   "箭矢",
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "hawkeye-hero-hawkeye": {
+  "traits": [
+   "复仇者"
+  ]
+ },
+ "hawkeye-nemesis-attachment-crossfires-rifle": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 2
+ },
+ "hawkeye-nemesis-minion-crossfire": {
+  "traits": [
+   "雇佣兵"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "hawkeye-nemesis-side-scheme-marked-for-death": {
+  "schemeValue": 5,
+  "boost": 3
+ },
+ "hawkeye-nemesis-treachery-sniper-shot": {
+  "boost": 1
+ },
+ "hawkeye-obligation-criminal-past": {
+  "boost": 2
+ },
+ "hawkeye-upgrade-expert-marksman": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 1
+ },
+ "hawkeye-upgrade-hawkeyes-bow": {
+  "traits": [
+   "武器"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "hawkeye-upgrade-hawkeyes-quiver": {
+  "traits": [
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "hlk-ally-brawn": {
+  "traits": [
+   "勇士",
+   "伽马"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "hlk-ally-sentry": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 4
+ },
+ "hlk-ally-she-hulk": {
+  "traits": [
+   "复仇者",
+   "伽马"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "hlk-event-drop-kick": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hlk-event-inspiring-presence": {
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "hlk-event-to-the-rescue": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "hlk-event-toe-to-toe": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "hlk-event-youll-pay-for-that": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "hlk-support-beat-cop": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hlk-upgrade-electrostatic-armor": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "hlk-upgrade-martial-prowess": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "hlk-upgrade-resourceful": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "wild"
+  ],
+  "cost": 1
+ },
+ "hulk-alter-ego-bruce-banner": {
+  "traits": [
+   "天才",
+   "科学家"
+  ],
+  "recover": 4
+ },
+ "hulk-event-crushing-blow": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "hulk-event-hulk-smash": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hulk-event-sub-orbital-leap": {
+  "traits": [
+   "超能力",
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hulk-event-thunderclap": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hulk-event-unstoppable-force": {
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "hulk-hero-hulk": {
+  "traits": [
+   "复仇者",
+   "伽马"
+  ]
+ },
+ "hulk-nemesis-minion-abomination": {
+  "traits": [
+   "精英",
+   "伽马"
+  ],
+  "boost": 3
+ },
+ "hulk-nemesis-side-scheme-total-destruction": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "hulk-nemesis-treachery-clash-of-the-titans": {
+  "boost": 3
+ },
+ "hulk-obligation-inner-demons": {
+  "boost": 3
+ },
+ "hulk-resource-limitless-strength": {
+  "aspect": "hero",
+  "resources": [
+   "physical",
+   "physical",
+   "physical"
+  ]
+ },
+ "hulk-support-banners-laboratory": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "hulk-upgrade-boundless-rage": {
+  "traits": [
+   "状况",
+   "伽马"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "hulk-upgrade-immovable-object": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "hydra-assault-minion-hydra-flame-soldier": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "hydra-assault-minion-hydra-jet-trooper": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "hydra-assault-treachery-hail-hydra": {
+  "boost": 2
+ },
+ "hydra-camp-upgrade-adrenal-stims": {
+  "traits": [
+   "科技"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "hydra-camp-upgrade-emergency-teleporter": {
+  "traits": [
+   "科技"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "hydra-camp-upgrade-improved-attack-upgrade": {
+  "traits": [
+   "状况"
+  ],
+  "permanent": true
+ },
+ "hydra-camp-upgrade-improved-defense-upgrade": {
+  "traits": [
+   "状况"
+  ],
+  "permanent": true
+ },
+ "hydra-camp-upgrade-improved-recovery-upgrade": {
+  "traits": [
+   "状况"
+  ],
+  "permanent": true
+ },
+ "hydra-camp-upgrade-improved-thwart-upgrade": {
+  "traits": [
+   "状况"
+  ],
+  "permanent": true
+ },
+ "hydra-camp-upgrade-laser-cannon": {
+  "traits": [
+   "科技"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "hydra-camp-upgrade-tactical-scanner": {
+  "traits": [
+   "科技"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "hydra-patrol-minion-hydra-regular": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 2
+ },
+ "hydra-patrol-minion-hydra-soldier": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1
+ },
+ "hydra-patrol-side-scheme-hydra-patrol": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "jj-upgrade-entrapment": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "kang-attachment-frozen-in-time": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "kang-attachment-future-weapon": {
+  "traits": [
+   "科技",
+   "武器"
+  ],
+  "boost": 2
+ },
+ "kang-attachment-temporal-shield": {
+  "traits": [
+   "科技"
+  ],
+  "boost": 1
+ },
+ "kang-main-scheme-inexorable-fate": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-inexorable-fate-2": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-kangs-wrath": {
+  "schemeValue": 10
+ },
+ "kang-main-scheme-kangs-wrath-2": {
+  "schemeValue": 10
+ },
+ "kang-main-scheme-the-chronopolis": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-the-chronopolis-2": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-the-present-future-war": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-the-present-future-war-2": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-the-realm-of-rama-tut": {
+  "schemeValue": 9
+ },
+ "kang-main-scheme-the-realm-of-rama-tut-2": {
+  "schemeValue": 9
+ },
+ "kang-minion-macrobots": {
+  "traits": [
+   "机器人",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "kang-obligation-depowered": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 2
+ },
+ "kang-obligation-stolen-memories": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 2
+ },
+ "kang-obligation-time-travel-hijinks": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 2
+ },
+ "kang-obligation-weakened": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 2
+ },
+ "kang-side-scheme-corrupted-timestream": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "kang-side-scheme-kangs-dominion": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "kang-side-scheme-kangs-dominion-2": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "kang-side-scheme-rampage": {
+  "schemeValue": 4,
+  "boost": 2
+ },
+ "kang-treachery-energy-blast": {
+  "boost": 1
+ },
+ "kang-treachery-manipulated-timestream": {
+  "boost": 2
+ },
+ "kang-treachery-past-machinations": {
+  "boost": 3
+ },
+ "kang-treachery-time-travel-tactics": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "kang-villain-kang-immortus": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "kang-villain-kang-iron-lad": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "kang-villain-kang-rama-tut": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "kang-villain-kang-scarlet-centurion": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "kang-villain-kang-the-conqueror": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "kang-villain-kang-the-conqueror-2": {
+  "traits": [
+   "时空"
+  ]
+ },
+ "mot-minion-kang-master-of-time": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 2
+ },
+ "mot-minion-time-displaced-soldier": {
+  "traits": [
+   "精英",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "mot-obligation-fear-of-kang": {
+  "traits": [
+   "时空"
+  ],
+  "boost": 2
+ },
+ "mot-side-scheme-light-of-centuries-sphere": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "mot-treachery-ancient-grudge": {
+  "boost": 1
+ },
+ "ms-marvel-ally-red-dagger": {
+  "traits": [
+   "勇士"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "ms-marvel-alter-ego-kamala-khan": {
+  "traits": [
+   "异人族"
+  ],
+  "recover": 5
+ },
+ "ms-marvel-event-big-hands": {
+  "traits": [
+   "攻击",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "ms-marvel-event-sneak-by": {
+  "traits": [
+   "技能",
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "ms-marvel-event-wiggle-room": {
+  "traits": [
+   "防御",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "ms-marvel-hero-ms-marvel": {
+  "traits": [
+   "勇士",
+   "异人族"
+  ]
+ },
+ "ms-marvel-nemesis-minion-edisons-giant-robot": {
+  "traits": [
+   "机器人"
+  ],
+  "boost": 1
+ },
+ "ms-marvel-nemesis-minion-thomas-edison": {
+  "traits": [
+   "鸟类",
+   "天才"
+  ],
+  "boost": 2
+ },
+ "ms-marvel-nemesis-side-scheme-generation-why": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "ms-marvel-nemesis-treachery-harvest": {
+  "boost": null
+ },
+ "ms-marvel-obligation-home-by-dawn": {
+  "boost": 2
+ },
+ "ms-marvel-support-aamir-khan": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "ms-marvel-support-bruno-carrelli": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "ms-marvel-support-nakia-bahadir": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "ms-marvel-upgrade-biokinetic-polymer-suit": {
+  "traits": [
+   "护甲"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "ms-marvel-upgrade-embiggen": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "ms-marvel-upgrade-shrink": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "msm-ally-lockjaw": {
+  "traits": [
+   "异人族"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "msm-ally-nova": {
+  "traits": [
+   "勇士"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 4
+ },
+ "msm-event-concussive-blow": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "msm-event-melee": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "msm-upgrade-down-time": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "msm-upgrade-energy-barrier": {
+  "traits": [
+   "物品",
+   "科技"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "msm-upgrade-enhanced-reflexes": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "mts-resource-preservation": {
+  "aspect": "protection",
+  "resources": [
+   "wild"
+  ]
+ },
+ "mut-gen-resource-aggressive-energy": {
+  "aspect": "aggression",
+  "resources": [
+   "wild"
+  ]
+ },
+ "mutagen-formula-attachment-goblin-glider": {
+  "traits": [
+   "载具"
+  ],
+  "boost": 3
+ },
+ "mutagen-formula-attachment-hysteria": {
+  "traits": [
+   "状况"
+  ],
+  "boost": 1
+ },
+ "mutagen-formula-attachment-pumpkin-bombs": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 2
+ },
+ "mutagen-formula-main-scheme-mutagen-cloud": {
+  "schemeValue": 11
+ },
+ "mutagen-formula-main-scheme-unleashing-the-mutagen": {
+  "schemeValue": 7
+ },
+ "mutagen-formula-main-scheme-unleashing-the-mutagen-2": {
+  "schemeValue": 7
+ },
+ "mutagen-formula-main-scheme-unleashing-the-mutagen-3": {
+  "schemeValue": 7
+ },
+ "mutagen-formula-minion-goblin-knight": {
+  "traits": [
+   "精英",
+   "魔怪"
+  ],
+  "boost": 3,
+  "boostStar": true
+ },
+ "mutagen-formula-minion-goblin-soldier": {
+  "traits": [
+   "魔怪"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "mutagen-formula-minion-goblin-thrall": {
+  "traits": [
+   "魔怪"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "mutagen-formula-minion-monster": {
+  "traits": [
+   "精英",
+   "魔怪"
+  ],
+  "boost": 3,
+  "boostStar": true
+ },
+ "mutagen-formula-side-scheme-goblin-nation": {
+  "schemeValue": 2,
+  "boost": 1,
+  "boostStar": true
+ },
+ "mutagen-formula-side-scheme-goblin-reinforcements": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "mutagen-formula-side-scheme-overrun": {
+  "schemeValue": 1,
+  "boost": 1
+ },
+ "mutagen-formula-treachery-death-from-above": {
+  "boost": 1
+ },
+ "mutagen-formula-treachery-i-see-you": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "mutagen-formula-treachery-overconfidence": {
+  "boost": 1
+ },
+ "mutagen-formula-treachery-wicked-ambitions": {
+  "boost": 1
+ },
+ "mutagen-formula-villain-green-goblin": {
+  "traits": [
+   "拆迁组"
+  ]
+ },
+ "mutagen-formula-villain-green-goblin-2": {
+  "traits": [
+   "拆迁组"
+  ]
+ },
+ "piledriver-attachment-distracting-taunts": {
+  "boost": 1
+ },
+ "piledriver-attachment-held-hostage": {
+  "boost": 1
+ },
+ "piledriver-side-scheme-pile-it-on": {
+  "schemeValue": 3,
+  "boost": null
+ },
+ "piledriver-treachery-escape-plan": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "piledriver-treachery-get-wrecked": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "piledriver-treachery-oversized-hands": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "piledriver-treachery-pummel": {
+  "boost": 2
+ },
+ "power-drain-minion-electro": {
+  "traits": [
+   "罪犯"
+  ],
+  "boost": 3,
+  "boostStar": true
+ },
+ "power-drain-side-scheme-power-drain": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "power-drain-treachery-electromagnetic-pulse": {
+  "boost": 3,
+  "boostStar": true
+ },
+ "power-drain-treachery-lightning-bolt": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "power-drain-treachery-shock-therapy": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "qsv-ally-multiple-man": {
+  "traits": [
+   "X因子"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 4
+ },
+ "qsv-ally-scarlet-witch": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 3
+ },
+ "qsv-ally-warlock": {
+  "traits": [
+   "X因子"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "qsv-alter-ego-pietro-maximoff": {
+  "traits": [
+   "平民"
+  ],
+  "recover": 3
+ },
+ "qsv-event-always-be-running": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "qsv-event-double-time": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "qsv-event-maximum-velocity": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "qsv-event-never-back-down": {
+  "traits": [
+   "防御"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "qsv-event-order-and-chaos": {
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "qsv-event-side-step": {
+  "traits": [
+   "防御"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "qsv-event-speed-cyclone": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": -1
+ },
+ "qsv-event-united-we-stand": {
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "qsv-hero-quicksilver": {
+  "traits": [
+   "复仇者"
+  ]
+ },
+ "qsv-nemesis-attachment-vibration-resistance": {
+  "traits": [
+   "状况"
+  ],
+  "boost": 1
+ },
+ "qsv-nemesis-minion-avalanche": {
+  "traits": [
+   "变种人兄弟会"
+  ],
+  "boost": 2
+ },
+ "qsv-nemesis-side-scheme-extortion-of-seismic-proportion": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "qsv-nemesis-treachery-earthquake": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "qsv-obligation-need-for-speed": {
+  "boost": 2
+ },
+ "qsv-support-serval-industries": {
+  "traits": [
+   "地点",
+   "X因子"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "qsv-upgrade-accelerated-reflex": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "qsv-upgrade-adrenaline-rush": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "qsv-upgrade-brute-force": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "qsv-upgrade-civic-duty": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "qsv-upgrade-friction-resistance": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "qsv-upgrade-hyper-perception": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "qsv-upgrade-nerves-of-steel": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "qsv-upgrade-reinforced-sinew": {
+  "traits": [
+   "状况",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "qsv-upgrade-sense-of-justice": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "red-skull-attachment-master-strategist": {
+  "traits": [
+   "技能"
+  ],
+  "boost": 2
+ },
+ "red-skull-attachment-red-skulls-luger": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "red-skull-attachment-red-skulls-right-hook": {
+  "traits": [
+   "技能"
+  ],
+  "boost": 3
+ },
+ "red-skull-attachment-twisted-reality": {
+  "traits": [
+   "状况"
+  ],
+  "boost": 2
+ },
+ "red-skull-main-scheme-new-world-hydra": {
+  "schemeValue": 11
+ },
+ "red-skull-main-scheme-the-rise-of-red-skull": {
+  "schemeValue": 8
+ },
+ "red-skull-main-scheme-the-rise-of-red-skull-2": {
+  "schemeValue": 8
+ },
+ "red-skull-main-scheme-the-rise-of-the-red-skull": {
+  "schemeValue": 8
+ },
+ "red-skull-minion-hydra-exo-soldier": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "red-skull-minion-the-sleeper": {
+  "traits": [
+   "精英",
+   "九头蛇",
+   "机器人"
+  ],
+  "boost": 1
+ },
+ "red-skull-side-scheme-censor-the-past": {
+  "schemeValue": 3,
+  "boost": null
+ },
+ "red-skull-side-scheme-hydra-reinforcements": {
+  "schemeValue": 2,
+  "boost": null
+ },
+ "red-skull-side-scheme-mass-chaos": {
+  "schemeValue": 0,
+  "boost": null
+ },
+ "red-skull-side-scheme-prison-camps": {
+  "schemeValue": 3,
+  "boost": null
+ },
+ "red-skull-side-scheme-the-red-house": {
+  "schemeValue": 3,
+  "boost": null
+ },
+ "red-skull-side-scheme-the-sleeper-awakened": {
+  "schemeValue": 0,
+  "boost": null
+ },
+ "red-skull-treachery-bitter-rival": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "red-skull-treachery-infinite-power": {
+  "boost": 2
+ },
+ "red-skull-treachery-spreading-lies": {
+  "boost": 2,
+  "boostStar": true
+ },
+ "red-skull-villain-red-skull": {
+  "traits": [
+   "九头蛇"
+  ]
+ },
+ "risky-business-environment-criminal-enterprise": {
+  "boost": null
+ },
+ "risky-business-environment-state-of-madness": {
+  "boost": null
+ },
+ "risky-business-main-scheme-corporate-acquisition": {
+  "schemeValue": 10
+ },
+ "risky-business-main-scheme-corporate-acquisition-2": {
+  "schemeValue": 10
+ },
+ "risky-business-main-scheme-hostile-takeover": {
+  "schemeValue": 7
+ },
+ "risky-business-main-scheme-hostile-takeover-2": {
+  "schemeValue": 7
+ },
+ "risky-business-minion-hired-gun": {
+  "traits": [
+   "罪犯"
+  ],
+  "boost": 3,
+  "boostStar": true
+ },
+ "risky-business-minion-private-security-specialist": {
+  "traits": [
+   "雇佣兵"
+  ],
+  "boost": 2,
+  "boostStar": true
+ },
+ "risky-business-side-scheme-collapsing-bridge": {
+  "schemeValue": 2,
+  "boost": 1,
+  "boostStar": true
+ },
+ "risky-business-side-scheme-oscorp-manufacturing": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "risky-business-side-scheme-payoff": {
+  "schemeValue": 2,
+  "boost": 1,
+  "boostStar": true
+ },
+ "risky-business-treachery-all-in-a-days-work": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "risky-business-treachery-mad-genius": {
+  "boost": 1
+ },
+ "risky-business-villain-green-goblin": {
+  "traits": [
+   "拆迁组"
+  ]
+ },
+ "risky-business-villain-green-goblin-2": {
+  "traits": [
+   "魔怪"
+  ]
+ },
+ "risky-business-villain-green-goblin-3": {
+  "traits": [
+   "魔怪"
+  ]
+ },
+ "risky-business-villain-norman-osborn": {
+  "traits": [
+   "商人",
+   "天才"
+  ]
+ },
+ "risky-business-villain-norman-osborn-2": {
+  "traits": [
+   "拆迁组"
+  ]
+ },
+ "running-interference-attachment-all-tied-up": {
+  "boost": null
+ },
+ "running-interference-attachment-media-coverage": {
+  "boost": 1
+ },
+ "running-interference-minion-tombstone": {
+  "traits": [
+   "罪犯"
+  ],
+  "boost": 2
+ },
+ "running-interference-side-scheme-running-interference": {
+  "schemeValue": 1,
+  "boost": 1
+ },
+ "scw-ally-quicksilver": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "scw-ally-speed": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "scw-ally-wiccan": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "scw-alter-ego-wanda-maximoff": {
+  "traits": [
+   "神秘"
+  ],
+  "recover": 3
+ },
+ "scw-event-bait-and-switch": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "scw-event-browbeat": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "scw-event-chaos-magic": {
+  "traits": [
+   "法术",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "scw-event-crisis-averted": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "scw-event-hex-bolt": {
+  "traits": [
+   "法术",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "scw-event-last-stand": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "scw-event-molecular-decay": {
+  "traits": [
+   "攻击",
+   "法术"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "scw-event-multitasking": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "scw-event-recuperation": {
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "scw-event-spiritual-meditation": {
+  "traits": [
+   "法术"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "scw-event-swift-retribution": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "scw-event-turn-the-tide": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "scw-event-warp-reality": {
+  "traits": [
+   "法术",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "scw-hero-scarlet-witch": {
+  "traits": [
+   "复仇者",
+   "神秘"
+  ]
+ },
+ "scw-nemesis-attachment-magical-suspension": {
+  "traits": [
+   "法术"
+  ],
+  "boost": 2
+ },
+ "scw-nemesis-minion-luminous": {
+  "traits": [
+   "精英"
+  ],
+  "boost": 2
+ },
+ "scw-nemesis-side-scheme-the-next-evolution": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "scw-nemesis-treachery-chaos-manipulation": {
+  "boost": 2
+ },
+ "scw-obligation-slipping-sanity": {
+  "boost": 3
+ },
+ "scw-support-agatha-harkness": {
+  "traits": [
+   "身份"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "scw-upgrade-magic-shield": {
+  "traits": [
+   "法术"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "scw-upgrade-scarlet-witchs-crest": {
+  "traits": [
+   "物品"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "spider-woman-ally-captain-marvel": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "spider-woman-alter-ego-jessica-drew": {
+  "traits": [
+   "神盾局",
+   "间谍"
+  ],
+  "recover": 3
+ },
+ "spider-woman-event-contaminant-immunity": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "spider-woman-event-inconspicuous": {
+  "traits": [
+   "技能",
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "spider-woman-event-pheromones": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "spider-woman-event-self-propelled-glide": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "spider-woman-event-venom-blast": {
+  "traits": [
+   "攻击",
+   "超能力"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "spider-woman-hero-spider-woman": {
+  "traits": [
+   "复仇者",
+   "间谍"
+  ]
+ },
+ "spider-woman-nemesis-minion-hydra-regular": {
+  "traits": [
+   "精英",
+   "九头蛇"
+  ],
+  "boost": 3
+ },
+ "spider-woman-nemesis-side-scheme-the-vipers-ambition": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "spider-woman-obligation-uncertain-loyalties": {
+  "boost": 2
+ },
+ "spider-woman-upgrade-finesse": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "spider-woman-upgrade-finesse-2": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "stld-ally-adam-warlock": {
+  "traits": [
+   "飞行",
+   "神秘"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "stld-ally-beta-ray-bill": {
+  "traits": [
+   "阿斯加德"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 5
+ },
+ "stld-ally-cosmo": {
+  "traits": [
+   "守护者"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "stld-ally-nova-prime": {
+  "traits": [
+   "飞行",
+   "新星军团"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 5
+ },
+ "stld-ally-yondu": {
+  "traits": [
+   "守护者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 4
+ },
+ "stld-alter-ego-peter-quill": {
+  "traits": [
+   "亡命徒"
+  ],
+  "recover": 3
+ },
+ "stld-event-agile-flight": {
+  "traits": [
+   "飞行",
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "stld-event-air-supremacy": {
+  "traits": [
+   "飞行",
+   "战术"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "stld-event-blaze-of-glory": {
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "stld-event-daring-escape": {
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "stld-event-dive-bomb": {
+  "traits": [
+   "飞行",
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 4
+ },
+ "stld-event-ever-vigilant": {
+  "traits": [
+   "飞行",
+   "技能"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "stld-event-gutsy-move": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "stld-event-sliding-shot": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "stld-event-sliding-shot-2": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "stld-hero-star-lord": {
+  "traits": [
+   "守护者"
+  ]
+ },
+ "stld-nemesis-minion-mister-knife": {
+  "traits": [
+   "罪犯",
+   "精英"
+  ],
+  "boost": 2
+ },
+ "stld-nemesis-side-scheme-budding-crime-syndicate": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "stld-nemesis-treachery-spartoi-cunning": {
+  "boost": 1
+ },
+ "stld-obligation-banishment": {
+  "boost": 2
+ },
+ "stld-support-bad-boy": {
+  "traits": [
+   "载具"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "stld-support-c-i-t-t": {
+  "traits": [
+   "载具"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "wild"
+  ],
+  "cost": 2
+ },
+ "stld-support-knowhere": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "stld-support-target-practice": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "stld-upgrade-element-gun": {
+  "traits": [
+   "科技",
+   "武器"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "stld-upgrade-jet-boots": {
+  "traits": [
+   "物品",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "stld-upgrade-laser-blaster": {
+  "traits": [
+   "科技",
+   "武器"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "stld-upgrade-leader-of-the-guardians": {
+  "traits": [
+   "称号"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "stld-upgrade-pulse-grenade": {
+  "traits": [
+   "武器"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "stld-upgrade-star-lords-helmet": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "storm-event-to-me-my-x-men": {
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "taskmaster-ally-elektra": {
+  "traits": [
+   "囚徒",
+   "雇佣英雄"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "taskmaster-ally-moon-knight": {
+  "traits": [
+   "囚徒",
+   "雇佣英雄"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "taskmaster-ally-shang-chi": {
+  "traits": [
+   "囚徒",
+   "雇佣英雄"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "taskmaster-ally-white-tiger": {
+  "traits": [
+   "囚徒",
+   "雇佣英雄"
+  ],
+  "resources": [
+   "wild"
+  ],
+  "cost": 0
+ },
+ "taskmaster-attachment-photographic-reflexes": {
+  "boost": 2
+ },
+ "taskmaster-attachment-taskmasters-shield": {
+  "traits": [
+   "护甲",
+   "武器"
+  ],
+  "boost": 3
+ },
+ "taskmaster-attachment-taskmasters-sword": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 3
+ },
+ "taskmaster-main-scheme-hunting-down-heroes": {
+  "schemeValue": 12
+ },
+ "taskmaster-main-scheme-hunting-down-heroes-2": {
+  "schemeValue": 12
+ },
+ "taskmaster-minion-hydra-hunter": {
+  "traits": [
+   "九头蛇"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "taskmaster-side-scheme-captured-by-hydra": {
+  "schemeValue": 5,
+  "boost": 2
+ },
+ "taskmaster-side-scheme-taskmasters-training-camp": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "taskmaster-treachery-hunted-by-hydra": {
+  "boost": 1
+ },
+ "taskmaster-treachery-mimicry": {
+  "boost": 1
+ },
+ "taskmaster-villain-taskmaster": {
+  "traits": [
+   "九头蛇",
+   "雇佣兵"
+  ]
+ },
+ "temporal-minion-ancient-warrior": {
+  "traits": [
+   "士兵",
+   "时空"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "temporal-minion-chitauri-soldier": {
+  "traits": [
+   "士兵",
+   "时空"
+  ],
+  "boost": 1
+ },
+ "temporal-minion-tyrannosaurus-rex": {
+  "traits": [
+   "生物",
+   "时空"
+  ],
+  "boost": 3
+ },
+ "temporal-side-scheme-time-portal": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "thor-ally-heimdall": {
+  "traits": [
+   "阿斯加德"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 5
+ },
+ "thor-ally-hercules": {
+  "traits": [
+   "复仇者",
+   "奥林匹斯"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 6
+ },
+ "thor-ally-hercules-2": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "thor-ally-lady-sif-2": {
+  "traits": [
+   "阿斯加德"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "thor-ally-valkyrie": {
+  "traits": [
+   "阿斯加德",
+   "复仇者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "thor-alter-ego-odinson": {
+  "traits": [
+   "阿斯加德"
+  ],
+  "recover": 4
+ },
+ "thor-event-defender-of-the-nine-realms": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "thor-event-for-asgard": {
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "thor-event-get-over-here": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "thor-event-get-over-here-2": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "thor-event-hammer-throw": {
+  "traits": [
+   "攻击",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "thor-event-invulnerability": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "thor-event-lightning-strike": {
+  "traits": [
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "thor-event-second-wind": {
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "thor-event-second-wind-2": {
+  "traits": [
+   "防御"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "thor-event-teamwork": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "thor-hero-thor": {
+  "traits": [
+   "阿斯加德",
+   "复仇者"
+  ]
+ },
+ "thor-nemesis-minion-frost-giant": {
+  "traits": [
+   "巨大"
+  ],
+  "boost": 2,
+  "boostStar": true
+ },
+ "thor-nemesis-minion-loki": {
+  "traits": [
+   "阿斯加德"
+  ],
+  "boost": 3
+ },
+ "thor-nemesis-side-scheme-family-feud": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "thor-nemesis-treachery-trickster": {
+  "boost": 1
+ },
+ "thor-obligation-odins-anger": {
+  "boost": 2
+ },
+ "thor-support-asgard": {
+  "traits": [
+   "阿斯加德",
+   "地点"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "thor-support-hall-of-heroes": {
+  "traits": [
+   "阿斯加德",
+   "地点"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "thor-upgrade-battle-fury": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "thor-upgrade-enhanced-physique-3": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "thor-upgrade-jarnbjorn": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "thor-upgrade-mjolnir": {
+  "traits": [
+   "阿斯加德",
+   "武器"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "thor-upgrade-thors-helmet": {
+  "traits": [
+   "阿斯加德",
+   "护甲"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "thor-upgrade-thors-helmet-2": {
+  "traits": [
+   "阿斯加德",
+   "称号"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "thor-upgrade-under-surveillance": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "thor-upgrade-under-surveillance-2": {
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "thor-upgrade-under-surveillance-4": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "thunderball-attachment-ball-and-chain": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 3
+ },
+ "thunderball-attachment-held-hostage": {
+  "boost": 1
+ },
+ "thunderball-attachment-radioactive-buildup": {
+  "traits": [
+   "状况"
+  ],
+  "boost": 3
+ },
+ "thunderball-minion-corrupt-prison-guard": {
+  "traits": [
+   "叛徒"
+  ],
+  "boost": null
+ },
+ "thunderball-side-scheme-thunderstruck": {
+  "schemeValue": 5,
+  "boost": null
+ },
+ "thunderball-treachery-buddy-system": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "thunderball-treachery-chaos-in-the-prison": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "thunderball-treachery-energy-projectiles": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "thunderball-treachery-get-wrecked": {
+  "boost": 1
+ },
+ "thunderball-treachery-ive-been-waiting-for-this": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "thunderball-treachery-lightning-blast": {
+  "boost": 2
+ },
+ "thunderball-treachery-tactical-prowess": {
+  "boost": 2
+ },
+ "trors-ally-black-knight": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "trors-ally-goliath": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 4
+ },
+ "trors-ally-hawkeye": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "trors-ally-spider-girl": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "trors-ally-spider-man": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 5
+ },
+ "trors-ally-u-s-agent": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "trors-ally-war-machine": {
+  "traits": [
+   "复仇者",
+   "神盾局"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 4
+ },
+ "trors-event-clear-the-area": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "trors-event-earths-mightiest-heroes": {
+  "aspect": "basic",
+  "resources": [
+   "energy"
+  ],
+  "cost": 0
+ },
+ "trors-event-piercing-strike": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "trors-event-press-the-advantage": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "trors-event-ready-for-action": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "trors-support-team-training": {
+  "traits": [
+   "状况"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "trors-upgrade-skilled-investigator": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 0
+ },
+ "trors-upgrade-sky-cycle": {
+  "traits": [
+   "载具"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "valk-support-leadership-training": {
+  "traits": [
+   "地点",
+   "神盾局"
+  ],
+  "aspect": "leadership",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "weap-master-attachment-combat-knife": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 1
+ },
+ "weap-master-attachment-hydra-sidearm": {
+  "traits": [
+   "武器"
+  ],
+  "boost": 2
+ },
+ "weap-master-treachery-concussion-grenade": {
+  "boost": 1
+ },
+ "weap-master-treachery-weapon-master": {
+  "boost": 1
+ },
+ "wrecker-attachment-magic-crowbar": {
+  "boost": 3
+ },
+ "wrecker-minion-escaped-convict": {
+  "traits": [
+   "罪犯"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "wrecker-side-scheme-day-of-reckoning": {
+  "schemeValue": 6,
+  "boost": null
+ },
+ "wrecker-treachery-crowbar-toss": {
+  "boost": 1
+ },
+ "wrecker-treachery-mystical-link": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "wrecker-treachery-youre-dead-meat": {
+  "boost": 2
+ },
+ "wrecking-crew-main-scheme-breakout": {
+  "schemeValue": 6
+ },
+ "wrecking-crew-main-scheme-breakout-2": {
+  "schemeValue": 6
+ },
+ "wsp-ally-ant-man": {
+  "traits": [
+   "复仇者"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "wild"
+  ],
+  "cost": 4
+ },
+ "wsp-ally-ironheart": {
+  "traits": [
+   "勇士"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "wsp-ally-spider-man": {
+  "traits": [
+   "勇士"
+  ],
+  "aspect": "basic",
+  "resources": [
+   "physical"
+  ],
+  "cost": 3
+ },
+ "wsp-ally-thor": {
+  "traits": [
+   "阿斯加德",
+   "复仇者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 4
+ },
+ "wsp-ally-wasp": {
+  "traits": [
+   "飞行",
+   "复仇者"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "wsp-alter-ego-nadia-van-dyne": {
+  "traits": [
+   "天才"
+  ],
+  "recover": 3
+ },
+ "wsp-event-all-for-one": {
+  "aspect": "leadership",
+  "resources": [
+   "mental"
+  ],
+  "cost": 0
+ },
+ "wsp-event-giant-help": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "wsp-event-into-the-fray": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 3
+ },
+ "wsp-event-perseverance": {
+  "traits": [
+   "战术"
+  ],
+  "aspect": "protection",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "wsp-event-pinpoint-strike": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "wsp-event-rapid-growth": {
+  "traits": [
+   "巨大",
+   "超能力"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "wsp-event-running-interference": {
+  "traits": [
+   "化解"
+  ],
+  "aspect": "justice",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "wsp-event-surprise-attack": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "physical"
+  ],
+  "cost": 1
+ },
+ "wsp-event-swarm-tactics": {
+  "aspect": "basic",
+  "resources": [
+   "mental"
+  ],
+  "cost": 1
+ },
+ "wsp-event-wasp-sting": {
+  "traits": [
+   "攻击"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "mental"
+  ],
+  "cost": 2
+ },
+ "wsp-hero-wasp": {
+  "traits": [
+   "复仇者",
+   "微小"
+  ]
+ },
+ "wsp-hero-wasp-2": {
+  "traits": [
+   "复仇者",
+   "巨大"
+  ]
+ },
+ "wsp-nemesis-attachment-beetle-armor-mk-iv": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "boost": 2
+ },
+ "wsp-nemesis-minion-beetle": {
+  "traits": [
+   "罪犯"
+  ],
+  "boost": 2
+ },
+ "wsp-nemesis-side-scheme-mothers-orders": {
+  "schemeValue": 2,
+  "boost": 3
+ },
+ "wsp-nemesis-treachery-beetle-mania": {
+  "boost": 1
+ },
+ "wsp-obligation-red-dreams": {
+  "boost": 2
+ },
+ "wsp-support-boot-camp": {
+  "traits": [
+   "地点"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "mental"
+  ],
+  "cost": 3
+ },
+ "wsp-upgrade-bio-synthetic-wings": {
+  "traits": [
+   "物品",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "energy"
+  ],
+  "cost": 2
+ },
+ "wsp-upgrade-lie-in-wait": {
+  "traits": [
+   "准备"
+  ],
+  "aspect": "aggression",
+  "resources": [
+   "energy"
+  ],
+  "cost": 1
+ },
+ "wsp-upgrade-red-room-training": {
+  "traits": [
+   "技能"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "wsp-upgrade-wasps-helmet": {
+  "traits": [
+   "护甲",
+   "科技"
+  ],
+  "aspect": "hero",
+  "resources": [
+   "physical"
+  ],
+  "cost": 2
+ },
+ "zola-attachment-defensive-programming": {
+  "traits": [
+   "科技"
+  ],
+  "boost": 1
+ },
+ "zola-attachment-neurological-implants": {
+  "traits": [
+   "科技"
+  ],
+  "boost": 1
+ },
+ "zola-attachment-pain-inhibitors": {
+  "traits": [
+   "科技"
+  ],
+  "boost": 1
+ },
+ "zola-main-scheme-the-island-of-dr-zola": {
+  "schemeValue": 6
+ },
+ "zola-main-scheme-the-mad-doctor": {
+  "schemeValue": 6
+ },
+ "zola-main-scheme-the-mad-doctor-2": {
+  "schemeValue": 8
+ },
+ "zola-main-scheme-the-mad-doctor-3": {
+  "schemeValue": 8
+ },
+ "zola-minion-berserk-mutate": {
+  "traits": [
+   "九头蛇",
+   "变异体"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "zola-minion-ultimate-bio-servant": {
+  "traits": [
+   "九头蛇",
+   "变异体"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "zola-minion-zolas-mutate": {
+  "traits": [
+   "九头蛇",
+   "变异体"
+  ],
+  "boost": 1,
+  "boostStar": true
+ },
+ "zola-side-scheme-hydra-prison": {
+  "schemeValue": 1,
+  "boost": null
+ },
+ "zola-side-scheme-test-subjects": {
+  "schemeValue": 2,
+  "boost": 2
+ },
+ "zola-side-scheme-zolas-experiments": {
+  "schemeValue": 3,
+  "boost": 3
+ },
+ "zola-treachery-mind-ray": {
+  "boost": 2
+ },
+ "zola-treachery-technological-enhancements": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "zola-villain-zola": {
+  "traits": [
+   "机械体",
+   "九头蛇"
+  ]
+ },
+ "piledriver-treachery-uncanny-resilience": {
+  "boost": 1,
+  "boostStar": true
+ },
+ "kang-main-scheme-the-realm-of-rama-tut-3": {
+  "schemeValue": 9
+ }
+}

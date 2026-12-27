@@ -209,7 +209,7 @@ const stepText = computed(() => {
 
                 <div
                     v-if="props.combat.lines.length"
-                    class="no-scrollbar max-h-24 space-y-1 overflow-y-auto rounded-xl border border-white/8 bg-black/20 px-2.5 py-1.5">
+                    class="replay-scroll ih-scroll max-h-24 space-y-1 overflow-y-auto overscroll-contain rounded-xl border border-white/8 bg-black/20 px-2.5 py-1.5">
                     <p
                         v-for="(line, index) in props.combat.lines"
                         :key="index"

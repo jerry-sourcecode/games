@@ -36,7 +36,7 @@ const TONE: Record<LogEntry["tone"], string> = {
         </header>
         <div
             ref="box"
-            class="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-2">
+            class="replay-scroll ih-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-3 py-2">
             <p
                 v-if="!props.entries.length"
                 class="text-[calc(12px*var(--ui-fs))] text-white/25">

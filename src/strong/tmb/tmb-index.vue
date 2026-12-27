@@ -7,6 +7,7 @@ import { DIE_META } from "../core/dice";
 import { STRONG_ICON_CHART } from "../data/strongGame";
 import type { DieColor, DieState } from "../core/types";
 import DiceTable from "../component/dice-table.vue";
+import StrongLogModal from "../component/strong-log-modal.vue";
 import HeroSummary from "../component/hero-summary.vue";
 import DiceTray from "../component/dice-tray.vue";
 import CardBrief from "../component/card-brief.vue";
@@ -35,6 +36,8 @@ import { HP_CAP, SETTLE_LABEL, useTmbGame, type TmbCard } from "./game/store";
 
 const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
+/** 移动端战报弹层 */
+const logShow = ref(false);
 
 const game = useTmbGame();
 const message = useMessage();
@@ -600,6 +603,13 @@ onUnmounted(() => {
 						}}
 					</span>
 					<div class="ml-auto flex items-center gap-1.5">
+						<button
+							type="button"
+							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none lg:hidden"
+							title="查看本局战报"
+							@click="logShow = true">
+							战报
+						</button>
 						<span
 							v-if="!replayMode"
 							class="text-[calc(13.5px*var(--ui-fs))] text-white/25"
@@ -2184,7 +2194,8 @@ onUnmounted(() => {
 			</template>
 		</div>
 
-		<DiceTable v-if="started && !replayMode" />
+		<DiceTable v-if="started" />
+		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log" reversed />
 
 		<!-- 对局结束 -->
 		<div

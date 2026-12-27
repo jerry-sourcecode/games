@@ -239,6 +239,33 @@
     pointer-events: auto;
 }
 
+/* 回放时战斗详情（战斗内的滚动日志）仍需可点选 / 滚轮滚动，鼠标也恢复默认箭头 */
+.replay-zoom-allowed .replay-scroll {
+    pointer-events: auto;
+    cursor: default;
+}
+
+/* 铁盔：战斗详情日志框与战报区：始终显示细滚动条，便于回看被裁掉的行 */
+.ih-scroll {
+    cursor: default;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.28) transparent;
+    -ms-overflow-style: auto;
+}
+
+.ih-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.ih-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.26);
+}
+
+.ih-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
 /* 回放锁定（20 强）：根节点不接收指针事件，但面板本身要能滚轮/触摸滚动，
    否则滚轮落到 document 上，栏内不滚、反而出现全局滚动条 */
 .replay-lock {
@@ -325,6 +352,13 @@
 .replay-lock .replay-scroll::-webkit-scrollbar-thumb:hover {
     background: rgb(220 181 107 / 0.72);
     background-clip: padding-box;
+}
+
+/* 漫威回放锁定：保留滚动与悬浮预览（不能用 pointer-events:none），
+   只把操作按钮的光标标成不可用；点击由组件上的 click.capture 拦截 */
+.replay-view-lock button:not(.replay-allow):not(.cursor-zoom-in),
+.replay-view-lock [role="button"]:not(.replay-allow) {
+    cursor: not-allowed;
 }
 
 /* 回放进度条：细轨 + 琥珀滑块 */
@@ -535,4 +569,42 @@
             transform: translateY(0);
         }
     }
+}
+
+/* 牌桌目标按钮：攻击 / 化解 / 治疗（跨组件复用，故置于全局） */
+.target-btn {
+    position: absolute;
+    z-index: 20;
+    bottom: -0.55rem;
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: 9999px;
+    padding: 0.2rem 0.6rem;
+    font-size: calc(10.5px * var(--ui-fs));
+    font-weight: 600;
+    white-space: nowrap;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -10px rgb(0 0 0 / 0.85);
+    transition:
+        filter 0.2s,
+        transform 0.2s;
+}
+.target-btn:hover {
+    filter: brightness(1.1);
+    transform: translateX(-50%) translateY(-1px);
+}
+.target-btn-sm {
+    font-size: calc(9.5px * var(--ui-fs));
+    padding: 0.15rem 0.45rem;
+    bottom: -0.5rem;
+}
+.target-btn-red {
+    border: 1px solid rgb(253 164 175 / 0.55);
+    background: linear-gradient(180deg, #f43f5e, #be123c);
+}
+.target-btn-gold {
+    border: 1px solid rgb(251 243 220 / 0.6);
+    background: linear-gradient(180deg, #dcb56b, #a97c36);
+    color: #17110a;
 }

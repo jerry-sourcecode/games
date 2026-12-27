@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type { ComponentPublicInstance } from "vue";
+import { useNotification } from "naive-ui";
 import BackHome from "@/components/BackHome.vue";
 import FlipCard from "@/components/FlipCard.vue";
 import {
@@ -36,7 +37,83 @@ const props = withDefaults(defineProps<{ replayMode?: boolean }>(), {
 	replayMode: false,
 });
 const game = useIronHelmGame();
+const notification = useNotification();
 const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
+
+/* ---------------------------------------------------------- 属性变化通知 */
+watch(
+	() => game.statNotice?.id,
+	() => {
+		const notice = game.statNotice;
+		if (!notice) return;
+		const notify =
+			notice.tone === "good"
+				? notification.success
+				: notice.tone === "bad"
+					? notification.warning
+					: notification.info;
+		notify({
+			title: "属性变化",
+			duration: 2600,
+			keepAliveOnHover: true,
+			content: () =>
+				h(
+					"div",
+					{
+						style: "display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums;",
+					},
+					notice.changes.map((change) => {
+						const delta = change.to - change.from;
+						const better = (delta > 0) === change.goodWhenUp;
+						const sign = delta > 0 ? "+" : "";
+						return h(
+							"div",
+							{
+								style: `font-size:13px;line-height:1.55;color:${
+									better
+										? "rgba(134,239,172,0.95)"
+										: "rgba(253,164,175,0.95)"
+								};`,
+							},
+							`${change.label} ${change.from} → ${change.to}（${sign}${delta}）`,
+						);
+					}),
+				),
+		});
+	},
+);
+
+/* ---------------------------------------------------------- 新获得物品特写 */
+const showcaseItem = computed(() =>
+	game.showcaseItemId ? findItem(game.showcaseItemId) : null,
+);
+let showcaseTimer: number | null = null;
+function clearShowcaseTimer() {
+	if (showcaseTimer !== null) {
+		window.clearTimeout(showcaseTimer);
+		showcaseTimer = null;
+	}
+}
+function dismissShowcaseNow() {
+	clearShowcaseTimer();
+	game.dismissShowcase();
+}
+watch(
+	() => game.showcaseItemId,
+	(id) => {
+		clearShowcaseTimer();
+		if (!id || props.replayMode) return;
+		// 停一会自动收起；点击可提前关闭并看下一件
+		showcaseTimer = window.setTimeout(() => {
+			showcaseTimer = null;
+			game.dismissShowcase();
+		}, 2100);
+	},
+);
+onBeforeUnmount(clearShowcaseTimer);
+
+/** 移动端战报弹层（桌面端右侧栏常驻显示） */
+const logShow = ref(false);
 
 /** 结算弹窗里「保存本局回放」是否已点过 */
 const saveReplayDone = ref(false);
@@ -86,6 +163,7 @@ watch(
 	() => game.phase,
 	(phase) => {
 		if (phase !== "setup") hideEquipPreview();
+		if (phase === "setup") logShow.value = false;
 	},
 );
 
@@ -349,6 +427,8 @@ watch(
 		bagOpen.value = false;
 		bagMenu.value = null;
 		zoomId.value = null;
+		logShow.value = false;
+		clearShowcaseTimer();
 		if (active) saveReplayDone.value = false;
 	},
 );
@@ -743,6 +823,13 @@ function useBagItem(id: string) {
 						class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-emerald-200/85 transition-colors hover:border-emerald-300/50"
 						@click="learnShow = true">
 						学技能
+					</button>
+					<button
+						type="button"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white lg:hidden"
+						title="查看本局战报"
+						@click="logShow = true">
+						战报
 					</button>
 					<button
 						type="button"
@@ -2137,7 +2224,7 @@ function useBagItem(id: string) {
 										</p>
 										<p
 											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
-											掷 1d6-1d6，移除等量中毒
+											掷 1d6-1d6（两骰差值），移除等量中毒
 										</p>
 									</button>
 								</div>
@@ -2622,25 +2709,39 @@ function useBagItem(id: string) {
 		<IhModal
 			v-model:show="learnShow"
 			title="学习技能"
-			subtitle="消耗墓园里的 3 张敌人卡，学 1 项新技能（与专长相同更划算，本作统一 3 张）。"
+			:subtitle="`消耗墓园里的敌人卡学 1 项新技能：与你的专长（${SPECIALTY_META[game.heroSpecialty]}）相符消耗 3 张，跨专长消耗 5 张。墓园现有 ${game.graveyard.length} 张。`"
 			max-width="620px">
 			<div class="grid gap-2 sm:grid-cols-2">
 				<button
 					v-for="skill in game.learnable"
 					:key="skill.id"
 					type="button"
-					class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition-colors hover:border-emerald-300/50"
+					class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition-colors hover:border-emerald-300/50 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/10"
+					:disabled="game.graveyard.length < game.skillLearnCost(skill.id)"
 					@click="
 						game.learnSkill(skill.id);
 						learnShow = false;
 					">
 					<p
-						class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						class="flex flex-wrap items-center gap-1 text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
 						{{ skill.name }}
 						<span
-							class="ml-1 text-[calc(10.5px*var(--ui-fs))] text-white/35"
+							class="text-[calc(10.5px*var(--ui-fs))] font-normal text-white/35"
 							>{{ SPECIALTY_META[skill.specialty] }}</span
 						>
+						<span
+							class="ml-auto rounded-full border px-1.5 py-0.5 text-[calc(10px*var(--ui-fs))] font-normal tabular-nums"
+							:class="
+								skill.specialty === game.heroSpecialty
+									? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-200'
+									: 'border-amber-300/30 bg-amber-400/10 text-amber-200/80'
+							">
+							{{ game.skillLearnCost(skill.id) }} 张{{
+								skill.specialty === game.heroSpecialty
+									? " · 专长相符"
+									: " · 跨专长"
+							}}
+						</span>
 					</p>
 					<p
 						class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
@@ -2652,6 +2753,11 @@ function useBagItem(id: string) {
 				v-if="!game.learnable.length"
 				class="text-[calc(12px*var(--ui-fs))] text-white/35">
 				墓园里的敌人卡还不够 3 张，或者能学的技能已经学完了。
+			</p>
+			<p
+				v-else-if="!game.learnable.some((s) => game.graveyard.length >= game.skillLearnCost(s.id))"
+				class="text-[calc(12px*var(--ui-fs))] text-white/35">
+				墓园里的敌人卡还不够 5 张，暂时只能学习与专长相符的技能（需要 3 张）。
 			</p>
 		</IhModal>
 
@@ -2739,7 +2845,85 @@ function useBagItem(id: string) {
 			@setup="backToSetup"
 			@home="goHome" />
 
+		<!-- 移动端战报 -->
+		<IhModal v-model:show="logShow" title="战报" max-width="560px">
+			<IhLog class="h-[58dvh]" :entries="game.log" />
+		</IhModal>
+
+		<!-- 新获得物品特写：居中大图，自动收起或点击继续 -->
+		<Teleport to="body">
+			<Transition name="item-showcase">
+				<div
+					v-if="showcaseItem && !replayMode"
+					class="fixed inset-0 z-[86] grid cursor-pointer place-items-center overflow-hidden bg-black/80 p-4 backdrop-blur-md"
+					role="dialog"
+					aria-modal="true"
+					:aria-label="`获得物品：${showcaseItem.name}`"
+					@click="dismissShowcaseNow">
+					<div
+						class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_48%,rgba(251,191,36,0.2),transparent_58%)]" />
+					<div
+						class="relative flex flex-col items-center gap-3 text-center">
+						<p
+							class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.34em] text-amber-200/80 uppercase">
+							获得物品
+						</p>
+						<div class="relative">
+							<div
+								class="absolute -inset-6 rounded-3xl bg-amber-300/15 blur-3xl" />
+							<img
+								:src="cardImage(game.showcaseItemId ?? '')"
+								:alt="showcaseItem.name"
+								class="relative max-h-[min(70dvh,620px)] w-auto max-w-[min(86vw,440px)] rounded-2xl object-contain shadow-[0_36px_90px_-24px_rgba(0,0,0,0.95)] ring-1 ring-amber-200/35"
+								draggable="false" />
+						</div>
+						<div class="space-y-1">
+							<p
+								class="text-[calc(20px*var(--ui-fs))] font-semibold tracking-wide text-amber-100">
+								{{ showcaseItem.name }}
+							</p>
+							<p
+								class="text-[calc(12px*var(--ui-fs))] text-white/40">
+								点击任意处继续
+							</p>
+						</div>
+					</div>
+				</div>
+			</Transition>
+		</Teleport>
+
 		<!-- 3D 骰盘：每次掷骰都铺在屏幕中央，停稳后收骰继续 -->
 		<IhDiceTable />
 	</div>
 </template>
+
+<style scoped>
+.item-showcase-enter-active {
+	transition: opacity 220ms ease;
+}
+.item-showcase-leave-active {
+	transition: opacity 260ms ease;
+}
+.item-showcase-enter-from,
+.item-showcase-leave-to {
+	opacity: 0;
+}
+.item-showcase-enter-active img {
+	animation: item-showcase-pop 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@keyframes item-showcase-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.92) translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.item-showcase-enter-active img {
+		animation: none;
+	}
+}
+</style>

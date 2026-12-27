@@ -115,15 +115,45 @@ export interface MarvelSnapshot {
     ignite?: Record<string, number>;
     /** 玩家升级附属到的敌人（cardId → "villain" | 爪牙 uid，如原子重建 / 真言套锁） */
     upgradeTargets?: Record<string, string>;
+    /** 剧本 id（见 data/scenarios.ts；扩展剧本用于钩子分派） */
+    scenarioId?: string;
+    /** 剧本专属状态（延时指示物 / 反派阶段 / 试验性武器等） */
+    scenarioState?: Record<string, number | boolean | string>;
+    /** 场上环境牌（吸收人等剧本） */
+    environments?: string[];
+    /** 独立牌库（交叉骨试验性武器牌库） */
+  specialDeck?: string[];
+  specialDiscard?: string[];
+  /** 布鲁诺·卡雷利收起的牌（旧存档可能没有该字段） */
+  brunoStored?: string[];
+  /** 鹰眼箭袋附属的箭矢事件（旧存档可能没有该字段） */
+  quiverArrows?: string[];
 }
 
-/** 回放的一帧：一步玩家操作之后的局面 */
+/** 翻开确认弹层的牌类型：遭遇牌 / 敌人的增效牌 / 绿巨人弃掉的牌库顶 */
+export type RevealKind = "encounter" | "boost" | "hulk";
+
+/** 翻开确认弹层展示的牌（遭遇牌 / 增效牌 / 绿巨人牌库顶） */
+export interface RevealInfo {
+    cardId: string;
+    kind: RevealKind;
+    /** 增效牌的引发者（如「犀牛人 攻击」） */
+    owner?: string;
+    /** 是否由「涌动」额外触发翻开 */
+    surge?: boolean;
+}
+
+/** 回放的一帧：一步玩家操作之后的局面（或一次暂停时的中间画面） */
 export interface MarvelReplayFrame {
     /** 这一步做了什么（回放条上显示为「下一步：…」） */
     label: string;
     /** 该帧对应的日志条数（日志前缀长度） */
     logLen: number;
     state: MarvelSnapshot;
+    /** 暂停产生的中间帧（翻开 / 选择目标 / 选择防御等）：不计入撤回步数 */
+    synthetic?: boolean;
+    /** 该帧需要重新弹出的翻开特写（回放时恢复大图确认弹层） */
+    reveal?: RevealInfo;
 }
 
 /** 一局已保存的回放 */

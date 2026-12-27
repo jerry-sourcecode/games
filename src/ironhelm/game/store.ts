@@ -1,4 +1,4 @@
-import { computed, markRaw, ref, shallowRef } from "vue";
+import { computed, markRaw, ref, shallowRef, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { randint, shuffle } from "@/utils/utils";
 import {
@@ -70,7 +70,15 @@ import { useIronHelmRecord } from "../data/record";
 import { EXPANSIONS, HERO_PACKS, findExpansion } from "../data/expansions";
 import type { ExpansionDef } from "../data/expansions";
 import { BURDENS, findBurden } from "../data/cards";
-import { diceRolling, rollDiceTable, type DieKind } from "./diceTable";
+import {
+    closeDiceTable,
+    diceRolling,
+    diceSettled,
+    dismissDiceTable,
+    rollDiceTable,
+    type DieKind,
+} from "./diceTable";
+import { waitDiceTableIdle, type DiceTableView } from "@/utils/diceTableIdle";
 
 const SAVE_KEY = "ironhelm:save";
 const SAVE_VERSION = 1;
@@ -242,6 +250,25 @@ export interface IronHelmState {
 export interface IronHelmReplayFrame {
     label: string;
     state: IronHelmState;
+    /** 该步中掷出的骰子（kind + 点数）；回放时据此重新展示 3D 骰盘 */
+    rolls?: { kind: DieKind; values: number[] }[];
+}
+
+/** 一项属性变化：生命 / 能量 / 口粮 / 金币 / 毒素 / 道德 / 负重 */
+export interface IronHelmStatChange {
+    key: string;
+    label: string;
+    from: number;
+    to: number;
+    /** 数值上升是否算有益（用于通知配色：绿色 / 黄色 / 蓝色） */
+    goodWhenUp: boolean;
+}
+
+/** 一次属性变化通知（同一时刻的多项变化合并成 1 条） */
+export interface IronHelmStatNotice {
+    id: number;
+    changes: IronHelmStatChange[];
+    tone: "good" | "bad" | "info";
 }
 
 export const useIronHelmGame = defineStore("ironHelmGame", () => {
@@ -371,6 +398,23 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     let applyingReplay = false;
     let replayValid = true;
     let replayRollQueue: number[][] = [];
+    /** 正在重建的那一帧里掷出的骰子（类型 + 点数），供回放时重放 3D 骰盘 */
+    let replayFrameRolls: { kind: DieKind; values: number[] }[] = [];
+    /** 回放切帧令牌：每次切帧 / 退出回放自增，作废尚未完成的「先播骰盘、后改局面」流程 */
+    let replayRollToken = 0;
+    /** 铁盔骰盘视图：回放切帧时用来等待 / 收起仍在展示的骰盘 */
+    const replayDiceView: DiceTableView = {
+        rolling: diceRolling,
+        settled: diceSettled,
+        close: closeDiceTable,
+    };
+
+    /** 作废进行中的回放掷骰流程并收起骰盘（退出回放 / 复位 / 读档时用） */
+    function cancelReplayRolls() {
+        replayRollToken += 1;
+        dismissDiceTable();
+    }
+
     const rawActions: Record<string, (...args: never[]) => unknown> = {};
     const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
@@ -565,6 +609,100 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     const poisonDeadly = computed(() => poison.value > 0 && poison.value >= life.value);
     const bossPreview = computed(() => (pendingBoss.value || eyes.value >= EYES_TO_BOSS ? pickBoss(graveyard.value) : null));
     const tally = computed(() => weaknessTally(graveyard.value));
+
+    /* ------------------------------------------------ 属性变化通知 / 新获得物品特写 */
+
+    interface StatValues {
+        life: number;
+        maxLife: number;
+        energy: number;
+        maxEnergy: number;
+        rations: number;
+        gold: number;
+        poison: number;
+        morality: number;
+        weight: number;
+        encumbrance: number;
+    }
+
+    const currentStats = computed<StatValues>(() => ({
+        life: life.value,
+        maxLife: maxLife.value,
+        energy: energy.value,
+        maxEnergy: maxEnergy.value,
+        rations: rations.value,
+        gold: gold.value,
+        poison: poison.value,
+        morality: morality.value,
+        weight: weight.value,
+        encumbrance: encumbrance.value,
+    }));
+
+    const STAT_META: { key: keyof StatValues; label: string; goodWhenUp: boolean }[] = [
+        { key: "life", label: "生命", goodWhenUp: true },
+        { key: "maxLife", label: "最大生命", goodWhenUp: true },
+        { key: "energy", label: "能量", goodWhenUp: true },
+        { key: "maxEnergy", label: "最大能量", goodWhenUp: true },
+        { key: "rations", label: "口粮", goodWhenUp: true },
+        { key: "gold", label: "金币", goodWhenUp: true },
+        { key: "poison", label: "毒素", goodWhenUp: false },
+        { key: "morality", label: "道德", goodWhenUp: true },
+        { key: "weight", label: "负重", goodWhenUp: false },
+        { key: "encumbrance", label: "负重上限", goodWhenUp: true },
+    ];
+
+    /** 上一次已对齐的属性快照：开局 / 读档 / 回放跳帧后重置，避免误报 */
+    let statBaseline: StatValues | null = null;
+    let statNoticeSeq = 0;
+    /** 最近一次属性变化通知（界面 watch id 弹出 Notification） */
+    const statNotice = ref<IronHelmStatNotice | null>(null);
+
+    function syncStatBaseline() {
+        statBaseline = { ...currentStats.value };
+    }
+
+    /** 「获得新物品」特写队列：按获得顺序依次展示 */
+    const gainedShowcase = ref<string[]>([]);
+    const showcaseItemId = computed(() => gainedShowcase.value[0] ?? null);
+
+    function announceGain(id: string) {
+        if (replayMode.value || applyingReplay) return;
+        if (phase.value === "setup" || phase.value === "over") return;
+        if (!heroId.value || !findItem(id)) return;
+        gainedShowcase.value = [...gainedShowcase.value, id];
+    }
+
+    /** 关闭当前这张物品特写，队列里还有就接着展示下一张 */
+    function dismissShowcase() {
+        if (!gainedShowcase.value.length) return;
+        gainedShowcase.value = gainedShowcase.value.slice(1);
+    }
+
+    watch(currentStats, (next) => {
+        const prev = statBaseline;
+        statBaseline = { ...next };
+        if (!prev) return;
+        if (!heroId.value || phase.value === "setup" || phase.value === "over") return;
+        if (replayMode.value || applyingReplay) return;
+        const changes: IronHelmStatChange[] = [];
+        for (const meta of STAT_META) {
+            const from = prev[meta.key];
+            const to = next[meta.key];
+            if (from === to) continue;
+            changes.push({
+                key: meta.key,
+                label: meta.label,
+                from,
+                to,
+                goodWhenUp: meta.goodWhenUp,
+            });
+        }
+        if (!changes.length) return;
+        const good = changes.filter((c) => (c.to > c.from) === c.goodWhenUp).length;
+        const tone: IronHelmStatNotice["tone"] =
+            good === changes.length ? "good" : good === 0 ? "bad" : "info";
+        statNotice.value = { id: ++statNoticeSeq, changes, tone };
+    });
 
     /** 生命汲取（玛莉西亚的藏身处）：整局无法获得祝福标记 */
     function blessingBlocked(reason: string) {
@@ -1034,6 +1172,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
 
         // 开局采购：花起始金币买额外装备
         phase.value = "market";
+        if (!applyingReplay) gainedShowcase.value = [];
+        syncStatBaseline();
         pushLog(`出发前先在装备摊挑一挑：手里 ${gold.value} 金币`, "info");
         save();
     }
@@ -2017,6 +2157,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         const values = roll(count);
         if (replayMode.value) {
             const recorded = replayRollQueue.shift();
+            if (recorded) replayFrameRolls.push({ kind, values: [...recorded] });
             return recorded ? recorded.slice() : values;
         }
         const landed = await rollDiceTable(values.map((value) => ({ value, kind })));
@@ -4175,9 +4316,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             const pair = await rollOnTable(2, "neutral");
             const d1 = pair[0]!;
             const d2 = pair[1]!;
-            const cure = Math.max(0, d1 - d2);
+            // 1d6-1d6 表示两骰差值（恒不为负）
+            const cure = Math.abs(d1 - d2);
             poison.value = Math.max(0, poison.value - cure);
-            pushLog(`治疗：1d6-1d6 = ${d1}-${d2}，移除 ${cure} 层中毒`, "good");
+            pushLog(`治疗：|${d1}-${d2}| = ${cure}，移除 ${cure} 层中毒`, "good");
         }
         // 戈弗雷：在祭坛为你祈祷，额外获得 2 点能量
         if (hasFollower("s4-follower-godfrey")) {
@@ -4443,6 +4585,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         if (weight.value > encumbrance.value) {
             pushLog(`负重 ${weight.value}/${encumbrance.value}，已超重，需要丢弃或卖东西`, "bad");
         }
+        announceGain(id);
     }
 
     /** 从背包装备一件物品 */
@@ -4485,6 +4628,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         save();
     }
 
+    /** 学习某技能需要的墓园敌人卡数量：与角色专长相符 3 张，跨专长 5 张 */
+    function skillLearnCost(id: string): number {
+        const skill = findSkill(id);
+        if (!skill) return 3;
+        return skill.specialty === heroSpecialty.value ? 3 : 5;
+    }
+
     const learnable = computed(() => {
         if (graveyard.value.length < 3 || skills.value.length >= 5) return [];
         return SKILLS.filter(
@@ -4494,15 +4644,27 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         );
     });
 
-    /** 用墓园里的 3 张敌人卡学 1 项技能；同专长更便宜，但本作统一消耗 3 张 */
+    /** 学习技能：专长相符消耗 3 张敌人卡，跨专长消耗 5 张 */
     function learnSkill(id: string) {
-        if (graveyard.value.length < 3) return;
         if (skills.value.includes(id)) return;
         const skill = findSkill(id);
         if (!skill) return;
-        graveyard.value.splice(0, 3);
+        const cost = skillLearnCost(id);
+        if (graveyard.value.length < cost) {
+            pushLog(
+                `学习「${skill.name}」需要 ${cost} 张敌人卡（墓园现有 ${graveyard.value.length} 张）`,
+                "bad",
+            );
+            return;
+        }
+        graveyard.value.splice(0, cost);
         skills.value.push(id);
-        pushLog(`用 3 张敌人卡学会「${skill.name}」：${skill.text}`, "good");
+        pushLog(
+            `用 ${cost} 张敌人卡学会「${skill.name}」（${
+                cost === 3 ? "专长相符" : "跨专长"
+            }）：${skill.text}`,
+            "good",
+        );
         save();
     }
 
@@ -5570,6 +5732,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             if (!raw) return false;
             const data = JSON.parse(raw);
             if (data.version !== SAVE_VERSION || !data.heroId) return false;
+            cancelReplayRolls();
             replayMode.value = false;
             applyingReplay = false;
             replayFrames.value = [];
@@ -5658,6 +5821,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
                 makeSeededRng(randomSeed());
             }
             pushLog("读取存档，继续上次的探险", "info");
+            gainedShowcase.value = [];
+            syncStatBaseline();
             return true;
         } catch {
             return false;
@@ -5679,9 +5844,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         phase.value = "setup";
         log.value = [];
         logId = 0;
+        gainedShowcase.value = [];
+        statNotice.value = null;
+        syncStatBaseline();
     }
 
     function reset() {
+        cancelReplayRolls();
         phase.value = "setup";
         heroId.value = null;
         expansions.value = [];
@@ -5710,6 +5879,9 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         actions.value = [];
         rollLog.value = [];
         lastRecord.value = null;
+        gainedShowcase.value = [];
+        statNotice.value = null;
+        syncStatBaseline();
         clearSave();
     }
 
@@ -5839,6 +6011,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         seersPeek.value = s.seersPeek ?? null;
         carryBonus.value = Number(s.carryBonus) || 0;
         logId = s.log.reduce((max, entry) => Math.max(max, entry.id + 1), 0);
+        syncStatBaseline();
     }
 
     const ACTION_LABELS: Record<string, string> = {
@@ -5953,6 +6126,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     /** 从一份回放数据重建所有帧（异步：让内部 void 触发的战斗/剧情流程跑完） */
     async function rebuildReplay(replay: IronHelmReplayV2): Promise<boolean> {
         if (!replay || replay.version !== 1) return false;
+        cancelReplayRolls();
         replayMode.value = true;
         applyingReplay = true;
         replayFrames.value = [];
@@ -5973,6 +6147,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             if (!fn) break;
             // 标签在动作执行前生成：剧情选择的卡牌 / 选项还在局面上
             const label = replayActionLabel(act);
+            replayFrameRolls = [];
             try {
                 const result = fn(...((act.args ?? []) as never[]));
                 if (result && typeof (result as Promise<unknown>).then === "function") {
@@ -5982,7 +6157,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             } catch {
                 break;
             }
-            frames.push(markRaw({ label, state: captureState() }));
+            frames.push(
+                markRaw({
+                    label,
+                    state: captureState(),
+                    rolls: replayFrameRolls.length ? replayFrameRolls : undefined,
+                }),
+            );
         }
         applyingReplay = false;
         replayFrames.value = frames;
@@ -5994,15 +6175,65 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         return frames.length > 0;
     }
 
+    /** 回放时把该步掷出的骰子重新滚出来（只做展示，不改局面） */
+    async function playReplayRolls(
+        rolls: { kind: DieKind; values: number[] }[],
+        isCancelled: () => boolean,
+    ): Promise<boolean> {
+        for (const roll of rolls) {
+            // 上一轮骰盘仍在展示（或还在抛掷）时先等它让出，避免直接失败
+            if (!(await waitDiceTableIdle(replayDiceView, isCancelled))) return false;
+            const landed = await rollDiceTable(
+                roll.values.map((value) => ({ value, kind: roll.kind })),
+            );
+            if (isCancelled()) return false;
+            if (!landed) return false;
+        }
+        return !isCancelled();
+    }
+
+    /**
+     * 跳到回放某一帧。
+     * 该步掷过骰子时，先把记录的骰盘动画播完（等玩家点「关闭骰盘」），
+     * 再把这一帧的局面改动应用到界面，而不是同时发生。
+     */
     function showReplayFrame(index: number) {
         const frames = replayFrames.value;
         if (!frames.length) return;
         const i = Math.max(0, Math.min(index, frames.length - 1));
+        const frame = frames[i]!;
         replayIndex.value = i;
-        applyState(frames[i]!.state);
+        if (!replayMode.value) {
+            applyState(frame.state);
+            return;
+        }
+        const token = ++replayRollToken;
+        const cancelled = () => token !== replayRollToken || !replayMode.value;
+        const rolls = frame.rolls;
+        if (rolls?.length) {
+            void (async () => {
+                // 骰盘不可用（无 WebGL / 加载失败）时直接应用该帧局面
+                await playReplayRolls(rolls, cancelled);
+                if (cancelled()) return;
+                applyState(frame.state);
+            })();
+            return;
+        }
+        // 不掷骰的步骤：若上一步的骰盘还在展示，先收起再改动界面
+        if (diceRolling.value) {
+            dismissDiceTable();
+            void (async () => {
+                if (!(await waitDiceTableIdle(replayDiceView, cancelled))) return;
+                if (cancelled()) return;
+                applyState(frame.state);
+            })();
+            return;
+        }
+        applyState(frame.state);
     }
 
     function exitReplay() {
+        cancelReplayRolls();
         replayMode.value = false;
         applyingReplay = false;
         replayFrames.value = [];
@@ -6015,9 +6246,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         extraStrike.value = false;
         luckyAsk.value = null;
         storyPick.value = null;
+        replayFrameRolls = [];
+        gainedShowcase.value = [];
+        statNotice.value = null;
         phase.value = "setup";
         log.value = [];
         logId = 0;
+        syncStatBaseline();
     }
 
     function exportReplay(): IronHelmReplayV2 | null {
@@ -6049,6 +6284,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         replayFrames,
         replayIndex,
         lastRecord,
+        // 属性变化通知 / 新获得物品特写
+        statNotice,
+        showcaseItemId,
+        dismissShowcase,
         rebuildReplay,
         showReplayFrame,
         exitReplay,
@@ -6237,6 +6476,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         dropItem: asAction("dropItem", dropItem),
         learnSkill: asAction("learnSkill", learnSkill),
         learnable,
+        skillLearnCost,
         avoidOptions,
         avoidEncounter: asAction("avoidEncounter", avoidEncounter),
         HEROES,

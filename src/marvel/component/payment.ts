@@ -32,4 +32,6 @@ export interface PayRequest {
 	uid?: string;
 	/** 完成后是否关闭详情面板（打出 / 拆除附属会消耗手牌） */
 	closeOnDone: boolean;
+	/** 隐藏取消入口（强制二选一后的支付步骤：取消会放弃整个结算） */
+	hideCancel?: boolean;
 }

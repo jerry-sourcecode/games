@@ -2,7 +2,13 @@ import { computed, markRaw, ref, shallowRef, watch } from "vue";
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { DIE_FACES, damageOf, shuffle } from "../../core/dice";
 import type { DieColor, DieFace, DieState } from "../../core/types";
-import { rollDiceTable, type DiceRollRequest } from "../../data/diceTable";
+import { dismissDiceTable, rollDiceTable, type DiceRollRequest } from "../../data/diceTable";
+import {
+    playReplayDiceRolls,
+    strongDiceTableView,
+    type ReplayDiceRoll,
+} from "../../data/replayDice";
+import { waitDiceTableIdle } from "@/utils/diceTableIdle";
 import {
     strongRandom,
     setStrongRandomSink,
@@ -194,6 +200,8 @@ export interface TgtReplayV2 {
 export interface TgtReplayFrame {
     label: string;
     state: Snapshot;
+    /** 该步掷过的骰子（回放时重放 3D 骰盘） */
+    rolls?: ReplayDiceRoll[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -400,8 +408,18 @@ export const useTgtGame = defineStore("tgtGame", () => {
     let liveRank = 1;
     let recCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
     let replayCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    /** 正在重建的那一帧里掷出的骰子 */
+    let replayFrameRolls: ReplayDiceRoll[] = [];
     let applyingFrame = false;
     let restoringState = false;
+    /** 回放切帧令牌：每次切帧 / 退出回放自增，作废尚未完成的「先播骰盘、后改局面」流程 */
+    let replayRollToken = 0;
+
+    /** 作废进行中的回放掷骰流程并收起骰盘（退出回放 / 复位 / 读档 / 重开时用） */
+    function cancelReplayRolls() {
+        replayRollToken += 1;
+        dismissDiceTable();
+    }
 
     function resetRandomEnv() {
         setStrongRandomSource(null);
@@ -429,6 +447,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         if (replayCtx) {
             const landed = replayCtx.rolls.shift();
             if (!landed) return false;
+            replayFrameRolls.push({
+                requests: requests.map((request) => ({ ...request })),
+                landed: [...landed],
+            });
             onSettled([...landed]);
             return true;
         }
@@ -4251,6 +4273,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             scionNo.value = file.scionNo;
             primusNos.value = [...file.primusNos];
             tacticNo.value = file.tacticNo;
+            cancelReplayRolls();
             replayMode.value = false;
             replayFrames.value = [];
             replayIndex.value = 0;
@@ -4361,6 +4384,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         tactic?: number;
         rank?: number;
     }) {
+        cancelReplayRolls();
         resetRandomEnv();
         replayMode.value = false;
         replayFrames.value = [];
@@ -4410,6 +4434,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
 
     async function rebuildReplay(replay: TgtReplayV2): Promise<boolean> {
         if (!replay || replay.version !== 1) return false;
+        cancelReplayRolls();
         resetRandomEnv();
         replayMode.value = true;
         replayFrames.value = [];
@@ -4445,6 +4470,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
                         roll ? [...roll] : null,
                     ),
                 };
+                replayFrameRolls = [];
                 try {
                     const result = fn(...entry.args);
                     if (
@@ -4460,6 +4486,9 @@ export const useTgtGame = defineStore("tgtGame", () => {
                     markRaw({
                         label: entry.label || entry.fn,
                         state: snapshot(),
+                        rolls: replayFrameRolls.length
+                            ? replayFrameRolls
+                            : undefined,
                     }),
                 );
             }
@@ -4484,21 +4513,59 @@ export const useTgtGame = defineStore("tgtGame", () => {
         return true;
     }
 
-    function showReplayFrame(index: number) {
-        const frames = replayFrames.value;
-        if (!frames.length) return;
-        const i = Math.max(0, Math.min(index, frames.length - 1));
-        replayIndex.value = i;
+    /** 把某一帧的存档灌回 store */
+    function applyReplayFrame(frame: TgtReplayFrame) {
         applyingFrame = true;
         try {
-            restore(frames[i]!.state);
+            restore(frame.state);
         } finally {
             applyingFrame = false;
         }
     }
 
+    /**
+     * 跳到回放某一帧。
+     * 该步掷过骰子时，先把记录的骰盘动画播完（等玩家点「关闭骰盘」），
+     * 再把这一帧的局面改动应用到界面，而不是同时发生。
+     */
+    function showReplayFrame(index: number) {
+        const frames = replayFrames.value;
+        if (!frames.length) return;
+        const i = Math.max(0, Math.min(index, frames.length - 1));
+        const frame = frames[i]!;
+        replayIndex.value = i;
+        if (!replayMode.value) {
+            applyReplayFrame(frame);
+            return;
+        }
+        const token = ++replayRollToken;
+        const cancelled = () => token !== replayRollToken || !replayMode.value;
+        const rolls = frame.rolls;
+        if (rolls?.length) {
+            void (async () => {
+                // 骰盘不可用（加载失败 / 无 WebGL）时直接应用局面
+                await playReplayDiceRolls(rolls, cancelled);
+                if (cancelled()) return;
+                applyReplayFrame(frame);
+            })();
+            return;
+        }
+        // 不掷骰的步骤：若上一步的骰盘还在展示，先收起再改动界面
+        if (strongDiceTableView.rolling.value) {
+            dismissDiceTable();
+            void (async () => {
+                if (!(await waitDiceTableIdle(strongDiceTableView, cancelled))) return;
+                if (cancelled()) return;
+                applyReplayFrame(frame);
+            })();
+            return;
+        }
+        applyReplayFrame(frame);
+    }
+
     /** 复位置为未开局状态（不碰存档、不写记录） */
     function resetToSetup() {
+        cancelReplayRolls();
         replayMode.value = false;
         replayFrames.value = [];
         replayIndex.value = 0;

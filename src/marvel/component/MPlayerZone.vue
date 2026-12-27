@@ -4,7 +4,7 @@
  * 桌面端占据右侧栏（原详情预览位置），移动端回到主牌桌。
  * 卡牌大图由悬浮预览统一展示，主动能力按钮直接列在对应卡牌旁。
  */
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import MCard from "./MCard.vue";
 import type { Selection } from "./detail";
 import type { PayRequest } from "./payment";
@@ -14,7 +14,18 @@ import { STATUS_LABEL } from "../game/engine";
 import { cardOf, useMarvelGame } from "../game/store";
 import type { StatusKind } from "../game/types";
 
-const props = defineProps<{ picked: Selection | null }>();
+const props = withDefaults(
+	defineProps<{
+		picked: Selection | null;
+		/** 牌桌点选的合法目标 key（"hero" / 盟友 uid），与攻击 / 化解目标同一视觉 */
+		pickKeys?: string[];
+		/** 目标按钮文案（如「治疗 2」） */
+		pickLabel?: string;
+		/** 多选模式下已点选的目标 key */
+		multiPicks?: string[];
+	}>(),
+	{ pickKeys: () => [], pickLabel: "选择", multiPicks: () => [] },
+);
 const emit = defineEmits<{
 	"select-hero": [];
 	"select-ally": [uid: string];
@@ -22,10 +33,15 @@ const emit = defineEmits<{
 	"select-support": [cardId: string];
 	"select-status": [kind: StatusKind];
 	"select-obligation": [cardId: string];
+	"pick": [key: string];
 	pay: [req: PayRequest];
 }>();
 
 const game = useMarvelGame();
+const showDiscard = ref(false);
+const discardPlayable = computed(() =>
+	game.discard.filter((id) => game.canPlayCard(id)),
+);
 
 function hpPct(current: number, max: number): number {
 	if (max <= 0) return 0;
@@ -76,6 +92,28 @@ function allySelected(uid: string): boolean {
 function allyActive(uid: string): boolean {
 	const ally = game.allies.find((a) => a.uid === uid);
 	return !!ally && allySelected(uid) && !ally.exhausted && playerPhase.value;
+}
+
+/** 当前是否处于牌桌点选目标状态（治疗等效果指向英雄 / 盟友） */
+const pickSet = computed(() => new Set(props.pickKeys));
+/** 多选模式下已选中的目标（英雄 / 盟友） */
+const multiPickSet = computed(() => new Set(props.multiPicks));
+function isMultiPicked(key: string): boolean {
+	return multiPickSet.value.has(key);
+}
+function pickBtnLabel(key: string): string {
+	return isMultiPicked(key) ? "已选" : props.pickLabel;
+}
+function canPick(key: string): boolean {
+	return pickSet.value.has(key);
+}
+function clickHero() {
+	if (canPick("hero")) emit("pick", "hero");
+	else emit("select-hero");
+}
+function clickAlly(uid: string) {
+	if (canPick(uid)) emit("pick", uid);
+	else emit("select-ally", uid);
 }
 
 function isStatusPicked(kind: StatusKind): boolean {
@@ -169,11 +207,43 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 		<div
 			class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[calc(13px*var(--ui-fs))] text-bone/35">
 			<span>牌库 {{ game.deck.length }}</span>
-			<span>弃牌 {{ game.discard.length }}</span>
+			<button
+				type="button"
+				class="cursor-pointer underline decoration-white/20 underline-offset-2 hover:text-bone/70"
+				@click="showDiscard = !showDiscard">
+				弃牌 {{ game.discard.length }}
+			</button>
 			<span>
 				可用资源
 				<b class="text-brass-200">{{ game.resourcesAvailable }}</b>
 			</span>
+		</div>
+
+		<div
+			v-if="showDiscard"
+			class="rounded-xl border border-white/10 bg-white/[0.03] p-2">
+			<div class="mb-1.5 flex items-center justify-between text-[calc(12px*var(--ui-fs))] text-bone/55">
+				<span>玩家弃牌堆（{{ game.discard.length }}）</span>
+				<button type="button" class="cursor-pointer hover:text-bone" @click="showDiscard = false">收起</button>
+			</div>
+			<div v-if="discardPlayable.length" class="flex flex-wrap gap-2">
+				<button
+					v-for="id in discardPlayable"
+					:key="`dp-${id}`"
+					type="button"
+					class="ability-btn"
+					@click="game.playCard(id)">
+					打出【{{ cardOf(id)?.name }}】
+				</button>
+			</div>
+			<div class="mt-1.5 flex flex-wrap gap-1">
+				<MCard
+					v-for="(id, i) in game.discard"
+					:key="`dc-${i}-${id}`"
+					:card-id="id"
+					:width="54"
+					:interactable="true" />
+			</div>
 		</div>
 
 		<!-- 玩家 -->
@@ -194,9 +264,23 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						:width="112"
 						:dim="game.heroExhausted"
 						:interactable="true"
-						:selected="heroSelected"
-						:glow="heroActive ? 'green' : 'none'"
-						@click="emit('select-hero')" />
+						:selected="heroSelected || isMultiPicked('hero')"
+						:glow="
+							canPick('hero')
+								? 'gold'
+								: heroActive
+									? 'green'
+									: 'none'
+						"
+						@click="clickHero" />
+					<button
+						v-if="canPick('hero')"
+						type="button"
+						class="target-btn target-btn-gold"
+						:class="isMultiPicked('hero') ? 'ring-2 ring-white/60' : ''"
+						@click.stop="emit('pick', 'hero')">
+						{{ pickBtnLabel("hero") }}
+					</button>
 					<span
 						v-if="game.heroExhausted"
 						class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[11px] whitespace-nowrap text-bone/60">
@@ -271,11 +355,17 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<button
 							type="button"
 							class="action-btn"
-							:disabled="game.phase !== 'player' || game.flipUsed"
+							:disabled="
+								game.phase !== 'player' ||
+								game.flipUsed ||
+								!!game.pendingTarget
+							"
 							:title="
-								game.flipUsed
-									? '本轮已变换过身份'
-									: '每轮 1 次，不消耗行动'
+								game.pendingTarget
+									? '正在选择目标，暂不可行动'
+									: game.flipUsed
+										? '本轮已变换过身份'
+										: '每轮 1 次，不消耗行动'
 							"
 							@click="game.flipIdentity()">
 							变换身份
@@ -287,7 +377,8 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							:disabled="
 								game.phase !== 'player' ||
 								game.heroExhausted ||
-								game.hp >= game.maxHp
+								game.hp >= game.maxHp ||
+								!!game.pendingTarget
 							"
 							title="第二身份行动：横置英雄并恢复"
 							@click="game.recover()">
@@ -354,7 +445,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 				<span class="eyebrow text-brass-300/70">盟友</span>
 				<span
 					class="text-[calc(12px*var(--ui-fs))] text-bone/35">
-					{{ game.allies.length }} 位
+					{{ game.allies.length }} / {{ game.allyLimit }} 位
 				</span>
 			</div>
 			<div v-if="game.allies.length" class="flex flex-col gap-2">
@@ -368,9 +459,23 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							:width="108"
 							:dim="a.exhausted"
 							:interactable="true"
-							:selected="allySelected(a.uid)"
-							:glow="allyActive(a.uid) ? 'green' : 'none'"
-							@click="emit('select-ally', a.uid)" />
+							:selected="allySelected(a.uid) || isMultiPicked(a.uid)"
+							:glow="
+								canPick(a.uid)
+									? 'gold'
+									: allyActive(a.uid)
+										? 'green'
+										: 'none'
+							"
+							@click="clickAlly(a.uid)" />
+						<button
+							v-if="canPick(a.uid)"
+							type="button"
+							class="target-btn target-btn-gold target-btn-sm"
+							:class="isMultiPicked(a.uid) ? 'ring-2 ring-white/60' : ''"
+							@click.stop="emit('pick', a.uid)">
+							{{ pickBtnLabel(a.uid) }}
+						</button>
 						<span
 							v-if="game.uses[a.cardId] !== undefined"
 							class="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[11.5px] text-brass-200"
@@ -563,6 +668,21 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							@click="useCardAbility(id, ab)">
 							<span>{{ ab.label }}</span>
 						</button>
+						<div
+							v-if="id === 'hawkeye-upgrade-hawkeyes-quiver' && game.quiverArrows.length"
+							class="flex flex-wrap items-center gap-1.5">
+							<span class="text-[calc(11.5px*var(--ui-fs))] text-bone/45">附属箭矢：</span>
+							<button
+								v-for="arrow in game.quiverArrows"
+								:key="`qa-${arrow}`"
+								type="button"
+								class="ability-btn"
+								:disabled="!!game.playBlockReason(arrow)"
+								:title="game.playBlockReason(arrow) ?? ''"
+								@click="game.playCard(arrow)">
+								打出【{{ cardOf(arrow)?.name }}】
+							</button>
+						</div>
 						<p
 							v-if="!game.cardAbilities(id).length"
 							class="text-[calc(12px*var(--ui-fs))] leading-5 text-bone/30">

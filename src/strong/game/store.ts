@@ -20,7 +20,13 @@ import {
 } from "../data/cards";
 import { createPool, damageOf, rollDice, shuffle } from "./engine";
 import { mergeRules, ENEMY_RULES, type CombatRules } from "../data/rules";
-import { rollDiceTable, type DiceRollRequest } from "../data/diceTable";
+import { dismissDiceTable, rollDiceTable, type DiceRollRequest } from "../data/diceTable";
+import {
+    playReplayDiceRolls,
+    strongDiceTableView,
+    type ReplayDiceRoll,
+} from "../data/replayDice";
+import { waitDiceTableIdle } from "@/utils/diceTableIdle";
 import {
     strongRandom,
     setStrongRandomSink,
@@ -173,6 +179,8 @@ export interface StrongReplayV2 {
 export interface StrongReplayFrame {
     label: string;
     state: Snapshot;
+    /** 该步掷出的骰子（回放时重新展示 3D 骰盘） */
+    rolls?: ReplayDiceRoll[];
 }
 
 /** 深拷贝动作参数，避免调用方后续修改影响回放记录 */
@@ -339,12 +347,22 @@ export const useStrongGame = defineStore("strongGame", () => {
     let recCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
     /** 重放当前动作的随机数来源 */
     let replayCtx: { rand: number[]; rolls: (number[] | null)[] } | null = null;
+    /** 正在重建的那一帧里掷出的骰子 */
+    let replayFrameRolls: ReplayDiceRoll[] = [];
     /** 正在执行的顶层动作（pushHistory 计算撤销点用） */
     let activeEntry: StrongReplayAction | null = null;
     /** 与 history 一一对应的动作数，撤销时回退动作日志 */
     let historyActionCounts: number[] = [];
     /** 正在把某一帧的存档灌回 store（避免触发依赖 watch 的副作用） */
     let applyingFrame = false;
+    /** 回放切帧令牌：每次切帧 / 退出回放自增，作废尚未完成的「先播骰盘、后改局面」流程 */
+    let replayRollToken = 0;
+
+    /** 作废进行中的回放掷骰流程并收起骰盘（退出回放 / 复位 / 读档 / 重开时用） */
+    function cancelReplayRolls() {
+        replayRollToken += 1;
+        dismissDiceTable();
+    }
 
     function resetRandomEnv() {
         setStrongRandomSource(null);
@@ -361,6 +379,10 @@ export const useStrongGame = defineStore("strongGame", () => {
         if (replayCtx) {
             const landed = replayCtx.rolls.shift();
             if (!landed) return false;
+            replayFrameRolls.push({
+                requests: requests.map((request) => ({ ...request })),
+                landed: [...landed],
+            });
             onSettled([...landed]);
             return true;
         }
@@ -873,6 +895,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                     : BOSSES.find((item) => item.no === file.bossNo) ?? null;
             history.value = [];
             historyActionCounts = [];
+            cancelReplayRolls();
             replayMode.value = false;
             replayFrames.value = [];
             replayIndex.value = 0;
@@ -2741,6 +2764,7 @@ export const useStrongGame = defineStore("strongGame", () => {
 
     /* ---------- 回放接口 ---------- */
     function startNewGame(pick?: { hero?: number; level?: number }) {
+        cancelReplayRolls();
         resetRandomEnv();
         activeEntry = null;
         replayMode.value = false;
@@ -2796,6 +2820,7 @@ export const useStrongGame = defineStore("strongGame", () => {
 
     async function rebuildReplay(replay: StrongReplayV2): Promise<boolean> {
         if (!replay || replay.version !== 1) return false;
+        cancelReplayRolls();
         resetRandomEnv();
         activeEntry = null;
         replayMode.value = true;
@@ -2821,6 +2846,7 @@ export const useStrongGame = defineStore("strongGame", () => {
                         roll ? [...roll] : null,
                     ),
                 };
+                replayFrameRolls = [];
                 try {
                     const result = fn(...entry.args);
                     if (
@@ -2836,6 +2862,9 @@ export const useStrongGame = defineStore("strongGame", () => {
                     markRaw({
                         label: entry.label || entry.fn,
                         state: snapshot(),
+                        rolls: replayFrameRolls.length
+                            ? replayFrameRolls
+                            : undefined,
                     }),
                 );
             }
@@ -2861,21 +2890,59 @@ export const useStrongGame = defineStore("strongGame", () => {
         return true;
     }
 
-    function showReplayFrame(index: number) {
-        const frames = replayFrames.value;
-        if (!frames.length) return;
-        const i = Math.max(0, Math.min(index, frames.length - 1));
-        replayIndex.value = i;
+    /** 把某一帧的存档灌回 store */
+    function applyReplayFrame(frame: StrongReplayFrame) {
         applyingFrame = true;
         try {
-            restore(frames[i]!.state);
+            restore(frame.state);
         } finally {
             applyingFrame = false;
         }
     }
 
+    /**
+     * 跳到回放某一帧。
+     * 该步掷过骰子时，先把记录的骰盘动画播完（等玩家点「关闭骰盘」），
+     * 再把这一帧的局面改动应用到界面，而不是同时发生。
+     */
+    function showReplayFrame(index: number) {
+        const frames = replayFrames.value;
+        if (!frames.length) return;
+        const i = Math.max(0, Math.min(index, frames.length - 1));
+        const frame = frames[i]!;
+        replayIndex.value = i;
+        if (!replayMode.value) {
+            applyReplayFrame(frame);
+            return;
+        }
+        const token = ++replayRollToken;
+        const cancelled = () => token !== replayRollToken || !replayMode.value;
+        const rolls = frame.rolls;
+        if (rolls?.length) {
+            void (async () => {
+                // 骰盘不可用（加载失败 / 无 WebGL）时直接应用局面
+                await playReplayDiceRolls(rolls, cancelled);
+                if (cancelled()) return;
+                applyReplayFrame(frame);
+            })();
+            return;
+        }
+        // 不掷骰的步骤：若上一步的骰盘还在展示，先收起再改动界面
+        if (strongDiceTableView.rolling.value) {
+            dismissDiceTable();
+            void (async () => {
+                if (!(await waitDiceTableIdle(strongDiceTableView, cancelled))) return;
+                if (cancelled()) return;
+                applyReplayFrame(frame);
+            })();
+            return;
+        }
+        applyReplayFrame(frame);
+    }
+
     /** 复位置为未开局状态（不碰存档、不写记录） */
     function resetToSetup() {
+        cancelReplayRolls();
         replayMode.value = false;
         replayFrames.value = [];
         replayIndex.value = 0;

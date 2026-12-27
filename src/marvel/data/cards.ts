@@ -9,6 +9,10 @@
  */
 
 import type { CardDef } from "../game/types";
+import { EXPANSION_CARDS, EXPANSION_HERO_PACKS, EXPANSION_MODULAR_SETS } from "./expansion";
+import { EXPANSION_MODULAR_IDS, findScenarioByVillain, scenarioEncounterSets } from "./scenarios";
+
+export { EXPANSION_CARDS, EXPANSION_HERO_PACKS, EXPANSION_MODULAR_SETS };
 
 export const CARDS: CardDef[] = [
     { id: "black-panther-hero-black-panther", name: "黑豹", nameEn: "Black Panther", kind: "hero", traits: ["复仇者", "瓦坎达"], attack: 2, thwart: 2, defense: 2, hp: 11, handSize: 5, text: "复仇者 瓦坎达\n回击1（本角色被攻击后 对进行攻击的角色造成1点伤害。）\n\"攻击我就是攻击瓦坎达。", set: "black-panther", official: true },
@@ -247,18 +251,25 @@ export const CARDS: CardDef[] = [
 ];
 
 
+/** 全部卡牌（基础包 + 扩展包官方卡；可选英雄与剧本由 HERO_SETUPS / VILLAIN_SETUPS 控制） */
+export const ALL_CARDS: CardDef[] = [...CARDS, ...EXPANSION_CARDS];
+
 export const findCard = (id: string): CardDef | null =>
-    CARDS.find((card) => card.id === id) ?? null;
+    CARDS.find((card) => card.id === id) ??
+    EXPANSION_CARDS.find((card) => card.id === id) ??
+    null;
 
 export const cardImage = (id: string) => `/marvel/cards/${id}.webp`;
 
 /** 官方身份卡（5 位英雄 + 第二身份） */
-export const IDENTITIES: CardDef[] = CARDS.filter(
+export const IDENTITIES: CardDef[] = ALL_CARDS.filter(
     (c) => c.official && (c.kind === "hero" || c.kind === "alter_ego"),
 );
 
-/** 官方反派（3 个） */
-export const VILLAINS: CardDef[] = CARDS.filter((c) => c.official && c.kind === "villain");
+/** 官方反派（已登记为可玩剧本的反派） */
+export const VILLAINS: CardDef[] = ALL_CARDS.filter(
+    (c) => c.official && c.kind === "villain" && findScenarioByVillain(c.id)?.playable,
+);
 
 export interface HeroSetup {
     /** 英雄卡 id */
@@ -309,7 +320,7 @@ const CORE_BASIC = CARDS.filter(
     (c) => c.official && c.set === "core" && PLAYER_KINDS.has(c.kind),
 ).map((c) => c.id);
 
-export const HERO_SETUPS: HeroSetup[] = HERO_SETS.map((set) => {
+const CORE_HERO_SETUPS: HeroSetup[] = HERO_SETS.map((set) => {
     const hero = CARDS.find((c) => c.set === set && c.kind === "hero")!;
     const sig = CARDS.filter(
         (c) => c.set === set && PLAYER_KINDS.has(c.kind),
@@ -325,44 +336,56 @@ export const HERO_SETUPS: HeroSetup[] = HERO_SETS.map((set) => {
     };
 });
 
-export const MODULAR_RECOMMEND: Record<string, string> = {
-    rhino: "bomb-scare",
-    klaw: "masters-of-evil",
-    ultron: "under-attack",
-};
-
-const VILLAIN_STAGES: Record<string, { ids: string[]; max: number[] }> = {
-    rhino: {
-        ids: ["rhino-main_scheme-the-break-in"],
-        max: [7],
-    },
-    klaw: {
-        ids: ["klaw-main_scheme-underground-distribution", "klaw-main_scheme-secret-rendezvous"],
-        max: [6, 8],
-    },
-    ultron: {
-        ids: [
-            "ultron-main_scheme-the-crimson-cowl",
-            "ultron-main_scheme-assault-on-norad",
-            "ultron-main_scheme-countdown-to-oblivion",
-        ],
-        max: [3, 10, 5],
-    },
-};
-
-export const VILLAIN_SETUPS: VillainSetup[] = VILLAINS.map((v) => {
-    const stage = VILLAIN_STAGES[v.set]!;
-    const sets = [v.set, "standard", MODULAR_RECOMMEND[v.set] ?? ""].filter(Boolean);
-    const encounterDeck = CARDS.filter(
-        (c) => c.official && sets.includes(c.set) && ENCOUNTER_KINDS.has(c.kind),
+/** 扩展包英雄预组（签名牌集 + 同包属性牌集 + 重担 + 核心基础卡池） */
+const EXPANSION_HERO_SETUPS: HeroSetup[] = EXPANSION_HERO_PACKS.filter(
+    (p) => p.playable,
+).map((pack) => {
+    const sets = [...pack.signatureSets, ...pack.extraSets];
+    const hero = ALL_CARDS.find((c) => c.id === pack.heroIds[0])!;
+    const sig = ALL_CARDS.filter(
+        (c) => c.official && sets.includes(c.set) && PLAYER_KINDS.has(c.kind),
     ).map((c) => c.id);
+    const obligation = ALL_CARDS.find(
+        (c) => c.set === pack.signatureSets[0] && c.kind === "obligation",
+    );
     return {
-        villainId: v.id,
-        name: v.name,
-        mainSchemes: stage.ids,
-        mainSchemeMax: stage.max,
-        encounterDeck,
+        heroId: hero.id,
+        alterEgoId: pack.alterEgoId,
+        name: hero.name,
+        deck: [...sig, ...(obligation ? [obligation.id] : []), ...CORE_BASIC],
     };
+});
+
+export const HERO_SETUPS: HeroSetup[] = [
+    ...CORE_HERO_SETUPS,
+    ...EXPANSION_HERO_SETUPS,
+];
+
+/** 每个反派 set 的默认推荐模组组（来自剧本注册表 data/scenarios.ts） */
+export const MODULAR_RECOMMEND: Record<string, string> = Object.fromEntries(
+    VILLAINS.map((v) => [v.set, findScenarioByVillain(v.id)?.recommendedModular ?? ""]).filter(
+        ([, modular]) => !!modular,
+    ),
+);
+
+/** 可选反派剧本（由剧本注册表派生，保持与 VILLAINS 同序） */
+export const VILLAIN_SETUPS: VillainSetup[] = VILLAINS.flatMap((v) => {
+    const scenario = findScenarioByVillain(v.id);
+    if (!scenario || !scenario.playable) return [];
+    const encounterDeck = buildEncounterDeck(
+        v.id,
+        scenario.recommendedModular ?? "",
+        false,
+    );
+    return [
+        {
+            villainId: v.id,
+            name: v.name,
+            mainSchemes: scenario.stages.map((s) => s.mainSchemeId),
+            mainSchemeMax: scenario.stages.map((s) => s.maxThreat),
+            encounterDeck,
+        },
+    ];
 });
 
 export const findHeroSetup = (heroId: string): HeroSetup | null =>
@@ -372,7 +395,7 @@ export const findVillainSetup = (villainId: string): VillainSetup | null =>
     VILLAIN_SETUPS.find((v) => v.villainId === villainId) ?? null;
 
 /** 基础包可选模组遭遇组（全部 5 组） */
-export const MODULAR_SETS: { id: string; name: string }[] = [
+const CORE_MODULAR_SETS: { id: string; name: string }[] = [
     { id: "bomb-scare", name: "炸弹惊魂" },
     { id: "masters-of-evil", name: "邪恶大师" },
     { id: "under-attack", name: "大举进攻" },
@@ -380,21 +403,24 @@ export const MODULAR_SETS: { id: string; name: string }[] = [
     { id: "the-doomsday-chair", name: "末日座椅" },
 ];
 
-/** 按反派 + 模组 + 是否专家模式构建遭遇牌库 */
+/** 全部可选模组遭遇组（基础 5 + 扩展 10） */
+export const MODULAR_SETS: { id: string; name: string }[] = [
+    ...CORE_MODULAR_SETS,
+    ...EXPANSION_MODULAR_SETS.filter((m) => EXPANSION_MODULAR_IDS.includes(m.id)),
+];
+
+/** 按反派 + 模组 + 是否专家模式构建遭遇牌库（牌集列表来自剧本注册表） */
 export function buildEncounterDeck(
     villainId: string,
     modularId: string,
     expert = false,
 ): string[] {
-    const villain = VILLAINS.find((v) => v.id === villainId);
-    if (!villain) return [];
-    const sets = [
-        villain.set,
-        "standard",
-        modularId,
-        ...(expert ? ["expert"] : []),
-    ].filter(Boolean);
-    return CARDS.filter(
-        (c) => c.official && sets.includes(c.set) && ENCOUNTER_KINDS.has(c.kind),
+    const scenario = findScenarioByVillain(villainId);
+    if (!scenario) return [];
+    const sets = scenarioEncounterSets(scenario, modularId, expert);
+    const kinds = new Set(ENCOUNTER_KINDS);
+    if (scenario.mechanics.includes("environment-traits")) kinds.add("environment");
+    return ALL_CARDS.filter(
+        (c) => c.official && sets.includes(c.set) && kinds.has(c.kind),
     ).map((c) => c.id);
 }

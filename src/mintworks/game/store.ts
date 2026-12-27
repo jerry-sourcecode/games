@@ -133,6 +133,20 @@ export const useMintGame = defineStore("mintGame", () => {
     const replayIndex = ref(0);
     /** 刚写入的战绩引用，供结算弹窗「保存本局回放」补写 replayV2 */
     const lastRecord = shallowRef<MintRecord | null>(null);
+    /** 新一轮开始的过场动画通知（读取存档 / 回放重建 / 复位时不触发） */
+    const roundIntro = ref<{
+        id: number;
+        round: number;
+        firstPlayer: Owner;
+    } | null>(null);
+    let roundIntroSeq = 0;
+    function announceRound() {
+        roundIntro.value = {
+            id: ++roundIntroSeq,
+            round: state.value.round,
+            firstPlayer: state.value.firstPlayer,
+        };
+    }
     /** 重建期间：操作只写回放帧，不写 actions */
     let rebuildingFrames = false;
     /** 当前对局消费的随机源，newGame 时按 seed 初始化 */
@@ -340,6 +354,7 @@ export const useMintGame = defineStore("mintGame", () => {
             replayMode.value = false;
             replayFrames.value = [];
             replayIndex.value = 0;
+            roundIntro.value = null;
             state.value = data;
             state.value.turn = data.turn === "ai" ? "ai" : "player";
             state.value.difficulty = findDifficulty(data.difficulty).id;
@@ -523,7 +538,10 @@ export const useMintGame = defineStore("mintGame", () => {
                 }
             }
         }
-        if (!rebuildingFrames) save();
+        if (!rebuildingFrames) {
+            announceRound();
+            save();
+        }
     }
 
     function restart() {
@@ -537,6 +555,7 @@ export const useMintGame = defineStore("mintGame", () => {
     function resetToSetup() {
         state.value = emptyState();
         logId = 0;
+        roundIntro.value = null;
     }
 
     /* ---------- 薄荷与终局 ---------- */
@@ -1893,6 +1912,7 @@ export const useMintGame = defineStore("mintGame", () => {
         state.value.firstPlayer = state.value.pendingFirstPlayer;
         state.value.turn = state.value.firstPlayer;
         state.value.phase = "development";
+        if (!rebuildingFrames) announceRound();
         pushLog(
             `第 ${state.value.round} 轮开始，先手：${state.value.firstPlayer === "player"
                 ? "你"
@@ -2032,6 +2052,7 @@ export const useMintGame = defineStore("mintGame", () => {
         if (replay.version !== 1) return false;
         replayMode.value = true;
         replayIndex.value = 0;
+        roundIntro.value = null;
         rebuildingFrames = true;
         newGame(
             replay.persona,
@@ -2083,6 +2104,7 @@ export const useMintGame = defineStore("mintGame", () => {
         replayMode.value = false;
         replayFrames.value = [];
         replayIndex.value = 0;
+        roundIntro.value = null;
         resetToSetup();
     }
 
@@ -2123,6 +2145,7 @@ export const useMintGame = defineStore("mintGame", () => {
         replayFrames,
         replayIndex,
         lastRecord,
+        roundIntro,
         rebuildReplay,
         showReplayFrame,
         exitReplay,

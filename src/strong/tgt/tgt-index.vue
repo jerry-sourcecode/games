@@ -9,6 +9,7 @@ import type { DieColor, DieState } from "../core/types";
 import HeroSummary from "../component/hero-summary.vue";
 import DiceTray from "../component/dice-tray.vue";
 import DiceTable from "../component/dice-table.vue";
+import StrongLogModal from "../component/strong-log-modal.vue";
 import ZoomBadge from "../component/zoom-badge.vue";
 import { TGT_RANKS, getTgtRank } from "./data/rank";
 import { COLOR_CN, SCION_CAMP, useTgtGame, type TgtEnemy } from "./game/store";
@@ -41,6 +42,8 @@ const dialog = useDialog();
 
 const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
+/** 移动端战报弹层 */
+const logShow = ref(false);
 
 watch(
 	() => game.notice,
@@ -570,6 +573,13 @@ function useItem(uid: string) {
 						>可登顶</span
 					>
 					<div class="ml-auto flex items-center gap-1.5">
+						<button
+							type="button"
+							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none lg:hidden"
+							title="查看本局战报"
+							@click="logShow = true">
+							战报
+						</button>
 						<span
 							v-if="game.savedInfo && !replayMode"
 							class="text-[calc(14px*var(--ui-fs))] text-white/25">
@@ -1731,7 +1741,8 @@ function useItem(uid: string) {
 			</template>
 		</div>
 
-		<DiceTable v-if="started && !replayMode" />
+		<DiceTable v-if="started" />
+		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log.slice(-80)" />
 
 		<GameExitDialog
 			:show="exitShow && !replayMode"

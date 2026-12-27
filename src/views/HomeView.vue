@@ -9,6 +9,7 @@ import { marvelGame } from "@/marvel/data/marvelGame";
 import { mintworksGame } from "@/mintworks/data/mintworksGame";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
+import { resistGame } from "@/resist/data/resistGame";
 import { sprawlGame } from "@/sprawl/data/sprawlGame";
 import { strongGame } from "@/strong/data/strongGame";
 
@@ -87,6 +88,14 @@ const games: GameItem[] = [
 		tags: marvelGame.tags,
 		status: marvelGame.status,
 		url: "/marvel",
+	},
+	{
+		image: resistGame.cover,
+		title: resistGame.name,
+		subtitle: resistGame.tagline,
+		tags: resistGame.tags,
+		status: resistGame.status,
+		url: "/resist",
 	},
 ];
 

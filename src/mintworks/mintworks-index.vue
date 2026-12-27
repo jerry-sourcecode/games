@@ -354,6 +354,8 @@ let aiToken = 0;
 async function runAiLoop() {
 	if (props.replayMode) return;
 	if (aiThinking.value) return;
+	// 新一轮全屏过场期间先按住 AI，过场结束后由 dismissRoundCurtain 接力
+	if (roundCurtain.value) return;
 	if (
 		game.state.phase !== "development" ||
 		game.state.turn !== "ai" ||
@@ -386,6 +388,7 @@ async function runAiLoop() {
 			// watch 在 aiThinking 为 true 时不会重复启动循环，这里补一次接力
 			if (
 				!props.replayMode &&
+				!roundCurtain.value &&
 				game.state.phase === "development" &&
 				game.state.turn === "ai" &&
 				!game.state.aiPassed
@@ -395,6 +398,54 @@ async function runAiLoop() {
 		}
 	}
 }
+
+/* ---------- 新一轮全屏过场动画 ---------- */
+/** 过场停留时长（毫秒），点击任意处可提前跳过 */
+const ROUND_CURTAIN_MS = 1900;
+const roundCurtain = ref<{
+	id: number;
+	round: number;
+	firstPlayer: "player" | "ai";
+} | null>(null);
+let roundCurtainTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearRoundCurtain() {
+	if (roundCurtainTimer) {
+		clearTimeout(roundCurtainTimer);
+		roundCurtainTimer = null;
+	}
+	roundCurtain.value = null;
+}
+
+function dismissRoundCurtain() {
+	const wasShowing = roundCurtain.value !== null;
+	clearRoundCurtain();
+	if (wasShowing && !props.replayMode) void runAiLoop();
+}
+
+// game.roundIntro 只在真正开启新一轮时写入（读档 / 回放重建不写入）
+// 组件常驻（v-show）时 props.replayMode 切回对局可能残留旧通知，按 id 与回放态过滤
+watch(
+	() => game.roundIntro?.id ?? null,
+	() => {
+		const intro = game.roundIntro;
+		if (!intro || props.replayMode) {
+			clearRoundCurtain();
+			return;
+		}
+		if (roundCurtainTimer) clearTimeout(roundCurtainTimer);
+		roundCurtain.value = {
+			id: intro.id,
+			round: intro.round,
+			firstPlayer: intro.firstPlayer,
+		};
+		roundCurtainTimer = setTimeout(() => {
+			roundCurtainTimer = null;
+			dismissRoundCurtain();
+		}, ROUND_CURTAIN_MS);
+	},
+	{ immediate: true },
+);
 
 watch(
 	() => [
@@ -417,6 +468,7 @@ watch(
 	(active) => {
 		aiToken += 1;
 		aiThinking.value = false;
+		clearRoundCurtain();
 		actionNo.value = null;
 		inspect.value = null;
 		exitShow.value = false;
@@ -438,6 +490,7 @@ watch(
 		}
 		if (phase === "setup") {
 			// 回到设置页（退出对局 / 返回设置 / 下一局开始前）：清掉上一局留下的弹窗与选择
+			clearRoundCurtain();
 			actionNo.value = null;
 			inspect.value = null;
 			exitShow.value = false;
@@ -452,6 +505,7 @@ watch(
 onBeforeUnmount(() => {
 	aiToken += 1;
 	aiThinking.value = false;
+	clearRoundCurtain();
 	closeZoom();
 });
 </script>
@@ -1505,6 +1559,44 @@ onBeforeUnmount(() => {
 					draggable="false" />
 			</div>
 		</Teleport>
+
+		<!-- 新一轮全屏过场动画 -->
+		<Teleport to="body">
+			<Transition name="mint-curtain-out">
+				<div
+					v-if="roundCurtain"
+					:key="roundCurtain.id"
+					class="mint-curtain fixed inset-0 z-[200] grid cursor-pointer place-items-center overflow-hidden"
+					role="presentation"
+					aria-hidden="true"
+					@click="dismissRoundCurtain">
+					<div class="mint-curtain-glow" />
+					<div class="mint-curtain-grid" />
+					<div class="mint-curtain-sweep" />
+					<div class="relative flex flex-col items-center gap-3 px-6 text-center">
+						<p class="mint-curtain-kicker">
+							ROUND {{ roundCurtain.round }}
+						</p>
+						<div class="mint-curtain-ring">
+							<span class="mint-curtain-num">{{
+								roundCurtain.round
+							}}</span>
+						</div>
+						<h2 class="mint-curtain-title">
+							第 {{ roundCurtain.round }} 轮
+						</h2>
+						<p class="mint-curtain-sub">
+							先手：{{
+								roundCurtain.firstPlayer === "player"
+									? "你"
+									: game.persona.name
+							}}
+						</p>
+					</div>
+					<p class="mint-curtain-hint">点击任意处跳过</p>
+				</div>
+			</Transition>
+		</Teleport>
 	</div>
 </template>
 
@@ -1515,5 +1607,277 @@ onBeforeUnmount(() => {
 	letter-spacing: 0.16em;
 	text-transform: uppercase;
 	color: rgb(255 255 255 / 0.3);
+}
+
+/* ---------- 新一轮全屏过场 ---------- */
+.mint-curtain {
+	background:
+		radial-gradient(
+			circle at 50% 42%,
+			rgb(16 185 129 / 0.24),
+			transparent 58%
+		),
+		radial-gradient(
+			circle at 50% 118%,
+			rgb(52 211 153 / 0.16),
+			transparent 56%
+		),
+		linear-gradient(180deg, #03130c 0%, #041a10 100%);
+	animation: mint-curtain-in 0.28s ease-out both;
+}
+.mint-curtain-out-leave-active {
+	transition:
+		opacity 0.42s ease,
+		transform 0.42s ease;
+	pointer-events: none;
+}
+.mint-curtain-out-leave-to {
+	opacity: 0;
+	transform: scale(1.04);
+}
+.mint-curtain-glow {
+	position: absolute;
+	left: 50%;
+	top: 44%;
+	width: min(92vw, 780px);
+	height: min(92vw, 780px);
+	border-radius: 9999px;
+	background: radial-gradient(
+		circle,
+		rgb(110 231 183 / 0.28),
+		rgb(16 185 129 / 0.1) 42%,
+		transparent 68%
+	);
+	filter: blur(10px);
+	animation: mint-curtain-pulse 1.9s ease-out both;
+}
+.mint-curtain-grid {
+	position: absolute;
+	inset: 0;
+	background-image:
+		linear-gradient(rgb(110 231 183 / 0.07) 1px, transparent 1px),
+		linear-gradient(90deg, rgb(110 231 183 / 0.07) 1px, transparent 1px);
+	background-size: 56px 56px;
+	-webkit-mask-image: radial-gradient(
+		circle at 50% 44%,
+		black,
+		transparent 72%
+	);
+	mask-image: radial-gradient(circle at 50% 44%, black, transparent 72%);
+	animation: mint-curtain-fade 0.9s ease-out both;
+}
+.mint-curtain-sweep {
+	position: absolute;
+	inset: -30%;
+	background: linear-gradient(
+		105deg,
+		transparent 42%,
+		rgb(167 243 208 / 0.16) 50%,
+		transparent 58%
+	);
+	animation: mint-curtain-sweep 1.5s 0.12s cubic-bezier(0.22, 0.68, 0.36, 1)
+		both;
+}
+.mint-curtain-kicker {
+	font-size: calc(12.5px * var(--ui-fs));
+	letter-spacing: 0.62em;
+	text-indent: 0.62em;
+	color: rgb(167 243 208 / 0.75);
+	animation: mint-curtain-kicker 0.7s 0.16s
+		cubic-bezier(0.22, 0.68, 0.36, 1) both;
+}
+.mint-curtain-ring {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: clamp(144px, 30vh, 218px);
+	height: clamp(144px, 30vh, 218px);
+	border-radius: 9999px;
+	background: radial-gradient(
+		circle at 50% 30%,
+		rgb(52 211 153 / 0.26),
+		rgb(6 78 59 / 0.38) 60%,
+		rgb(2 23 16 / 0.92) 100%
+	);
+	box-shadow:
+		0 0 0 1px rgb(167 243 208 / 0.35),
+		0 0 46px rgb(16 185 129 / 0.45),
+		inset 0 0 32px rgb(110 231 183 / 0.25);
+	animation: mint-curtain-ring-in 0.72s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+}
+.mint-curtain-ring::before {
+	content: "";
+	position: absolute;
+	inset: -12px;
+	border-radius: 9999px;
+	border: 1px dashed rgb(167 243 208 / 0.35);
+	animation: mint-curtain-spin 9s linear infinite;
+}
+.mint-curtain-ring::after {
+	content: "";
+	position: absolute;
+	inset: -26px;
+	border-radius: 9999px;
+	border: 1px solid rgb(110 231 183 / 0.18);
+	animation: mint-curtain-ripple 1.4s ease-out 0.25s both;
+}
+.mint-curtain-num {
+	font-size: clamp(62px, 12.5vh, 100px);
+	font-weight: 800;
+	line-height: 1;
+	color: #d1fae5;
+	text-shadow: 0 0 34px rgb(110 231 183 / 0.7);
+	font-variant-numeric: tabular-nums;
+	animation: mint-curtain-num-in 0.65s 0.08s cubic-bezier(0.2, 1.2, 0.35, 1)
+		both;
+}
+.mint-curtain-title {
+	font-size: clamp(30px, 5.6vh, 46px);
+	font-weight: 700;
+	letter-spacing: 0.18em;
+	text-indent: 0.18em;
+	color: #f0fdf8;
+	text-shadow: 0 6px 30px rgb(16 185 129 / 0.4);
+	animation: mint-curtain-rise 0.62s 0.22s cubic-bezier(0.22, 0.68, 0.36, 1)
+		both;
+}
+.mint-curtain-sub {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	font-size: calc(14.5px * var(--ui-fs));
+	color: rgb(209 250 229 / 0.72);
+	animation: mint-curtain-rise 0.62s 0.36s cubic-bezier(0.22, 0.68, 0.36, 1)
+		both;
+}
+.mint-curtain-sub::before,
+.mint-curtain-sub::after {
+	content: "";
+	width: 44px;
+	height: 1px;
+	background: linear-gradient(90deg, transparent, rgb(110 231 183 / 0.6));
+}
+.mint-curtain-sub::after {
+	transform: scaleX(-1);
+}
+.mint-curtain-hint {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: max(28px, env(safe-area-inset-bottom));
+	text-align: center;
+	font-size: calc(12px * var(--ui-fs));
+	letter-spacing: 0.2em;
+	color: rgb(255 255 255 / 0.32);
+	animation: mint-curtain-fade 0.5s 0.9s both;
+}
+
+@keyframes mint-curtain-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes mint-curtain-fade {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@keyframes mint-curtain-pulse {
+	0% {
+		opacity: 0;
+		transform: translate(-50%, -50%) scale(0.6);
+	}
+	38% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0.85;
+		transform: translate(-50%, -50%) scale(1.08);
+	}
+}
+@keyframes mint-curtain-sweep {
+	0% {
+		transform: translateX(-60%);
+		opacity: 0;
+	}
+	22% {
+		opacity: 1;
+	}
+	100% {
+		transform: translateX(60%);
+		opacity: 0;
+	}
+}
+@keyframes mint-curtain-ring-in {
+	0% {
+		opacity: 0;
+		transform: scale(0.4) rotate(-24deg);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1) rotate(0deg);
+	}
+}
+@keyframes mint-curtain-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes mint-curtain-ripple {
+	0% {
+		opacity: 0.85;
+		transform: scale(0.82);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.24);
+	}
+}
+@keyframes mint-curtain-num-in {
+	0% {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+@keyframes mint-curtain-kicker {
+	0% {
+		opacity: 0;
+		letter-spacing: 1.1em;
+	}
+	100% {
+		opacity: 1;
+		letter-spacing: 0.62em;
+	}
+}
+@keyframes mint-curtain-rise {
+	0% {
+		opacity: 0;
+		transform: translateY(14px);
+		filter: blur(6px);
+	}
+	100% {
+		opacity: 1;
+		transform: translateY(0);
+		filter: blur(0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mint-curtain,
+	.mint-curtain * {
+		animation-duration: 0.01ms !important;
+		animation-delay: 0ms !important;
+		animation-iteration-count: 1 !important;
+	}
 }
 </style>

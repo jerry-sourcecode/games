@@ -9,6 +9,7 @@
  * 卡牌文字中的 [能量] / [精神] / [物理] / [任意] 即卡面资源图标（OCR 丢失后按卡图补回）。
  */
 
+import type { ExpansionEffect } from "./expansion";
 import type { CardDef, CardKind, ResourceType, StatusKind } from "./types";
 
 /** 资源类型中文名（与卡面图标对应） */
@@ -85,7 +86,7 @@ export const VIRTUAL_CARDS: Record<string, CardDef> = {
 
 /* ------------------------------------------------------------ 效果原语 */
 
-export type Effect =
+export type CoreEffect =
     | { t: "dmg"; n: number } // 对反派造成伤害（卡面写明「对反派」）
     | { t: "dmgEnemy"; n: number } // 对 1 个敌人造成伤害（由玩家选择反派或某个爪牙）
     | { t: "dmgMinion"; n: number } // 对 1 个爪牙造成伤害（由玩家选择；无爪牙则打反派）
@@ -105,7 +106,7 @@ export type Effect =
     | { t: "thwartSide"; n: number } // 移除支线密谋威胁
     | { t: "draw"; n: number }
     | { t: "drawToHandSize" }
-    | { t: "heal"; n: number } // 治疗英雄
+    | { t: "heal"; n: number; target?: "self" | "friendly" | "any" } // 治疗：默认自己（英雄）；friendly=友方角色（英雄自己+盟友）；any=任意角色（场上所有有生命值的角色：英雄自己、盟友、反派、爪牙）
     | { t: "damageSelf"; n: number }
     | { t: "stun" }
     | { t: "confuse" }
@@ -137,6 +138,10 @@ export type Effect =
     | { t: "discardLowest"; n: number } // 弃掉手牌中面值最低的 n 张牌
     | { t: "recoverAmazon" } // 从弃牌堆取回 1 张含亚马逊特性的牌
     | { t: "tutorAmazon" } // 弃 1 张手牌，从牌库查找 1 张含亚马逊特性的牌加入手牌
+    | { t: "lookTopPick"; n: number } // 查看牌库顶 n 张牌，选择其中 1 张加入手牌并弃掉其余
+
+/** 全部效果原语：基础包 + 扩展包声明式原语 */
+export type Effect = CoreEffect | ExpansionEffect;
 
 /* ------------------------------------------------------------ 事件 */
 
@@ -145,7 +150,7 @@ export const EVENT_EFFECTS: Record<string, Effect[]> = {
     "core-event-chase-them-down": [{ t: "dmgAll", n: 1 }],
     "core-event-counter-punch": [{ t: "dmgHeroAttack" }],
     "core-event-emergency": [{ t: "thwartScheme", n: 1 }],
-    "core-event-first-aid": [{ t: "heal", n: 2 }],
+    "core-event-first-aid": [{ t: "heal", n: 2, target: "any" }],
     "core-event-for-justice": [
         { t: "thwartScheme", n: 3, mentalBonus: 1 },
     ],
@@ -269,6 +274,8 @@ export interface AbilityDef {
     costIcons?: ResourceType[];
     /** 使用后横置该牌 */
     exhaustSelf?: boolean;
+    /** 使用后横置英雄（身份卡能力） */
+    exhaustHero?: boolean;
     /** 使用后消耗 1 个指示物（指示物耗尽弃掉该牌） */
     useCounter?: boolean;
     /** 需要处于该身份 */
@@ -312,10 +319,10 @@ export const CARD_ABILITIES: Record<string, AbilityDef[]> = {
     "core-support-med-team": [
         {
             id: "med",
-            label: "横置并消耗 1 指示物：治疗 2 点伤害",
+            label: "横置并消耗 1 指示物：治疗 1 个友方角色的 2 点伤害",
             exhaustSelf: true,
             useCounter: true,
-            effects: [{ t: "heal", n: 2 }],
+            effects: [{ t: "heal", n: 2, target: "friendly" }],
         },
     ],
     "core-support-surveillance-team": [
@@ -330,10 +337,10 @@ export const CARD_ABILITIES: Record<string, AbilityDef[]> = {
     "core-support-tac-team": [
         {
             id: "tac",
-            label: "横置并消耗 1 指示物：对反派造成 2 点伤害",
+            label: "横置并消耗 1 指示物：对 1 个敌人造成 2 点伤害",
             exhaustSelf: true,
             useCounter: true,
-            effects: [{ t: "dmg", n: 2 }],
+            effects: [{ t: "dmgEnemy", n: 2 }],
         },
     ],
     // 基础升级
@@ -499,7 +506,7 @@ export const CARD_ABILITIES: Record<string, AbilityDef[]> = {
 export const HERO_ABILITIES: Record<string, AbilityDef> = {
     "captain-marvel-hero-captain-marvel": {
         id: "energy-rechannel",
-        label: "花费 1 点能量资源，治疗 1 点，抽 1 张",
+        label: "能量重导",
         cost: 1,
         costIcons: ["energy"],
         form: "hero",
@@ -507,19 +514,19 @@ export const HERO_ABILITIES: Record<string, AbilityDef> = {
     },
     "captain-marvel-alter_ego-carol-danvers": {
         id: "commander",
-        label: "抽 1 张牌",
+        label: "指挥官",
         form: "alter_ego",
         effects: [{ t: "draw", n: 1 }],
     },
     "iron-man-alter_ego-tony-stark": {
         id: "futurist",
-        label: "抽 1 张牌，弃牌库顶 2 张",
+        label: "未来学家",
         form: "alter_ego",
-        effects: [{ t: "draw", n: 1 }, { t: "millTop", n: 2 }],
+        effects: [{ t: "lookTopPick", n: 3 }],
     },
     "spider-man-alter_ego-peter-parker": {
         id: "scientist",
-        label: "产生 1 点精神资源",
+        label: "科学家",
         form: "alter_ego",
         effects: [{ t: "generate", icons: ["mental"] }],
     },

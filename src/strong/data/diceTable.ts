@@ -67,6 +67,8 @@ let closeWaiter: (() => void) | null = null;
 const CLOSE_TIMEOUT = 30000;
 /** 一次投掷最多等多久 */
 const ROLL_TIMEOUT = 8000;
+/** 收到收起请求（回放切帧 / 退出回放）：仍在抛掷，停稳后不再等按钮直接关闭 */
+let dismissAfterSettle = false;
 
 function waitForClose(): Promise<void> {
     return new Promise((resolve) => {
@@ -82,11 +84,25 @@ function waitForClose(): Promise<void> {
 
 /** 玩家点击「关闭骰盘」 */
 export function closeDiceTable() {
+    dismissAfterSettle = false;
     diceRolling.value = false;
     diceSettled.value = false;
     const finish = closeWaiter;
     closeWaiter = null;
     finish?.();
+}
+
+/**
+ * 收起骰盘：已停稳则直接关闭；仍在抛掷则记下标记，停稳后立刻自动关闭，
+ * 不再停留等待「关闭骰盘」（回放切到不掷骰的帧 / 退出回放时用）。
+ */
+export function dismissDiceTable() {
+    if (!diceRolling.value) return;
+    if (diceSettled.value) {
+        closeDiceTable();
+        return;
+    }
+    dismissAfterSettle = true;
 }
 
 function loadCtor(): Promise<DiceRollerCtor | null> {
@@ -143,6 +159,7 @@ export function unmountDiceTable() {
     roller = null;
     host = null;
     busy = false;
+    dismissAfterSettle = false;
     diceRolling.value = false;
     diceSettled.value = false;
     const finish = closeWaiter;
@@ -198,6 +215,7 @@ export async function rollDiceTable(
 ): Promise<boolean> {
     if (!requests.length || busy) return false;
     busy = true;
+    dismissAfterSettle = false;
     diceRolling.value = true;
     diceSettled.value = false;
     let landed: number[] | null = null;
@@ -208,10 +226,21 @@ export async function rollDiceTable(
         busy = false;
     }
     if (!landed) {
+        dismissAfterSettle = false;
         diceRolling.value = false;
         return false;
     }
+    if (!diceRolling.value) {
+        // 抛掷期间骰盘已被卸载：不再等待「关闭骰盘」
+        dismissAfterSettle = false;
+        return false;
+    }
     onSettled?.(landed);
+    if (dismissAfterSettle) {
+        // 收起请求在抛掷期间到达：停稳即关闭，不再等待玩家点按钮
+        closeDiceTable();
+        return true;
+    }
     diceSettled.value = true;
     await waitForClose();
     return true;

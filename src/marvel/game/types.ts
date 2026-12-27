@@ -83,6 +83,10 @@ export interface CardDef {
      * 该牌从遭遇牌库翻开作为「增效牌」时，每个图标 +1 点攻击 / 密谋值；0 或无图标 = +0。
      */
     boost?: number;
+    /** 增效图标为 ★ 星标（翻开触发「★增效：…」而非按图标数加值；boost 仍按图标计 1） */
+    boostStar?: boolean;
+    /** 永久牌（如战役升级：不洗入牌组、无费用） */
+    permanent?: boolean;
 }
 
 /** 英雄（含双面身份） */
@@ -168,12 +172,74 @@ export interface SchemeState {
     stashed?: string[];
 }
 
+/** 英雄可用形态（默认第二身份 + 英雄；蚁人 / 黄蜂女为三面身份卡，额外有巨大 / 微小形态） */
+export type PlayerForm = "alter" | "hero" | "giant" | "tiny";
+
+/** 扩展英雄包定义（数据驱动；playable=false 时仅入库，不进入可选列表） */
+export interface HeroPackDef {
+    /** 牌组代码（如 "ant"、"captain-america"） */
+    id: string;
+    /** 中文名 */
+    name: string;
+    /** 英雄专属牌集（CardDef.set） */
+    signatureSets: string[];
+    /** 同包属性 / 基础牌集（素材里与专属牌分开编号，如 cap、bkw；可为空） */
+    extraSets: string[];
+    /** 劲敌组（CardDef.set） */
+    nemesisSet: string;
+    /** 独立牌库牌集（如奇异博士的咒术牌库），不洗入玩家牌组 */
+    specialSets: string[];
+    /** 英雄身份卡 id（单面 1 张；三面身份卡 2 张 = 微小 / 巨大） */
+    heroIds: string[];
+    /** 第二身份卡 id */
+    alterEgoId: string;
+    /** 可用形态（默认 ["alter", "hero"]） */
+    forms: PlayerForm[];
+    /** 引擎需支持的专属机制标签（阶段 2 按此排期） */
+    mechanics: string[];
+    /** 引擎是否已完整支持该英雄 */
+    playable: boolean;
+}
+
+/** 剧本阶段（一阶段主线密谋 + 完成阈值） */
+export interface ScenarioStageDef {
+    /** 主线密谋卡 id */
+    mainSchemeId: string;
+    /** 威胁阈值（达到即本阶段失败） */
+    maxThreat: number;
+}
+
+/** 反派剧本定义（基础包 3 个 + 扩展包剧本；驱动开局、遭遇牌库构建与剧本专属规则分派） */
+export interface ScenarioDef {
+    id: string;
+    /** 中文名 */
+    name: string;
+    /** 来源：核心包 / 扩展包（选择界面分段用） */
+    source: "core" | "expansion";
+    /** 起始反派身份卡 id（第 I 阶段） */
+    villainId: string;
+    /** 主线密谋阶段（顺序即推进顺序） */
+    stages: ScenarioStageDef[];
+    /** 剧本专属遭遇组（CardDef.set，不含 standard / expert / 模组） */
+    encounterSets: string[];
+    /** 可选模组组 id（不含 standard / expert） */
+    modularSets: string[];
+    /** 默认推荐模组组 id */
+    recommendedModular: string | null;
+    /** 引擎需支持的专属机制标签（阶段 2 按此排期） */
+    mechanics: string[];
+    /** playable=false 时仅登记，不出现在可选列表 */
+    playable: boolean;
+}
+
 /** 玩家状态 */
 export interface PlayerState {
     heroId: string;
     alterEgoId: string;
     /** 当前是否为英雄身份 */
     isHero: boolean;
+    /** 当前形态（扩展三面身份卡用；缺省按 isHero 推导） */
+    form?: PlayerForm;
     /** 当前生命 */
     hp: number;
     /** 最大生命 */
@@ -188,6 +254,11 @@ export interface PlayerState {
     allies: CharacterState[];
     upgrades: string[];
     supports: string[];
+    /** 通用指示物（key = 卡牌 id / 自定义名，如 pym、arrow） */
+    counters?: Record<string, number>;
+    /** 独立牌库（如咒术牌库） */
+    specialDeck?: string[];
+    specialDiscard?: string[];
     /** 每回合已用行动计数 */
     actionsUsed: number;
 }
@@ -214,6 +285,16 @@ export interface GameState {
     encounterDiscard: string[];
     /** 反派已推进的威胁（主线密谋威胁满即失败） */
     villainSchemeBonus: number;
+    /** 剧本 id（见 data/scenarios.ts） */
+    scenarioId?: string;
+    /** 剧本专属状态（多反派 / 当前指示物 / 延时段等，扩展剧本用） */
+    scenarioState?: Record<string, number | boolean | string>;
+    /** 额外反派（拆迁组等多反派剧本） */
+    extraVillains?: CharacterState[];
+    /** 多套遭遇牌库（key = 反派 id 或阵营名） */
+    encounterDecks?: Record<string, string[]>;
+    /** 放逐区（从游戏中移除的卡） */
+    setAside?: string[];
     /** 日志 */
     log: { text: string; tone: "info" | "good" | "bad" }[];
     /** 结算结果 */
