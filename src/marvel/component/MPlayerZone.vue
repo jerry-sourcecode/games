@@ -205,7 +205,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 	<div class="flex flex-col gap-3">
 		<!-- 牌库 / 弃牌 / 资源 -->
 		<div
-			class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[calc(13px*var(--ui-fs))] text-bone/35">
+			class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[calc(13px*var(--ui-small-fs))] text-bone/35">
 			<span>牌库 {{ game.deck.length }}</span>
 			<button
 				type="button"
@@ -222,7 +222,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 		<div
 			v-if="showDiscard"
 			class="rounded-xl border border-white/10 bg-white/[0.03] p-2">
-			<div class="mb-1.5 flex items-center justify-between text-[calc(12px*var(--ui-fs))] text-bone/55">
+			<div class="mb-1.5 flex items-center justify-between text-[calc(12px*var(--ui-small-fs))] text-bone/55">
 				<span>玩家弃牌堆（{{ game.discard.length }}）</span>
 				<button type="button" class="cursor-pointer hover:text-bone" @click="showDiscard = false">收起</button>
 			</div>
@@ -251,7 +251,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 			<div class="flex items-center justify-between gap-2">
 				<span class="eyebrow text-brass-300/70">玩家</span>
 				<span
-					class="text-[calc(12px*var(--ui-fs))] text-bone/40">
+					class="text-[calc(12px*var(--ui-small-fs))] text-bone/40">
 					{{ game.isHero ? "英雄身份" : "第二身份" }} 手牌上限
 					{{ game.handSize }}
 				</span>
@@ -283,7 +283,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 					</button>
 					<span
 						v-if="game.heroExhausted"
-						class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] whitespace-nowrap text-bone/60">
+						class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] whitespace-nowrap text-bone/60">
 						已横置
 					</span>
 				</div>
@@ -292,7 +292,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 					<!-- 生命 -->
 					<div>
 						<div
-							class="mb-1 flex items-center justify-between text-[calc(12px*var(--ui-fs))] text-bone/45">
+							class="mb-1 flex items-center justify-between text-[calc(12px*var(--ui-small-fs))] text-bone/45">
 							<span>生命</span>
 							<span class="text-emerald-200"
 								>{{ game.hp }}/{{ game.maxHp }}</span
@@ -313,7 +313,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<div
 							class="rounded-lg border border-white/8 bg-white/[0.03] py-1">
 							<p
-								class="text-[calc(11px*var(--ui-fs))] text-bone/35">
+								class="text-[calc(11px*var(--ui-small-fs))] text-bone/35">
 								攻击
 							</p>
 							<p
@@ -324,7 +324,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<div
 							class="rounded-lg border border-white/8 bg-white/[0.03] py-1">
 							<p
-								class="text-[calc(11px*var(--ui-fs))] text-bone/35">
+								class="text-[calc(11px*var(--ui-small-fs))] text-bone/35">
 								化解
 							</p>
 							<p
@@ -335,7 +335,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<div
 							class="rounded-lg border border-white/8 bg-white/[0.03] py-1">
 							<p
-								class="text-[calc(11px*var(--ui-fs))] text-bone/35">
+								class="text-[calc(11px*var(--ui-small-fs))] text-bone/35">
 								防御
 							</p>
 							<p
@@ -347,7 +347,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 
 					<span
 						v-if="game.hasAerial"
-						class="w-max rounded-full border border-sky-300/45 bg-sky-400/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-sky-200">
+						class="w-max rounded-full border border-sky-300/45 bg-sky-400/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-sky-200">
 						空中
 					</span>
 
@@ -407,7 +407,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 					v-for="s in game.status"
 					:key="s"
 					type="button"
-					class="cursor-pointer rounded-full border px-1.5 py-0.5 text-[calc(12px*var(--ui-fs))] leading-4 transition hover:brightness-125"
+					class="cursor-pointer rounded-full border px-1.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4 transition hover:brightness-125"
 					:class="[
 						statusClass(s),
 						isStatusPicked(s) ? 'ring-2 ring-white/50' : '',
@@ -426,7 +426,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 					v-for="o in game.obligations"
 					:key="o"
 					type="button"
-					class="cursor-pointer rounded-full border border-rose-300/45 bg-rose-400/10 px-1.5 py-0.5 text-[calc(12px*var(--ui-fs))] leading-4 text-rose-200 transition hover:brightness-125"
+					class="cursor-pointer rounded-full border border-rose-300/45 bg-rose-400/10 px-1.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4 text-rose-200 transition hover:brightness-125"
 					:class="isObligationPicked(o) ? 'ring-2 ring-white/50' : ''"
 					:title="`查看【${cardOf(o)?.name ?? '重担'}】`"
 					@mouseenter="hoverCard(o)"
@@ -444,7 +444,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 			<div class="flex items-center justify-between gap-2">
 				<span class="eyebrow text-brass-300/70">盟友</span>
 				<span
-					class="text-[calc(12px*var(--ui-fs))] text-bone/35">
+					class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">
 					{{ game.allies.length }} / {{ game.allyLimit }} 位
 				</span>
 			</div>
@@ -478,14 +478,14 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<span
 							v-if="game.uses[a.cardId] !== undefined"
-							class="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200"
+							class="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-small-fs))] text-brass-200"
 							title="指示物数量">
 							{{ game.uses[a.cardId] }}
 						</span>
 						<button
 							v-if="a.status.includes('tough')"
 							type="button"
-							class="absolute -top-1.5 -left-1.5 z-10 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-sky-200 transition hover:brightness-125"
+							class="absolute -top-1.5 -left-1.5 z-10 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-sky-200 transition hover:brightness-125"
 							:class="
 								isStatusPicked('tough')
 									? 'ring-2 ring-white/50'
@@ -499,7 +499,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<span
 							v-if="a.exhausted"
-							class="pointer-events-none absolute inset-x-1 bottom-1 rounded bg-ink-950/85 py-0.5 text-center text-[calc(11px*var(--ui-fs))] text-bone/60">
+							class="pointer-events-none absolute inset-x-1 bottom-1 rounded bg-ink-950/85 py-0.5 text-center text-[calc(11px*var(--ui-small-fs))] text-bone/60">
 							已横置
 						</span>
 					</div>
@@ -508,11 +508,11 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<div
 							class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
 							<span
-								class="truncate text-[calc(13px*var(--ui-fs))] text-bone/80">
+								class="truncate text-[calc(13px*var(--ui-small-fs))] text-bone/80">
 								{{ cardOf(a.cardId)?.name }}
 							</span>
 							<span
-								class="text-[calc(12px*var(--ui-fs))] text-bone/55">
+								class="text-[calc(12px*var(--ui-small-fs))] text-bone/55">
 								♥ {{ a.hp }}/{{ a.maxHp }}
 							</span>
 						</div>
@@ -528,7 +528,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<p
 							v-if="!game.allyAbilities(a.cardId).length"
-							class="text-[calc(12px*var(--ui-fs))] leading-5 text-bone/30">
+							class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/30">
 							没有自动化主动能力。
 						</p>
 					</div>
@@ -536,7 +536,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 			</div>
 			<p
 				v-else
-				class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/30">
+				class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/30">
 				还没有盟友。
 			</p>
 		</section>
@@ -548,7 +548,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 			<div class="flex items-center justify-between gap-2">
 				<span class="eyebrow text-brass-300/70">升级 / 支援</span>
 				<span
-					class="text-[calc(12px*var(--ui-fs))] text-bone/35">
+					class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">
 					{{ game.upgrades.length + game.supports.length }} 张
 				</span>
 			</div>
@@ -571,7 +571,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							@click="emit('select-upgrade', id)" />
 						<span
 							v-if="game.upgradeTargets[id]"
-							class="pointer-events-none absolute -top-1.5 -left-1.5 rounded-full border border-amber-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] leading-3 text-amber-200"
+							class="pointer-events-none absolute -top-1.5 -left-1.5 rounded-full border border-amber-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] leading-3 text-amber-200"
 							:title="
 								game.upgradeTargets[id] === 'villain'
 									? '已附属反派'
@@ -585,23 +585,23 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</span>
 						<span
 							v-if="game.uses[id] !== undefined"
-							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200">
+							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-small-fs))] text-brass-200">
 							{{ game.uses[id] }}
 						</span>
 						<span
 							v-if="game.tapped[`u:${id}`]"
-							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-fs))] text-bone/60">
+							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-small-fs))] text-bone/60">
 							横置
 						</span>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-center gap-1.5">
 							<span
-								class="shrink-0 rounded-full border border-brass-300/35 bg-brass-300/10 px-1.5 text-[calc(10.5px*var(--ui-fs))] leading-4 text-brass-200">
+								class="shrink-0 rounded-full border border-brass-300/35 bg-brass-300/10 px-1.5 text-[calc(10.5px*var(--ui-small-fs))] leading-4 text-brass-200">
 								升级
 							</span>
 							<span
-								class="truncate text-[calc(13px*var(--ui-fs))] text-bone/80">
+								class="truncate text-[calc(13px*var(--ui-small-fs))] text-bone/80">
 								{{ cardOf(id)?.name }}
 							</span>
 						</div>
@@ -617,7 +617,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<p
 							v-if="!game.cardAbilities(id).length"
-							class="text-[calc(12px*var(--ui-fs))] leading-5 text-bone/30">
+							class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/30">
 							无主动行动，效果见卡面。
 						</p>
 					</div>
@@ -638,23 +638,23 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							@click="emit('select-support', id)" />
 						<span
 							v-if="game.uses[id] !== undefined"
-							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200">
+							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-small-fs))] text-brass-200">
 							{{ game.uses[id] }}
 						</span>
 						<span
 							v-if="game.tapped[`s:${id}`]"
-							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-fs))] text-bone/60">
+							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-small-fs))] text-bone/60">
 							横置
 						</span>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-center gap-1.5">
 							<span
-								class="shrink-0 rounded-full border border-sky-300/35 bg-sky-300/10 px-1.5 text-[calc(10.5px*var(--ui-fs))] leading-4 text-sky-200">
+								class="shrink-0 rounded-full border border-sky-300/35 bg-sky-300/10 px-1.5 text-[calc(10.5px*var(--ui-small-fs))] leading-4 text-sky-200">
 								支援
 							</span>
 							<span
-								class="truncate text-[calc(13px*var(--ui-fs))] text-bone/80">
+								class="truncate text-[calc(13px*var(--ui-small-fs))] text-bone/80">
 								{{ cardOf(id)?.name }}
 							</span>
 						</div>
@@ -671,7 +671,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						<div
 							v-if="id === 'hawkeye-upgrade-hawkeyes-quiver' && game.quiverArrows.length"
 							class="flex flex-wrap items-center gap-1.5">
-							<span class="text-[calc(11.5px*var(--ui-fs))] text-bone/45">附属箭矢：</span>
+							<span class="text-[calc(11.5px*var(--ui-small-fs))] text-bone/45">附属箭矢：</span>
 							<button
 								v-for="arrow in game.quiverArrows"
 								:key="`qa-${arrow}`"
@@ -685,7 +685,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</div>
 						<p
 							v-if="!game.cardAbilities(id).length"
-							class="text-[calc(12px*var(--ui-fs))] leading-5 text-bone/30">
+							class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/30">
 							没有自动化主动行动。
 						</p>
 					</div>
@@ -693,7 +693,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 			</div>
 			<p
 				v-else
-				class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/30">
+				class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/30">
 				还没有升级或支援。
 			</p>
 		</section>
@@ -709,7 +709,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 	border: 1px solid rgb(255 255 255 / 0.13);
 	background: rgb(255 255 255 / 0.045);
 	padding: 0.3rem 0.72rem;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.4;
 	color: rgb(242 239 231 / 0.78);
 	white-space: nowrap;
@@ -736,7 +736,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 	border: 1px solid rgb(238 208 143 / 0.45);
 	background: rgb(238 208 143 / 0.12);
 	padding: 0.3rem 0.72rem;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.4;
 	color: #fbf3dc;
 	white-space: nowrap;
@@ -764,7 +764,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 	background: rgb(238 208 143 / 0.08);
 	padding: 0.38rem 0.6rem;
 	text-align: left;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.35;
 	color: rgb(251 243 220 / 0.9);
 	transition: all 0.2s;

@@ -310,7 +310,7 @@ export interface EnemyDef {
     poisonIfDamageAt?: number;
     /** 掷出对子时的特殊处理：die = 伤害取骰面；base = 仍按基础伤害命中 */
     pairDamageMode?: "die" | "base";
-    /** 单次造成不少于该点伤害时摧毁玩家一件装备（水晶龙） */
+    /** 单次造成不少于该点伤害时随机摧毁玩家一件装备（水晶龙） */
     destroyGearAt?: number;
     /* ---- A5 余烬王座 / A6 玛莉西亚的藏身处 ---- */
     /** 成功反击时使玩家获得中毒（火蝠） */
@@ -2406,7 +2406,7 @@ export const BOSSES: EnemyDef[] = [
         weak: "fire",
         gold: 3,
         loot: 0,
-        text: "若水晶龙单次造成 8 点或更多伤害，它会摧毁你身上穿戴的一件装备（由你选择）。",
+        text: "若水晶龙单次造成 8 点或更多伤害，它会摧毁你身上穿戴的一件装备（随机选择）。",
         destroyGearAt: 8,
         boss: true,
         pack: "a4-crystal-cavern",

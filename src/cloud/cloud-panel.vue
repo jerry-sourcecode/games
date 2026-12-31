@@ -135,7 +135,7 @@ const badge = computed(() => {
 });
 
 const fieldClass =
-	"mt-1 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-[calc(13px*var(--ui-fs))] text-bone/90 transition-colors placeholder:text-bone/25 focus:border-brass-300/55 focus:outline-none focus:ring-2 focus:ring-brass-300/15";
+	"mt-1 w-full rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-[calc(13px*var(--ui-small-fs))] text-bone/90 transition-colors placeholder:text-bone/25 focus:border-brass-300/55 focus:outline-none focus:ring-2 focus:ring-brass-300/15";
 </script>
 
 <template>
@@ -148,15 +148,15 @@ const fieldClass =
 			<div
 				class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white/[0.03] px-3 py-2.5">
 				<div class="min-w-0">
-					<p class="text-[calc(13px*var(--ui-fs))] font-medium text-bone/90">
+					<p class="text-[calc(13px*var(--ui-small-fs))] font-medium text-bone/90">
 						{{ cloud.loggedIn ? cloud.username : "未登录" }}
 					</p>
-					<p class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-bone/40">
+					<p class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-bone/40">
 						{{ statusText }}
 					</p>
 				</div>
 				<span
-					class="rounded-full border px-2 py-0.5 text-[calc(11px*var(--ui-fs))]"
+					class="rounded-full border px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))]"
 					:class="
 						badge.tone === 'error'
 							? 'border-rose-400/40 bg-rose-400/10 text-rose-200'
@@ -175,7 +175,7 @@ const fieldClass =
 						v-for="item in TABS"
 						:key="item.key"
 						type="button"
-						class="press cursor-pointer rounded-full px-3.5 py-1 text-[calc(12.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						class="press cursor-pointer rounded-full px-3.5 py-1 text-[calc(12.5px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						:class="
 							tab === item.key
 								? 'bg-brass-300/[0.14] text-brass-100 ring-1 ring-brass-300/30 ring-inset'
@@ -187,7 +187,7 @@ const fieldClass =
 				</div>
 
 				<label class="block">
-					<span class="text-[calc(12px*var(--ui-fs))] text-bone/50">用户名</span>
+					<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">用户名</span>
 					<input
 						v-model="name"
 						type="text"
@@ -197,7 +197,7 @@ const fieldClass =
 				</label>
 
 				<label class="block">
-					<span class="text-[calc(12px*var(--ui-fs))] text-bone/50">密码</span>
+					<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">密码</span>
 					<input
 						v-model="secret"
 						type="password"
@@ -215,7 +215,7 @@ const fieldClass =
 
 				<template v-if="tab === 'register'">
 					<label class="block">
-						<span class="text-[calc(12px*var(--ui-fs))] text-bone/50">邀请码</span>
+						<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">邀请码</span>
 						<input
 							v-model="invite"
 							type="text"
@@ -223,7 +223,7 @@ const fieldClass =
 							:class="fieldClass" />
 					</label>
 					<label class="block">
-						<span class="text-[calc(12px*var(--ui-fs))] text-white/45">
+						<span class="text-[calc(12px*var(--ui-small-fs))] text-white/45">
 							主密码提示（可选）
 						</span>
 						<input
@@ -236,7 +236,7 @@ const fieldClass =
 
 				<label
 					v-if="tab === 'login'"
-					class="flex cursor-pointer items-center gap-2 text-[calc(12px*var(--ui-fs))] text-bone/55">
+					class="flex cursor-pointer items-center gap-2 text-[calc(12px*var(--ui-small-fs))] text-bone/55">
 					<input
 						v-model="rememberMe"
 						type="checkbox"
@@ -247,7 +247,7 @@ const fieldClass =
 				<div class="flex items-center justify-end gap-2">
 					<button
 						type="button"
-						class="press cursor-pointer rounded-full px-5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14110a] shadow-[0_12px_28px_-14px_rgba(220,181,107,0.8),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-brass-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="press cursor-pointer rounded-full px-5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14110a] shadow-[0_12px_28px_-14px_rgba(220,181,107,0.8),inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-brass-200 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						style="background: #dcb56b"
 						:disabled="pending"
 						@click="submit">
@@ -267,14 +267,14 @@ const fieldClass =
 				<div class="grid grid-cols-2 gap-2">
 					<button
 						type="button"
-						class="press cursor-pointer rounded-xl border border-brass-300/40 bg-brass-300/10 px-3 py-2 text-[calc(12.5px*var(--ui-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="press cursor-pointer rounded-xl border border-brass-300/40 bg-brass-300/10 px-3 py-2 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						:disabled="pending"
 						@click="upload">
 						立即上传
 					</button>
 					<button
 						type="button"
-						class="press cursor-pointer rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-[calc(12.5px*var(--ui-fs))] text-bone/70 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="press cursor-pointer rounded-xl border border-line bg-white/[0.04] px-3 py-2 text-[calc(12.5px*var(--ui-small-fs))] text-bone/70 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						:disabled="pending"
 						@click="confirmDownload = true">
 						从云端下载
@@ -284,19 +284,19 @@ const fieldClass =
 				<div
 					v-if="confirmDownload"
 					class="rounded-2xl border border-rose-400/35 bg-rose-400/[0.08] px-3 py-2.5">
-					<p class="text-[calc(12px*var(--ui-fs))] leading-5 text-rose-100/80">
+					<p class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-rose-100/80">
 						会用云端数据覆盖这台设备上的对局存档、游戏记录与设置，覆盖后页面会重新加载。
 					</p>
 					<div class="mt-2 flex items-center justify-end gap-2">
 						<button
 							type="button"
-							class="cursor-pointer rounded-full border border-line-strong px-3 py-1 text-[calc(12px*var(--ui-fs))] text-bone/60 transition-colors hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+							class="cursor-pointer rounded-full border border-line-strong px-3 py-1 text-[calc(12px*var(--ui-small-fs))] text-bone/60 transition-colors hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 							@click="confirmDownload = false">
 							取消
 						</button>
 						<button
 							type="button"
-							class="press cursor-pointer rounded-full bg-rose-400 px-3 py-1 text-[calc(12px*var(--ui-fs))] font-semibold text-rose-950 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-rose-200/70 focus-visible:outline-none"
+							class="press cursor-pointer rounded-full bg-rose-400 px-3 py-1 text-[calc(12px*var(--ui-small-fs))] font-semibold text-rose-950 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-rose-200/70 focus-visible:outline-none"
 							@click="download">
 							确认覆盖
 						</button>
@@ -305,12 +305,12 @@ const fieldClass =
 
 				<div
 					class="flex items-center justify-between gap-2 rounded-2xl border border-line bg-white/[0.03] px-3 py-2">
-					<p class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-bone/35">
+					<p class="text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-bone/35">
 						改动约 2 秒后自动上传；进入游戏时会自动拉取最新数据。
 					</p>
 					<button
 						type="button"
-						class="shrink-0 cursor-pointer rounded-full border border-line px-3 py-1 text-[calc(12px*var(--ui-fs))] text-bone/50 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-300/40 focus-visible:outline-none"
+						class="shrink-0 cursor-pointer rounded-full border border-line px-3 py-1 text-[calc(12px*var(--ui-small-fs))] text-bone/50 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-rose-300/40 focus-visible:outline-none"
 						@click="cloud.logout()">
 						退出登录
 					</button>
@@ -319,7 +319,7 @@ const fieldClass =
 
 			<p
 				v-if="message"
-				class="rounded-xl border px-3 py-2 text-[calc(12px*var(--ui-fs))] leading-5"
+				class="rounded-xl border px-3 py-2 text-[calc(12px*var(--ui-small-fs))] leading-5"
 				:class="
 					messageTone === 'error'
 						? 'border-rose-400/35 bg-rose-400/[0.08] text-rose-100/85'

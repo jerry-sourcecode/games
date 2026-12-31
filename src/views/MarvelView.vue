@@ -106,13 +106,13 @@ watch(
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
 							<p
-								class="text-[calc(13px*var(--ui-fs))] text-bone/35">
+								class="text-[calc(13px*var(--ui-small-fs))] text-bone/35">
 								最近 {{ recordRows.length }} 局
 							</p>
 							<button
 								v-if="recordRows.length"
 								type="button"
-								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-bone/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-bone/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -128,7 +128,7 @@ watch(
 								<div
 									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(14px*var(--ui-fs))]">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(12.5px*var(--ui-fs))] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(12.5px*var(--ui-small-fs))] font-semibold"
 										:class="
 											item.win
 												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
@@ -160,7 +160,7 @@ watch(
 								</div>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									:class="
 										item.replay
 											? 'cursor-pointer border-brass-300/40 bg-brass-300/[0.10] text-brass-100 hover:bg-brass-300/20'
@@ -177,7 +177,7 @@ watch(
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除回放或这条记录"
 									@click="onDelete(item)">
 									删除

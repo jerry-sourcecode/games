@@ -154,12 +154,12 @@ watch(
 			:style="height === '100%' ? undefined : { height }">
 			<p
 				v-if="loading"
-				class="m-auto text-[calc(13px*var(--ui-fs))] text-bone/45">
+				class="m-auto text-[calc(13px*var(--ui-small-fs))] text-bone/45">
 				正在加载规则书…
 			</p>
 			<p
 				v-else-if="error"
-				class="m-auto text-[calc(13px*var(--ui-fs))] text-rose-200/80">
+				class="m-auto text-[calc(13px*var(--ui-small-fs))] text-rose-200/80">
 				{{ error }}
 			</p>
 			<canvas
@@ -170,7 +170,7 @@ watch(
 
 		<div
 			v-if="!loading && !error"
-			class="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(12px*var(--ui-fs))] text-bone/60">
+			class="mt-2 flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(12px*var(--ui-small-fs))] text-bone/60">
 			<button
 				type="button"
 				class="press cursor-pointer rounded-full border border-line bg-white/[0.03] px-2.5 py-1 hover:border-line-strong hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"

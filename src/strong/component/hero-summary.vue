@@ -42,7 +42,7 @@ const emit = defineEmits<{ zoom: [] }>();
 			{{ name }}
 			<span
 				v-if="note"
-				class="text-[calc(13px*var(--ui-fs))] text-amber-300">
+				class="text-[calc(13px*var(--ui-small-fs))] text-amber-300">
 				{{ note }}
 			</span>
 		</p>

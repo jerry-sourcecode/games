@@ -68,14 +68,14 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 				draggable="false" />
 
 			<span
-				class="absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-[#08110e]"
+				class="absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-semibold text-[#08110e]"
 				:style="{ background: kind.color }">
 				{{ kind.label }}
 			</span>
 
 			<span
 				v-if="ownerText"
-				class="absolute bottom-1.5 left-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/75 backdrop-blur">
+				class="absolute bottom-1.5 left-1.5 rounded-full border border-white/15 bg-black/65 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/75 backdrop-blur">
 				{{ ownerText }}
 			</span>
 
@@ -85,11 +85,11 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 				<div class="text-center">
 					<p class="text-[calc(19.5px*var(--ui-fs))] text-white/35">🔒</p>
 					<p
-						class="mt-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-white/70">
+						class="mt-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-white/70">
 						契约未开启
 					</p>
 					<p
-						class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+						class="mt-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-white/35">
 						建成「{{ contractName }}」后开启
 					</p>
 				</div>
@@ -109,13 +109,13 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 					{{ def.name }}
 				</p>
 				<span
-					class="shrink-0 text-[calc(11px*var(--ui-fs))] text-white/30">
+					class="shrink-0 text-[calc(11px*var(--ui-small-fs))] text-white/30">
 					{{ loc.slots.filter(Boolean).length }}/{{ def.slots }}
 				</span>
 			</div>
 
 			<p
-				class="line-clamp-2 min-h-[2.4em] text-[calc(12px*var(--ui-fs))] leading-5 text-white/45">
+				class="line-clamp-2 min-h-[2.4em] text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/45">
 				<MintText :text="def.effect" :size="12" />
 			</p>
 
@@ -123,7 +123,7 @@ function slotClass(owner: "player" | "ai" | null, burned = false) {
 				<span
 					v-for="(slot, index) in loc.slots"
 					:key="index"
-					class="grid h-5 w-5 place-items-center rounded-full border text-[calc(10.5px*var(--ui-fs))] font-semibold tabular-nums"
+					class="grid h-5 w-5 place-items-center rounded-full border text-[calc(10.5px*var(--ui-small-fs))] font-semibold tabular-nums"
 					:class="slotClass(slot?.owner ?? null, slot?.burned)"
 					:title="
 						slot

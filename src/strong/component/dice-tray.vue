@@ -149,7 +149,7 @@ function blockedReason(die: DieState) {
 				<span
 					v-else
 					class="text-white/70"
-					:style="{ fontSize: `calc(13px*var(--ui-fs))` }">
+					:style="{ fontSize: `calc(13px*var(--ui-small-fs))` }">
 					{{ DIE_META[die.color].label }}
 				</span>
 				<span

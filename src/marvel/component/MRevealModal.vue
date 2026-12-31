@@ -177,9 +177,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			<div
 				class="m-auto flex w-full flex-col items-center gap-3 sm:gap-4">
 				<div
-					class="flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(13px*var(--ui-fs))] tracking-[0.28em] text-brass-200/80 uppercase">
+					class="flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(13px*var(--ui-small-fs))] tracking-[0.28em] text-brass-200/80 uppercase">
 					<span
-						class="rounded-full border px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] tracking-[0.12em]"
+						class="rounded-full border px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] tracking-[0.12em]"
 						:class="
 							isBoost
 								? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
@@ -193,12 +193,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					<span class="text-bone/60">{{ kindText }}</span>
 					<span
 						v-if="isBoost"
-						class="rounded-full border border-amber-300/35 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] tracking-normal text-amber-100/90">
+						class="rounded-full border border-amber-300/35 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] tracking-normal text-amber-100/90">
 						增效 +{{ boostValue }}
 					</span>
 					<span
 						v-if="isBoost && boostOwner"
-						class="rounded-full border border-amber-300/35 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] tracking-normal text-amber-100/90">
+						class="rounded-full border border-amber-300/35 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] tracking-normal text-amber-100/90">
 						由 {{ boostOwner }} 引发
 					</span>
 				</div>
@@ -230,14 +230,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					v-if="isHulk"
 					class="w-[min(92vw,560px)] shrink-0 rounded-2xl border border-emerald-300/25 bg-white/[0.04] p-3 text-left shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)] backdrop-blur-sm">
 					<div
-						class="mt-2.5 text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-emerald-200/80">
+						class="mt-2.5 text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-emerald-200/80">
 						绿巨人强制响应将触发
 					</div>
 					<div class="mt-1 grid gap-1 sm:grid-cols-2">
 						<div
 							v-for="e in hulkEffects"
 							:key="e.type"
-							class="flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[calc(12.5px*var(--ui-fs))] transition"
+							class="flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[calc(12.5px*var(--ui-small-fs))] transition"
 							:class="
 								e.active
 									? 'border-emerald-300/45 bg-emerald-400/10 text-bone'
@@ -263,7 +263,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						</div>
 					</div>
 					<p
-						class="mt-1.5 text-[calc(12px*var(--ui-fs))] text-bone/45">
+						class="mt-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/45">
 						<template v-if="!cardResources.length"
 							>这张牌没有印刷资源，本次不触发任何效果。</template
 						>
@@ -283,11 +283,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						{{ card.name
 						}}<span
 							v-if="isSurge"
-							class="ml-2 inline-block align-middle rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-normal tracking-[0.12em] text-rose-200"
+							class="ml-2 inline-block align-middle rounded-full border border-rose-400/50 bg-rose-500/15 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-normal tracking-[0.12em] text-rose-200"
 							>涌动</span
 						>
 					</p>
-					<p class="text-[calc(12.5px*var(--ui-fs))] text-bone/45">
+					<p class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/45">
 						{{ hintText }}
 					</p>
 					<button

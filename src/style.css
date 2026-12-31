@@ -30,6 +30,8 @@
         color-scheme: dark;
         /* 全站字号倍率，由右下角「Aa」控件写入 */
         --ui-fs: 1;
+        /* 小字专用倍率：在全站倍率之上再放大 1.2 倍 */
+        --ui-small-fs: calc(var(--ui-fs) * 1.2);
         --bg-ink: #07080a;
         --bone: #f2efe7;
         --brass: #dcb56b;
@@ -180,7 +182,7 @@
     /* 等宽大写小标：档案 / 目录 / 规格标签 */
     .eyebrow {
         font-family: var(--font-mono);
-        font-size: calc(10.5px * var(--ui-fs));
+        font-size: calc(10.5px * var(--ui-small-fs));
         line-height: 1.4;
         letter-spacing: 0.26em;
         text-transform: uppercase;
@@ -580,7 +582,7 @@
     transform: translateX(-50%);
     border-radius: 9999px;
     padding: 0.2rem 0.6rem;
-    font-size: calc(10.5px * var(--ui-fs));
+    font-size: calc(10.5px * var(--ui-small-fs));
     font-weight: 600;
     white-space: nowrap;
     color: #fff;
@@ -595,7 +597,7 @@
     transform: translateX(-50%) translateY(-1px);
 }
 .target-btn-sm {
-    font-size: calc(9.5px * var(--ui-fs));
+    font-size: calc(9.5px * var(--ui-small-fs));
     padding: 0.15rem 0.45rem;
     bottom: -0.5rem;
 }

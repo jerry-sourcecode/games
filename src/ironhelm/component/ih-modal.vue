@@ -64,14 +64,14 @@ onBeforeUnmount(() => {
                             </p>
                             <p
                                 v-if="props.subtitle"
-                                class="mt-0.5 text-[calc(12px*var(--ui-fs))] leading-5 text-white/40">
+                                class="mt-0.5 text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/40">
                                 {{ props.subtitle }}
                             </p>
                         </div>
                         <button
                             v-if="props.closable"
                             type="button"
-                            class="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                            class="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
                             @click="close">
                             关闭
                         </button>

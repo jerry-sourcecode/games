@@ -35,7 +35,7 @@ function close() {
 						<div class="min-w-0">
 							<p
 								v-if="eyebrow"
-								class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-[#f1a66a]/75">
+								class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.2em] text-[#f1a66a]/75">
 								{{ eyebrow }}
 							</p>
 							<h2

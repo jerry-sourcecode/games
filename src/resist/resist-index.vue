@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import BackHome from "@/components/BackHome.vue";
 import GameExitDialog from "@/components/GameExitDialog.vue";
 import ReplayBar from "@/components/ReplayBar.vue";
 import ResistCard from "./component/ResistCard.vue";
@@ -830,7 +831,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							发现自动存档
 						</p>
 						<p
-							class="mt-0.5 text-[calc(13px*var(--ui-fs))] text-white/45">
+							class="mt-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45">
 							上次对局保存于
 							{{ savedAtLabel }}，可继续未完成的战斗。
 						</p>
@@ -852,7 +853,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								标准模式
 							</h2>
 							<span
-								class="rounded-full bg-[#f1a66a]/20 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-[#ffd9b8]">
+								class="rounded-full bg-[#f1a66a]/20 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-[#ffd9b8]">
 								推荐
 							</span>
 						</div>
@@ -862,7 +863,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							张组成招募牌库。直接开始，适合熟悉流程或想马上进入对局。
 						</p>
 						<ul
-							class="mt-3 space-y-1 text-[calc(13px*var(--ui-fs))] leading-5 text-white/40">
+							class="mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
 							<li>· 隐匿牌库 12 张（混入 3 张间谍）</li>
 							<li>· 招募牌库 12 张</li>
 							<li>· 初始可用任务 4 张 · 任务牌库 6 张</li>
@@ -883,7 +884,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								征召选秀
 							</h2>
 							<span
-								class="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-white/55">
+								class="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-white/55">
 								进阶
 							</span>
 						</div>
@@ -893,7 +894,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							对，每对二选一：选中的进入隐匿牌库，另一张进入招募牌库。你可以按自己的战术偏好塑造两副牌库。
 						</p>
 						<ul
-							class="mt-3 space-y-1 text-[calc(13px*var(--ui-fs))] leading-5 text-white/40">
+							class="mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
 							<li>· 12 轮二选一，直到两边各 12 张</li>
 							<li>· 适合针对任务与行动搭配做取舍</li>
 							<li>· 其余开局、流程与结算同标准模式</li>
@@ -918,7 +919,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								剧本与历史战役
 							</h2>
 							<p
-								class="mt-0.5 text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+								class="mt-0.5 text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 								8 个独立剧本各有特殊设置与胜负条件；3
 								段历史剧本须按顺序连续通关组成历史战役。
 							</p>
@@ -926,14 +927,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						<button
 							v-if="campaignClearedCount > 0"
 							type="button"
-							class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-white/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="campaign.resetCampaign()">
 							重置战役进度（已通关 {{ campaignClearedCount }}/3）
 						</button>
 					</div>
 
 					<p
-						class="mt-3 text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-[#f1a66a]/70">
+						class="mt-3 text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-[#f1a66a]/70">
 						独立剧本
 					</p>
 					<div
@@ -950,7 +951,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							"
 							@click="selectScenario(def.id)">
 							<span
-								class="shrink-0 rounded-md border border-[#f1a66a]/35 bg-[#f1a66a]/10 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-[#ffd9b8]">
+								class="shrink-0 rounded-md border border-[#f1a66a]/35 bg-[#f1a66a]/10 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-[#ffd9b8]">
 								{{ def.code.replace("剧本 ", "") }}
 							</span>
 							<span class="min-w-0 flex-1">
@@ -959,19 +960,19 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									{{ def.title }}
 								</span>
 								<span
-									class="block truncate text-[calc(12px*var(--ui-fs))] text-white/40">
+									class="block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
 									{{ def.tagline }}
 								</span>
 							</span>
 							<span
-								class="shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/45">
+								class="shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45">
 								{{ def.tag }}
 							</span>
 						</button>
 					</div>
 
 					<p
-						class="mt-4 text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-[#f1a66a]/70">
+						class="mt-4 text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-[#f1a66a]/70">
 						历史战役
 					</p>
 					<div class="mt-1.5 grid gap-1.5 sm:grid-cols-3">
@@ -988,7 +989,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							"
 							@click="selectScenario(def.id)">
 							<span
-								class="shrink-0 rounded-md border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))]"
+								class="shrink-0 rounded-md border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))]"
 								:class="
 									campaign.isCleared(def.id)
 										? 'border-emerald-300/45 bg-emerald-400/10 text-emerald-100'
@@ -1006,7 +1007,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									{{ def.title }}
 								</span>
 								<span
-									class="block truncate text-[calc(12px*var(--ui-fs))] text-white/40">
+									class="block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
 									{{
 										scenarioLocked(def)
 											? `需先通关：${scenarioRequiresTitle(def)}`
@@ -1025,7 +1026,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							class="flex flex-wrap items-start justify-between gap-2">
 							<div class="min-w-0">
 								<p
-									class="text-[calc(12px*var(--ui-fs))] tracking-[0.18em] text-[#f1a66a]/75">
+									class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.18em] text-[#f1a66a]/75">
 									{{ selectedScenario.code }} ·
 									{{ selectedScenario.tag }}
 								</p>
@@ -1033,20 +1034,20 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									class="mt-0.5 text-[calc(16px*var(--ui-fs))] font-semibold text-white">
 									{{ selectedScenario.title }}
 									<span
-										class="ml-1.5 text-[calc(13px*var(--ui-fs))] font-normal text-white/35">
+										class="ml-1.5 text-[calc(13px*var(--ui-small-fs))] font-normal text-white/35">
 										{{ selectedScenario.titleFr }}
 									</span>
 								</h3>
 							</div>
 							<button
 								type="button"
-								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/45 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/45 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="selectedScenarioId = null">
 								收起
 							</button>
 						</div>
 						<p
-							class="mt-1.5 text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/55">
+							class="mt-1.5 text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/55">
 							{{ selectedScenario.story }}
 						</p>
 						<div class="mt-2.5 grid gap-2 sm:grid-cols-2">
@@ -1054,11 +1055,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								v-if="selectedScenario.special.length"
 								class="rounded-xl border border-white/10 bg-white/[0.025] p-2.5 sm:col-span-2">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-semibold tracking-[0.12em] text-amber-200/80">
+									class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold tracking-[0.12em] text-amber-200/80">
 									特殊规则
 								</p>
 								<ul
-									class="mt-1 space-y-1 text-[calc(13px*var(--ui-fs))] leading-4.5 text-white/55">
+									class="mt-1 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-4.5 text-white/55">
 									<li
 										v-for="(
 											line, i
@@ -1071,11 +1072,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							<div
 								class="rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-semibold tracking-[0.12em] text-white/60">
+									class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold tracking-[0.12em] text-white/60">
 									开局设置
 								</p>
 								<ul
-									class="mt-1 space-y-1 text-[calc(13px*var(--ui-fs))] leading-4.5 text-white/50">
+									class="mt-1 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-4.5 text-white/50">
 									<li
 										v-for="(
 											line, i
@@ -1089,22 +1090,22 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								<div
 									class="rounded-xl border border-emerald-300/20 bg-emerald-400/[0.04] p-2.5">
 									<p
-										class="text-[calc(12.5px*var(--ui-fs))] font-semibold tracking-[0.12em] text-emerald-200/80">
+										class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold tracking-[0.12em] text-emerald-200/80">
 										胜利条件
 									</p>
 									<p
-										class="mt-1 text-[calc(13px*var(--ui-fs))] leading-4.5 text-white/60">
+										class="mt-1 text-[calc(13px*var(--ui-small-fs))] leading-4.5 text-white/60">
 										{{ selectedScenario.win }}
 									</p>
 								</div>
 								<div
 									class="rounded-xl border border-rose-300/20 bg-rose-400/[0.04] p-2.5">
 									<p
-										class="text-[calc(12.5px*var(--ui-fs))] font-semibold tracking-[0.12em] text-rose-200/80">
+										class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold tracking-[0.12em] text-rose-200/80">
 										失败条件
 									</p>
 									<ul
-										class="mt-1 space-y-1 text-[calc(13px*var(--ui-fs))] leading-4.5 text-white/55">
+										class="mt-1 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-4.5 text-white/55">
 										<li
 											v-for="(
 												line, i
@@ -1164,7 +1165,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 										selectedScenario.requires,
 									)
 								"
-								class="text-[calc(13px*var(--ui-fs))] text-rose-200/80">
+								class="text-[calc(13px*var(--ui-small-fs))] text-rose-200/80">
 								需先通关「{{
 									scenarioRequiresTitle(selectedScenario)
 								}}」才能挑战此历史剧本。
@@ -1174,7 +1175,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									selectedScenario.kind === 'historical' &&
 									campaign.isCleared(selectedScenario.id)
 								"
-								class="text-[calc(13px*var(--ui-fs))] text-emerald-200/75">
+								class="text-[calc(13px*var(--ui-small-fs))] text-emerald-200/75">
 								已通关，可再次挑战。
 							</span>
 						</div>
@@ -1190,7 +1191,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			<header class="flex flex-wrap items-end justify-between gap-2">
 				<div>
 					<p
-						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-[#f1a66a]/75">
+						class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.2em] text-[#f1a66a]/75">
 						征召选秀 · 分配游击队员
 					</p>
 					<h1
@@ -1199,7 +1200,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</h1>
 				</div>
 				<p
-					class="max-w-md text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+					class="max-w-md text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 					每次翻出 2 名游击队员：你选 1
 					名进入隐匿牌库，另一名进入招募牌库。选完 12 对后自动开局。
 				</p>
@@ -1246,7 +1247,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</button>
 			</div>
 			<p
-				class="mt-2 text-center text-[calc(13px*var(--ui-fs))] text-white/35">
+				class="mt-2 text-center text-[calc(13px*var(--ui-small-fs))] text-white/35">
 				未选中的另一名游击队员将进入招募牌库。
 			</p>
 
@@ -1269,7 +1270,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			</footer>
 			<button
 				type="button"
-				class="mt-3 cursor-pointer self-center rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13.5px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="mt-3 cursor-pointer self-center rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				@click="backToSetup">
 				重新选择模式
 			</button>
@@ -1282,7 +1283,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			<header class="flex flex-wrap items-end justify-between gap-2">
 				<div>
 					<p
-						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-[#f1a66a]/75">
+						class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.2em] text-[#f1a66a]/75">
 						{{ game.scenarioDef?.code }} · 自选组牌
 					</p>
 					<h1
@@ -1295,7 +1296,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</h1>
 				</div>
 				<p
-					class="max-w-md text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+					class="max-w-md text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 					{{
 						pickInfo.phase === "hidden"
 							? "先从 24 名游击队员中选出 10 名组成隐匿牌库（混入 3 张间谍）；选完后从剩余者中再选 10 名组成招募牌库，余 4 名不用。"
@@ -1313,7 +1314,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							}" />
 					</div>
 					<p
-						class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/45">
+						class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/45">
 						隐匿牌库
 						<span class="font-semibold text-[#ffd9b8] tabular-nums">
 							{{ pickInfo.hiddenCount }}/10
@@ -1329,7 +1330,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							}" />
 					</div>
 					<p
-						class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/45">
+						class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/45">
 						招募牌库
 						<span class="font-semibold text-sky-100 tabular-nums">
 							{{ pickInfo.recruitCount }}/10
@@ -1365,14 +1366,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							@zoom="openZoom(maquisImage(card.id), card.name)" />
 					</div>
 					<span
-						class="mt-2 block truncate text-center text-[calc(13.5px*var(--ui-fs))] font-medium text-white/85 group-hover:text-[#ffe3c8]">
+						class="mt-2 block truncate text-center text-[calc(13.5px*var(--ui-small-fs))] font-medium text-white/85 group-hover:text-[#ffe3c8]">
 						{{ card.name }}
 					</span>
 				</button>
 			</div>
 			<button
 				type="button"
-				class="mt-4 cursor-pointer self-center rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13.5px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="mt-4 cursor-pointer self-center rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				@click="backToSetup">
 				重新选择模式
 			</button>
@@ -1389,8 +1390,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				class="sticky top-0 z-30 -mx-3 mb-3 border-b border-white/10 bg-[#0a0807]/88 px-3 py-2 backdrop-blur-md sm:-mx-4 sm:px-4">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
 					<div class="flex items-center gap-2">
+						<BackHome />
 						<span
-							class="hidden text-[calc(12px*var(--ui-fs))] tracking-[0.18em] text-[#f1a66a]/75 sm:inline">
+							class="hidden text-[calc(12px*var(--ui-small-fs))] tracking-[0.18em] text-[#f1a66a]/75 sm:inline">
 							{{ modeLabel }}
 						</span>
 						<span
@@ -1399,13 +1401,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						</span>
 						<span
 							v-if="game.scenarioDef"
-							class="rounded-lg border border-[#f1a66a]/30 bg-[#f1a66a]/10 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-[#ffe3c8]"
+							class="rounded-lg border border-[#f1a66a]/30 bg-[#f1a66a]/10 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-[#ffe3c8]"
 							:title="`${game.scenarioDef.code}【${game.scenarioDef.title}】胜利条件：${game.scenarioDef.win}`">
 							{{ game.scenarioProgress }}
 						</span>
 						<span
 							v-if="game.replayMode"
-							class="rounded-lg border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-emerald-100">
+							class="rounded-lg border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-emerald-100">
 							回放中
 						</span>
 					</div>
@@ -1417,12 +1419,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							class="flex items-center gap-1">
 							<span
 								v-if="i > 0"
-								class="text-[calc(12.5px*var(--ui-fs))] text-white/20"
+								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/20"
 								aria-hidden="true">
 								›
 							</span>
 							<span
-								class="rounded-full border px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] leading-4 transition-colors"
+								class="rounded-full border px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] leading-4 transition-colors"
 								:class="stepChipClass(chip.key)">
 								{{ chip.label }}
 							</span>
@@ -1430,7 +1432,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</ol>
 
 					<dl
-						class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[calc(13px*var(--ui-fs))]">
+						class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[calc(13px*var(--ui-small-fs))]">
 						<div class="flex items-baseline gap-1">
 							<dt class="text-white/40">胜利点</dt>
 							<dd
@@ -1475,13 +1477,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					<div class="flex items-center gap-1.5">
 						<button
 							type="button"
-							class="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="logShow = true">
 							日志
 						</button>
 						<button
 							type="button"
-							class="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="exitShow = true">
 							退出
 						</button>
@@ -1491,29 +1493,29 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 			<!-- 阶段提示 -->
 			<div
-				class="phase-hint mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+				class="phase-hint mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 				<span class="font-medium text-[#ffd9b8]/90">{{
 					phaseHint.title
 				}}</span>
 				<span>{{ phaseHint.text }}</span>
 				<span
 					v-if="game.ignoreMissionCard"
-					class="rounded-md border border-emerald-300/30 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100/85">
+					class="rounded-md border border-emerald-300/30 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-100/85">
 					庇拉尔：忽略任务牌效果
 				</span>
 				<span
 					v-if="game.missionDefHalved && game.selectedUid"
-					class="rounded-md border border-sky-300/30 bg-sky-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100/85">
+					class="rounded-md border border-sky-300/30 bg-sky-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-100/85">
 					曼努埃拉：任务防御减半
 				</span>
 				<span
 					v-if="game.step === 'attack'"
-					class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 tabular-nums">
+					class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55 tabular-nums">
 					已现身 {{ game.attackRevealedUsed }} 张
 				</span>
 				<span
 					v-if="game.step === 'plan' && game.recoveryDrawMod !== 0"
-					class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/55">
+					class="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55">
 					下次恢复抽 {{ game.recoveryDrawTotal }} 张
 				</span>
 			</div>
@@ -1557,12 +1559,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 				<p
 					v-if="!game.missions.length"
-					class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+					class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 					当前没有可用任务。
 				</p>
 				<p
 					v-else
-					class="mt-1.5 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
+					class="mt-1.5 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 					点击任务卡预览并确认袭击
 				</p>
 			</section>
@@ -1597,7 +1599,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								(missionCardOf(game.selectedMission)?.defense ??
 									0)
 							"
-							class="absolute top-1.5 left-1.5 rounded-full border border-rose-300/55 bg-rose-950/90 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] leading-4 font-semibold text-rose-100 tabular-nums backdrop-blur-sm">
+							class="absolute top-1.5 left-1.5 rounded-full border border-rose-300/55 bg-rose-950/90 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] leading-4 font-semibold text-rose-100 tabular-nums backdrop-blur-sm">
 							防御 {{ game.missionDefense(game.selectedMission) }}
 						</span>
 						<ResistZoomBadge
@@ -1617,7 +1619,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								面对的敌人
 							</h2>
 							<span
-								class="text-[calc(13px*var(--ui-fs))] text-white/35">
+								class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 								{{ game.selectedMission.enemies.length }} 张
 							</span>
 						</div>
@@ -1675,7 +1677,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						</div>
 						<p
 							v-else
-							class="mt-3 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+							class="mt-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 							此任务没有敌人。
 						</p>
 					</div>
@@ -1693,7 +1695,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							场上
 						</h2>
 						<span
-							class="text-[calc(13px*var(--ui-fs))] text-white/35">
+							class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 							隐匿
 							{{ game.playArea.length - revealedPlayedCount }} /
 							现身 {{ revealedPlayedCount }}
@@ -1702,7 +1704,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					<div
 						class="flex items-center gap-2 rounded-xl border border-[#f1a66a]/30 bg-[#f1a66a]/[0.08] px-3 py-1.5">
 						<span
-							class="text-[calc(12.5px*var(--ui-fs))] tracking-wider text-white/50">
+							class="text-[calc(12.5px*var(--ui-small-fs))] tracking-wider text-white/50">
 							本轮攻击强度
 						</span>
 						<span
@@ -1753,7 +1755,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 				<p
 					v-else
-					class="mt-2 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+					class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 					还没有游击队员在场。从下方手牌打出一张开始筹划。
 				</p>
 
@@ -1773,7 +1775,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						开始目标结算（攻击强度 {{ game.attackStrength }}）
 					</button>
 					<span
-						class="text-[calc(13px*var(--ui-fs))] leading-4 text-white/40">
+						class="text-[calc(13px*var(--ui-small-fs))] leading-4 text-white/40">
 						{{
 							game.canFinishAttack
 								? "用攻击强度逐个解决任务与敌人。"
@@ -1797,7 +1799,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</div>
 					<p
 						v-if="canPlayNow"
-						class="text-[calc(13px*var(--ui-fs))] text-white/35">
+						class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 						点击游击队员选择身份与行动
 					</p>
 				</div>
@@ -1857,7 +1859,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</template>
 					<p
 						v-if="!game.hand.length"
-						class="py-3 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						class="py-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 						手牌为空。
 					</p>
 				</div>
@@ -1922,7 +1924,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				class="flex flex-wrap items-center gap-3 rounded-2xl border border-[#f1a66a]/30 bg-[#f1a66a]/[0.08] px-4 py-3">
 				<div class="flex items-baseline gap-2">
 					<span
-						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.16em] text-white/50">
+						class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.16em] text-white/50">
 						剩余攻击值
 					</span>
 					<span
@@ -1931,7 +1933,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</span>
 				</div>
 				<p
-					class="min-w-[180px] flex-1 text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+					class="min-w-[180px] flex-1 text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 					防御值不高于剩余攻击值的目标可以解决。被「弃掉」的敌人不触发任何效果。
 				</p>
 			</div>
@@ -1968,13 +1970,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</div>
 					<p
 						v-if="!t.eligible"
-						class="mt-1 text-center text-[calc(12.5px*var(--ui-fs))] leading-4 text-rose-200/85">
+						class="mt-1 text-center text-[calc(12.5px*var(--ui-small-fs))] leading-4 text-rose-200/85">
 						{{ t.block }}
 					</p>
 					<div class="mt-auto pt-2">
 						<button
 							type="button"
-							class="w-full rounded-xl border px-2 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/60 focus-visible:outline-none"
+							class="w-full rounded-xl border px-2 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/60 focus-visible:outline-none"
 							:class="
 								t.eligible && t.defense <= game.attackRemaining
 									? 'cursor-pointer border-[#f1a66a]/55 bg-[#f1a66a]/20 text-[#ffe3c8] hover:bg-[#f1a66a]/30'
@@ -1998,7 +2000,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 			</div>
 			<p
-				class="mt-3 text-center text-[calc(12.5px*var(--ui-fs))] text-white/30">
+				class="mt-3 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 				没有付得起的目标时自动进入后果阶段。
 			</p>
 		</ResistModal>
@@ -2042,7 +2044,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</span>
 					<span
 						v-if="opt.detail"
-						class="mt-1 block text-[calc(12.5px*var(--ui-fs))] leading-4 text-white/45"
+						class="mt-1 block text-[calc(12.5px*var(--ui-small-fs))] leading-4 text-white/45"
 						:class="opt.image ? 'px-0.5' : ''">
 						{{ opt.detail }}
 					</span>
@@ -2060,7 +2062,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			max-width="1000px">
 			<div
 				v-if="lookReq"
-				class="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-[calc(13px*var(--ui-fs))] leading-4 text-white/50">
+				class="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2 text-[calc(13px*var(--ui-small-fs))] leading-4 text-white/50">
 				{{ lookMarkHint }}
 				<span class="ml-1 text-white/30"
 					>顺序从左到右：越靠左越先被抽到。</span
@@ -2074,7 +2076,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					:key="c.key"
 					class="flex w-[200px] shrink-0 flex-col items-stretch sm:w-[220px]">
 					<div
-						class="mb-1 flex items-center justify-between px-0.5 text-[calc(12px*var(--ui-fs))] text-white/35">
+						class="mb-1 flex items-center justify-between px-0.5 text-[calc(12px*var(--ui-small-fs))] text-white/35">
 						<span>第 {{ i + 1 }} 张</span>
 						<span class="flex gap-1">
 							<button
@@ -2103,7 +2105,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						lift
 						@click="lookToggle(c.key)" />
 					<span
-						class="mt-1.5 block rounded-lg border px-1.5 py-1 text-center text-[calc(12.5px*var(--ui-fs))] leading-4"
+						class="mt-1.5 block rounded-lg border px-1.5 py-1 text-center text-[calc(12.5px*var(--ui-small-fs))] leading-4"
 						:class="lookCardState(c.key).cls">
 						{{ lookCardState(c.key).text }}
 					</span>
@@ -2113,7 +2115,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				v-if="lookReq"
 				class="mt-4 flex flex-wrap items-center justify-end gap-2">
 				<span
-					class="mr-auto text-[calc(13px*var(--ui-fs))] text-white/35">
+					class="mr-auto text-[calc(13px*var(--ui-small-fs))] text-white/35">
 					{{
 						lookIsPick
 							? `已选 ${lookMarked.length} / 1`
@@ -2179,18 +2181,18 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						@mouseenter="playHover = opt.persona"
 						@mouseleave="playHover = null">
 						<p
-							class="text-[calc(13.5px*var(--ui-fs))] font-semibold tracking-[0.14em]"
+							class="text-[calc(13.5px*var(--ui-small-fs))] font-semibold tracking-[0.14em]"
 							:class="opt.titleClass">
 							{{ opt.label }} · 攻击 {{ opt.attack }}
 						</p>
 						<p
 							v-if="opt.hasAction"
-							class="mt-1 text-[calc(13.5px*var(--ui-fs))] leading-4 text-white/55">
+							class="mt-1 text-[calc(13.5px*var(--ui-small-fs))] leading-4 text-white/55">
 							{{ opt.actionLabel }}
 						</p>
 						<p
 							v-else
-							class="mt-1 text-[calc(13.5px*var(--ui-fs))] leading-4 text-white/35">
+							class="mt-1 text-[calc(13.5px*var(--ui-small-fs))] leading-4 text-white/35">
 							该身份没有行动
 						</p>
 
@@ -2222,12 +2224,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							</button>
 							<p
 								v-if="opt.blockReason"
-								class="text-[calc(13px*var(--ui-fs))] leading-4 text-rose-200/85">
+								class="text-[calc(13px*var(--ui-small-fs))] leading-4 text-rose-200/85">
 								{{ opt.blockReason }}
 							</p>
 							<p
 								v-else-if="opt.actionReason"
-								class="text-[calc(13px*var(--ui-fs))] leading-4 text-amber-200/75">
+								class="text-[calc(13px*var(--ui-small-fs))] leading-4 text-amber-200/75">
 								{{ opt.actionReason }}
 							</p>
 						</div>
@@ -2250,7 +2252,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					:class="resultMeta.cls">
 					<div>
 						<p
-							class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.18em] opacity-70">
+							class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.18em] opacity-70">
 							结局
 						</p>
 						<p
@@ -2260,7 +2262,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</div>
 					<div class="text-right">
 						<p
-							class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.18em] opacity-70">
+							class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.18em] opacity-70">
 							最终胜利点
 						</p>
 						<p
@@ -2271,13 +2273,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 
 				<p
-					class="text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45">
+					class="text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
 					{{ resultMeta.detail }}
 				</p>
 
 				<p
 					v-if="game.scenarioDef"
-					class="rounded-xl border border-[#f1a66a]/25 bg-[#f1a66a]/[0.05] px-3 py-2 text-[calc(13px*var(--ui-fs))] leading-4.5 text-white/55">
+					class="rounded-xl border border-[#f1a66a]/25 bg-[#f1a66a]/[0.05] px-3 py-2 text-[calc(13px*var(--ui-small-fs))] leading-4.5 text-white/55">
 					<span class="text-[#ffd9b8]/90">
 						{{ game.scenarioDef.code }}胜利条件：
 					</span>
@@ -2290,7 +2292,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						:key="stat.label"
 						class="rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2">
 						<dt
-							class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							{{ stat.label }}
 						</dt>
 						<dd
@@ -2302,14 +2304,14 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 				<p
 					v-if="!game.scenarioDef"
-					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[calc(12.5px*var(--ui-fs))] leading-4 text-white/40">
+					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[calc(12.5px*var(--ui-small-fs))] leading-4 text-white/40">
 					评级参考：完成全部 10 个任务为史诗胜利；主动收手时 22+
 					重大胜利 · 19–21 胜利 · 15–18 小胜 · 1–14
 					平局；失败结局不计分。
 				</p>
 				<p
 					v-else
-					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[calc(12.5px*var(--ui-fs))] leading-4 text-white/40">
+					class="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-[calc(12.5px*var(--ui-small-fs))] leading-4 text-white/40">
 					{{
 						game.scenarioDef.kind === "historical"
 							? "历史战役：通关后将保存战役进度，依次挑战后续历史剧本；失败不计分。"

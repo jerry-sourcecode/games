@@ -65,13 +65,13 @@ onBeforeUnmount(() => {
 								{{ props.title }}
 							</p>
 							<p
-								class="mt-0.5 text-[calc(12px*var(--ui-fs))] text-white/35">
+								class="mt-0.5 text-[calc(12px*var(--ui-small-fs))] text-white/35">
 								共 {{ props.lines.length }} 条
 							</p>
 						</div>
 						<button
 							type="button"
-							class="shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="close">
 							关闭
 						</button>
@@ -80,12 +80,12 @@ onBeforeUnmount(() => {
 						<li
 							v-for="(line, index) in displayLines"
 							:key="index"
-							class="text-[calc(13px*var(--ui-fs))] leading-[1.65] text-white/55">
+							class="text-[calc(13px*var(--ui-small-fs))] leading-[1.65] text-white/55">
 							{{ line }}
 						</li>
 						<li
 							v-if="!displayLines.length"
-							class="py-6 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
+							class="py-6 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 							还没发生什么。
 						</li>
 					</ul>

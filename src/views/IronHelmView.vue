@@ -130,13 +130,13 @@ function scoreTone(score: number) {
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="text-[calc(12px*var(--ui-fs))] text-white/35">
+							<p class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 								最近 {{ rows.length }} 局 · 按时间倒序
 							</p>
 							<button
 								v-if="rows.length"
 								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -150,9 +150,9 @@ function scoreTone(score: number) {
 								:key="item.id"
 								class="flex items-center gap-1">
 								<div
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12.5px*var(--ui-fs))]">
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))]">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-fs))] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-small-fs))] font-semibold"
 										:class="
 											item.win
 												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
@@ -178,13 +178,13 @@ function scoreTone(score: number) {
 										{{ item.score }} 分
 									</span>
 									<span
-										class="min-w-0 max-w-[22%] shrink-0 truncate text-[calc(11.5px*var(--ui-fs))] text-white/25">
+										class="min-w-0 max-w-[22%] shrink-0 truncate text-[calc(11.5px*var(--ui-small-fs))] text-white/25">
 										{{ item.boss }}
 									</span>
 								</div>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
 									:class="
 										item.replayV2
 											? 'cursor-pointer border-amber-300/35 bg-amber-300/[0.10] text-amber-200/80 hover:bg-amber-300/20'
@@ -201,7 +201,7 @@ function scoreTone(score: number) {
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除回放或这条记录"
 									@click="onDelete(item)">
 									删除
@@ -211,7 +211,7 @@ function scoreTone(score: number) {
 
 						<p
 							v-else
-							class="py-7 text-center text-[calc(12.5px*var(--ui-fs))] text-white/25">
+							class="py-7 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 							还没有对局记录，打完一局会出现在这里。
 						</p>
 					</div>

@@ -27,7 +27,7 @@ const DOT_CLS = {
 		<li
 			v-for="(entry, i) in list"
 			:key="`${entries.length - i}-${entry.text}`"
-			class="flex items-start gap-2 rounded-lg px-1.5 py-1 text-[calc(13.5px*var(--ui-fs))] leading-5"
+			class="flex items-start gap-2 rounded-lg px-1.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] leading-5"
 			:class="i === 0 ? 'bg-white/[0.04]' : ''">
 			<span
 				class="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full"
@@ -38,7 +38,7 @@ const DOT_CLS = {
 		</li>
 		<li
 			v-if="!entries.length"
-			class="py-4 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+			class="py-4 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 			还没有行动记录。
 		</li>
 	</ol>

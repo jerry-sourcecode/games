@@ -34,25 +34,25 @@ const emit = defineEmits<{ cancel: []; setup: []; home: [] }>();
 						{{ title }}
 					</p>
 					<p
-						class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/45">
+						class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/45">
 						{{ subtitle }}
 					</p>
 					<div class="mt-4 flex flex-wrap items-center justify-end gap-2">
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="emit('cancel')">
 							取消
 						</button>
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-white/70 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="emit('setup')">
 							返回设置
 						</button>
 						<button
 							type="button"
-							class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+							class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 							@click="emit('home')">
 							返回游戏主页
 						</button>

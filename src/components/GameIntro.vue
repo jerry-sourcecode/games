@@ -266,13 +266,13 @@ const onCoverLeave = () => {
 						</button>
 					</div>
 					<div class="mt-4 flex items-center justify-between gap-3">
-						<p class="text-[calc(13px*var(--ui-fs))] text-[var(--mute)]">
+						<p class="text-[calc(13px*var(--ui-small-fs))] text-[var(--mute)]">
 							{{ activePdf?.label }} · 中文规则书
 						</p>
 						<button
 							v-if="activePdf"
 							type="button"
-							class="press cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-[var(--soft)] hover:border-line-strong hover:text-[var(--bone)]"
+							class="press cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-[var(--soft)] hover:border-line-strong hover:text-[var(--bone)]"
 							@click="fullscreenPdfOpen = true">
 							全屏阅读
 						</button>
@@ -416,7 +416,7 @@ const onCoverLeave = () => {
 							v-for="item in rulePdfs"
 							:key="item.id"
 							type="button"
-							class="press cursor-pointer border-b-2 pb-1 text-[calc(12.5px*var(--ui-fs))]"
+							class="press cursor-pointer border-b-2 pb-1 text-[calc(12.5px*var(--ui-small-fs))]"
 							:class="
 								activePdf?.id === item.id
 									? 'border-brass-300 text-brass-200'
@@ -429,7 +429,7 @@ const onCoverLeave = () => {
 				</div>
 				<button
 					type="button"
-					class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[calc(12px*var(--ui-fs))] text-bone/72 hover:border-line-strong hover:text-bone"
+					class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[calc(12px*var(--ui-small-fs))] text-bone/72 hover:border-line-strong hover:text-bone"
 					@click="fullscreenPdfOpen = false">
 					关闭
 				</button>
@@ -522,7 +522,7 @@ const onCoverLeave = () => {
 	padding: 5px 10px;
 	border-radius: 999px;
 	background: rgb(7 8 10 / 0.76);
-	font-size: calc(13px * var(--ui-fs));
+	font-size: calc(13px * var(--ui-small-fs));
 	line-height: 1.3;
 	font-weight: 500;
 	color: var(--bone);

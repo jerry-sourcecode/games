@@ -517,12 +517,12 @@ onBeforeUnmount(() => {
 				<div class="flex items-center gap-2">
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
 						@click="emit('exit')">
 						返回游戏主页
 					</button>
 					<span
-						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
+						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200/80">
 						单人模式
 					</span>
 				</div>
@@ -547,13 +547,13 @@ onBeforeUnmount(() => {
 							选择对手
 						</p>
 						<p
-							class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+							class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 							AI 会按地点线从左到右选择第一个可用的地点。
 						</p>
 					</div>
 					<button
 						type="button"
-						class="shrink-0 rounded-full border px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						class="shrink-0 rounded-full border px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 						:class="
 							setupPersona === 'random'
 								? 'border-emerald-300/70 bg-emerald-400/12 text-emerald-200'
@@ -601,26 +601,26 @@ onBeforeUnmount(() => {
 											{{ ai.name }}
 										</p>
 										<p
-											class="text-[calc(12px*var(--ui-fs))] text-white/35">
+											class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 											{{ ai.title }}
 										</p>
 									</div>
 									<span
-										class="inline-flex shrink-0 items-center rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/60 tabular-nums">
+										class="inline-flex shrink-0 items-center rounded-full border border-white/15 bg-black/30 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/60 tabular-nums">
 										<MintToken :size="11" />{{
 											ai.mints === null ? "∞" : ai.mints
 										}}
 									</span>
 								</div>
 								<p
-									class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
+									class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/45">
 									{{ aiPriorityText(ai) }}
 								</p>
 								<ul class="mt-1 space-y-0.5">
 									<li
 										v-for="trait in ai.traits"
 										:key="trait"
-										class="text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
+										class="text-[calc(11px*var(--ui-small-fs))] leading-4 text-white/35">
 										· {{ trait }}
 									</li>
 								</ul>
@@ -640,7 +640,7 @@ onBeforeUnmount(() => {
 						v-for="diff in DIFFICULTIES"
 						:key="diff.id"
 						type="button"
-						class="rounded-xl border px-2 py-2 text-center text-[calc(13.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						class="rounded-xl border px-2 py-2 text-center text-[calc(13.5px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 						:class="
 							setupDifficulty === diff.id
 								? 'border-emerald-300/70 bg-emerald-400/10 text-emerald-200'
@@ -651,7 +651,7 @@ onBeforeUnmount(() => {
 					</button>
 				</div>
 				<p
-					class="mt-2 text-[calc(12px*var(--ui-fs))] leading-5 text-white/40">
+					class="mt-2 text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/40">
 					{{ selectedDifficulty.desc }}
 				</p>
 			</section>
@@ -662,13 +662,13 @@ onBeforeUnmount(() => {
 					高级地点（可选）
 				</p>
 				<p
-					class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+					class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 					放在大乐透之后，双方都可以使用；随机会从下列高级地点中抽取一张。
 				</p>
 				<div class="mt-2 flex flex-wrap items-stretch gap-2">
 					<button
 						type="button"
-						class="flex w-36 items-center justify-center self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						class="flex w-36 items-center justify-center self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 						:class="
 							setupAdvanced === null
 								? 'border-emerald-300/60 bg-emerald-400/10 text-emerald-200'
@@ -679,7 +679,7 @@ onBeforeUnmount(() => {
 					</button>
 					<button
 						type="button"
-						class="flex w-36 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						class="flex w-36 flex-col items-center justify-center gap-1 self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 						:class="
 							setupAdvanced === 'random'
 								? 'border-emerald-300/60 bg-emerald-400/10 text-emerald-200'
@@ -725,11 +725,11 @@ onBeforeUnmount(() => {
 						</div>
 						<div class="p-1.5">
 							<p
-								class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/80">
+								class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/80">
 								{{ loc.name }}
 							</p>
 							<p
-								class="mt-0.5 line-clamp-2 text-[calc(10.5px*var(--ui-fs))] leading-4 text-white/35">
+								class="mt-0.5 line-clamp-2 text-[calc(10.5px*var(--ui-small-fs))] leading-4 text-white/35">
 								<MintText :text="loc.effect" :size="10" />
 							</p>
 						</div>
@@ -771,20 +771,20 @@ onBeforeUnmount(() => {
 
 				<div class="flex flex-wrap items-center gap-1.5">
 					<span
-						class="rounded-full border border-emerald-300/20 bg-emerald-400/[0.06] px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-emerald-200/70"
+						class="rounded-full border border-emerald-300/20 bg-emerald-400/[0.06] px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-emerald-200/70"
 						:title="difficultyDef.desc">
 						难度 {{ difficultyDef.name }}
 					</span>
 					<span
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/55 tabular-nums">
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/55 tabular-nums">
 						目标 {{ game.targetScore }} 分
 					</span>
 					<span
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/55 tabular-nums">
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/55 tabular-nums">
 						第 {{ game.state.round }} 轮
 					</span>
 					<span
-						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-emerald-200/80">
+						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-emerald-200/80">
 						{{
 							game.state.phase === "development"
 								? game.state.turn === "player"
@@ -797,20 +797,20 @@ onBeforeUnmount(() => {
 					</span>
 					<span
 						v-if="!game.bankInfinite"
-						class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 tabular-nums"
+						class="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/45 tabular-nums"
 						title="薄荷供应堆">
 						银行<MintToken :size="12" />{{ game.bank }}
 					</span>
 					<button
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
 						title="查看行动记录（只读，不影响回放进度）"
 						@click="logShow = true">
 						记录
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						@click="exitShow = true">
 						退出
 					</button>
@@ -838,11 +838,11 @@ onBeforeUnmount(() => {
 						class="rounded-2xl border border-white/10 bg-white/[0.02] p-2.5">
 						<div class="flex items-center justify-between gap-2">
 							<p
-								class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.18em] text-white/30 uppercase">
+								class="text-[calc(11.5px*var(--ui-small-fs))] tracking-[0.18em] text-white/30 uppercase">
 								计划供应堆
 							</p>
 							<span
-								class="text-[calc(11px*var(--ui-fs))] text-white/25 tabular-nums">
+								class="text-[calc(11px*var(--ui-small-fs))] text-white/25 tabular-nums">
 								牌堆 {{ game.state.deck.length }}
 							</span>
 						</div>
@@ -859,7 +859,7 @@ onBeforeUnmount(() => {
 							</div>
 							<p
 								v-if="!supplyCards.length"
-								class="py-2 text-[calc(12px*var(--ui-fs))] text-white/25">
+								class="py-2 text-[calc(12px*var(--ui-small-fs))] text-white/25">
 								供应堆已空
 							</p>
 						</div>
@@ -875,7 +875,7 @@ onBeforeUnmount(() => {
 						<div
 							class="flex items-center justify-between gap-2 px-1 pb-1.5">
 							<p
-								class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.2em] text-white/30 uppercase">
+								class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.2em] text-white/30 uppercase">
 								地点线
 							</p>
 						</div>
@@ -978,7 +978,7 @@ onBeforeUnmount(() => {
 			<div v-if="actionLoc && actionDef" class="space-y-3">
 				<div class="flex flex-wrap items-center gap-1.5">
 					<span
-						class="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60">
+						class="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60">
 						费用
 						<MintText
 							v-if="actionCheck"
@@ -987,7 +987,7 @@ onBeforeUnmount(() => {
 						<template v-else>—</template>
 					</span>
 					<span
-						class="rounded-md bg-white/[0.04] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						class="rounded-md bg-white/[0.04] px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 						空位
 						{{ actionLoc.slots.filter(Boolean).length }}/{{
 							actionDef.slots
@@ -995,7 +995,7 @@ onBeforeUnmount(() => {
 					</span>
 					<span
 						v-if="actionLoc.owner"
-						class="rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/80">
+						class="rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200/80">
 						业主：{{
 							actionLoc.owner === "player"
 								? "你"
@@ -1004,7 +1004,7 @@ onBeforeUnmount(() => {
 					</span>
 					<span
 						v-if="!actionLoc.open"
-						class="rounded-md bg-rose-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200/80">
+						class="rounded-md bg-rose-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-rose-200/80">
 						契约未开启
 					</span>
 				</div>
@@ -1047,14 +1047,14 @@ onBeforeUnmount(() => {
 								:selected="pickCard === card.uid"
 								:interactive="true" />
 							<p
-								class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
+								class="mt-1 text-center text-[calc(11.5px*var(--ui-small-fs))] text-white/45 tabular-nums">
 								支付 {{ supplierCostOf(card) }}
 							</p>
 						</div>
 					</div>
 					<p
 						v-if="!supplyCards.length"
-						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						class="py-3 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 						供应堆没有计划。
 					</p>
 				</div>
@@ -1085,7 +1085,7 @@ onBeforeUnmount(() => {
 					</div>
 					<p
 						v-if="!playerPlans.length"
-						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						class="py-3 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 						你没有未建成的计划，先去供应商买一张。
 					</p>
 				</div>
@@ -1093,7 +1093,7 @@ onBeforeUnmount(() => {
 				<!-- 回收站 -->
 				<div v-else-if="actionLoc.no === 10">
 					<p
-						class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+						class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 						选择一张未建成计划回收，获得「费用 + 卡面分数」数量的
 						<MintToken :size="12" />。
 					</p>
@@ -1118,7 +1118,7 @@ onBeforeUnmount(() => {
 								:selected="pickCard === card.uid"
 								:interactive="true" />
 							<p
-								class="mt-1 flex items-center justify-center text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70 tabular-nums">
+								class="mt-1 flex items-center justify-center text-[calc(11.5px*var(--ui-small-fs))] text-emerald-200/70 tabular-nums">
 								+{{ recycleGainOf(card)
 								}}<MintToken :size="11" />
 							</p>
@@ -1126,7 +1126,7 @@ onBeforeUnmount(() => {
 					</div>
 					<p
 						v-if="!playerPlans.length"
-						class="py-3 text-center text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						class="py-3 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 						没有可回收的计划。
 					</p>
 				</div>
@@ -1135,7 +1135,7 @@ onBeforeUnmount(() => {
 				<div v-else-if="actionLoc.no === 9" class="space-y-2.5">
 					<div>
 						<p
-							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							你的计划 / 建筑
 						</p>
 						<div class="flex flex-wrap gap-2">
@@ -1168,7 +1168,7 @@ onBeforeUnmount(() => {
 					</div>
 					<div>
 						<p
-							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							计划供应堆
 						</p>
 						<div class="flex flex-wrap gap-2">
@@ -1200,7 +1200,7 @@ onBeforeUnmount(() => {
 				<div v-else-if="actionLoc.no === 8" class="space-y-2.5">
 					<div>
 						<p
-							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							选择要复制的已用地点
 						</p>
 						<div class="flex flex-wrap gap-1.5">
@@ -1208,7 +1208,7 @@ onBeforeUnmount(() => {
 								v-for="target in tempTargets"
 								:key="target.no"
 								type="button"
-								class="rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+								class="rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 								:class="
 									pickTarget === target.no
 										? 'border-emerald-300 bg-emerald-400/10 text-emerald-100'
@@ -1222,7 +1222,7 @@ onBeforeUnmount(() => {
 								">
 								{{ target.name }}
 								<span
-									class="ml-1 inline-flex items-center text-[calc(11px*var(--ui-fs))] text-white/35 tabular-nums">
+									class="ml-1 inline-flex items-center text-[calc(11px*var(--ui-small-fs))] text-white/35 tabular-nums">
 									<MintAmount
 										:value="target.cost"
 										:size="10" />
@@ -1231,14 +1231,14 @@ onBeforeUnmount(() => {
 						</div>
 						<p
 							v-if="!tempTargets.length"
-							class="py-2 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
+							class="py-2 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 							还没有被占用的地点。
 						</p>
 					</div>
 
 					<div v-if="tempNeedsCard && tempTargetDef">
 						<p
-							class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							复制「{{ tempTargetDef.name }}」：选择计划
 						</p>
 						<div class="flex flex-wrap gap-2">
@@ -1268,7 +1268,7 @@ onBeforeUnmount(() => {
 					<div v-if="tempNeedsSwap" class="space-y-2.5">
 						<div>
 							<p
-								class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+								class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 								复制跳蚤市场：你的卡
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -1304,7 +1304,7 @@ onBeforeUnmount(() => {
 						</div>
 						<div>
 							<p
-								class="mb-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40">
+								class="mb-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 								复制跳蚤市场：供应堆
 							</p>
 							<div class="flex flex-wrap gap-2">
@@ -1337,7 +1337,7 @@ onBeforeUnmount(() => {
 
 				<div
 					v-if="actionCheck && !actionCheck.ok"
-					class="rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-[calc(13px*var(--ui-fs))] text-amber-100/75">
+					class="rounded-xl border border-amber-300/25 bg-amber-400/[0.06] px-3 py-2 text-[calc(13px*var(--ui-small-fs))] text-amber-100/75">
 					<MintText :text="actionCheck.reason" :size="13" />
 				</div>
 
@@ -1400,7 +1400,7 @@ onBeforeUnmount(() => {
 					</div>
 					<div v-if="planDef(inspect.card.no).quote">
 						<p
-							class="text-[calc(13.5px*var(--ui-fs))] leading-5 text-white/45 italic">
+							class="text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45 italic">
 							{{ planDef(inspect.card.no).quote }}
 						</p>
 					</div>
@@ -1421,7 +1421,7 @@ onBeforeUnmount(() => {
 					<div class="flex flex-wrap gap-1.5">
 						<span
 							v-if="inspect.card.mints > 0"
-							class="inline-flex items-center rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200/85 tabular-nums">
+							class="inline-flex items-center rounded-md bg-emerald-400/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200/85 tabular-nums">
 							卡上 {{ inspect.card.mints
 							}}<MintToken :size="11" />
 						</span>
@@ -1456,7 +1456,7 @@ onBeforeUnmount(() => {
 				<div
 					class="rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] px-3 py-2.5">
 					<p
-						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.16em] text-emerald-200/50">
+						class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.16em] text-emerald-200/50">
 						你
 					</p>
 					<p
@@ -1464,7 +1464,7 @@ onBeforeUnmount(() => {
 						{{ game.playerScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 flex items-center text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						class="mt-1 flex items-center text-[calc(12px*var(--ui-small-fs))] text-white/40 tabular-nums">
 						建筑 {{ game.playerBuildings }} ·<MintToken
 							:size="11" />{{ game.playerMintTotal }}
 					</p>
@@ -1472,7 +1472,7 @@ onBeforeUnmount(() => {
 				<div
 					class="rounded-2xl border border-rose-300/20 bg-rose-400/[0.05] px-3 py-2.5">
 					<p
-						class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.16em] text-rose-200/50">
+						class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.16em] text-rose-200/50">
 						{{ game.persona.name }}
 					</p>
 					<p
@@ -1480,7 +1480,7 @@ onBeforeUnmount(() => {
 						{{ game.aiScore }} <span class="text-sm">★</span>
 					</p>
 					<p
-						class="mt-1 flex items-center text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+						class="mt-1 flex items-center text-[calc(12px*var(--ui-small-fs))] text-white/40 tabular-nums">
 						建筑 {{ game.aiBuildings }} ·<MintToken :size="11" />{{
 							game.aiInfinite ? "∞" : game.aiMintTotal
 						}}
@@ -1490,12 +1490,12 @@ onBeforeUnmount(() => {
 
 			<p
 				v-if="game.state.forcedWinner"
-				class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
+				class="mt-2.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 				共 {{ game.state.round }} 轮。本局由特殊胜利条件直接判定。
 			</p>
 			<p
 				v-else
-				class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] text-white/35">
+				class="mt-2.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 				共
 				{{ game.state.round }}
 				轮。同分时依次比较建筑数量（少者胜）与
@@ -1507,13 +1507,13 @@ onBeforeUnmount(() => {
 				<button
 					v-if="game.lastRecord && game.actions.length && !saveReplayDone"
 					type="button"
-					class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-emerald-200 transition-colors hover:bg-emerald-400/20"
+					class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-emerald-200 transition-colors hover:bg-emerald-400/20"
 					@click="saveReplay">
 					保存本局回放
 				</button>
 				<span
 					v-else-if="saveReplayDone"
-					class="text-[calc(12.5px*var(--ui-fs))] text-emerald-300/60">
+					class="text-[calc(12.5px*var(--ui-small-fs))] text-emerald-300/60">
 					回放已保存
 				</span>
 				<span v-else />
@@ -1591,7 +1591,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .mint-inspect-label {
 	margin-bottom: 0.1em;
-	font-size: calc(12px * var(--ui-fs));
+	font-size: calc(12px * var(--ui-small-fs));
 	letter-spacing: 0.16em;
 	text-transform: uppercase;
 	color: rgb(255 255 255 / 0.3);
@@ -1667,7 +1667,7 @@ onBeforeUnmount(() => {
 		both;
 }
 .mint-curtain-kicker {
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(12.5px * var(--ui-small-fs));
 	letter-spacing: 0.62em;
 	text-indent: 0.62em;
 	color: rgb(167 243 208 / 0.75);
@@ -1754,7 +1754,7 @@ onBeforeUnmount(() => {
 	right: 0;
 	bottom: max(28px, env(safe-area-inset-bottom));
 	text-align: center;
-	font-size: calc(12px * var(--ui-fs));
+	font-size: calc(12px * var(--ui-small-fs));
 	letter-spacing: 0.2em;
 	color: rgb(255 255 255 / 0.32);
 	animation: mint-curtain-fade 0.5s 0.9s both;

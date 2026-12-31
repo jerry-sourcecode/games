@@ -75,9 +75,9 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			<div
 				class="m-auto flex w-full max-w-5xl flex-col items-center gap-3 sm:gap-4">
 				<div
-					class="flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(13px*var(--ui-fs))] tracking-[0.28em] text-brass-200/80 uppercase">
+					class="flex shrink-0 flex-wrap items-center justify-center gap-2 text-[calc(13px*var(--ui-small-fs))] tracking-[0.28em] text-brass-200/80 uppercase">
 					<span
-						class="rounded-full border border-brass-300/55 bg-brass-400/15 px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] tracking-[0.12em] text-brass-100">
+						class="rounded-full border border-brass-300/55 bg-brass-400/15 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] tracking-[0.12em] text-brass-100">
 						未来学家
 					</span>
 				</div>
@@ -87,7 +87,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						class="text-[calc(17px*var(--ui-fs))] font-semibold text-bone">
 						{{ title }}
 					</p>
-					<p class="text-[calc(12.5px*var(--ui-fs))] text-bone/50">
+					<p class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/50">
 						选择 1 张加入手牌，其余
 						{{ restCount }} 张弃掉
 					</p>
@@ -104,7 +104,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						:disabled="picking"
 						@click="pick(index)">
 						<span
-							class="pointer-events-none absolute top-3 left-3 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-brass-200/60 bg-ink-950/85 text-[calc(12px*var(--ui-fs))] font-semibold text-brass-200 shadow-lg">
+							class="pointer-events-none absolute top-3 left-3 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-brass-200/60 bg-ink-950/85 text-[calc(12px*var(--ui-small-fs))] font-semibold text-brass-200 shadow-lg">
 							{{ index + 1 }}
 						</span>
 						<img
@@ -117,7 +117,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 								{{ cardName(id) }}
 							</span>
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] tracking-[0.08em] text-bone/45">
+								class="text-[calc(11.5px*var(--ui-small-fs))] tracking-[0.08em] text-bone/45">
 								{{ cardKind(id) }} · 点击加入手牌
 							</span>
 						</div>

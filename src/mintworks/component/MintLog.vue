@@ -29,7 +29,7 @@ const TONE: Record<LogTone, string> = {
 	<div
 		class="flex h-full min-h-0 flex-col rounded-2xl border border-white/10 bg-white/[0.02]">
 		<p
-			class="shrink-0 border-b border-white/[0.07] px-3 py-2 text-[calc(12.5px*var(--ui-fs))] tracking-[0.24em] text-white/30 uppercase">
+			class="shrink-0 border-b border-white/[0.07] px-3 py-2 text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.24em] text-white/30 uppercase">
 			行动记录
 		</p>
 		<div ref="box" class="min-h-0 flex-1 overflow-y-auto px-3 py-2">

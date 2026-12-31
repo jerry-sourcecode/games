@@ -58,7 +58,7 @@ const stats = computed(() => [
         <div class="min-w-[210px] flex-1 space-y-2">
             <div class="flex items-baseline justify-between gap-2">
                 <p class="text-[calc(15px*var(--ui-fs))] font-semibold text-white">{{ props.heroName }}</p>
-                <p class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+                <p class="text-[calc(11.5px*var(--ui-small-fs))] text-white/35 tabular-nums">
                     负重 {{ props.weight }}/{{ props.encumbrance }}
                     <span
                         v-if="props.weight > props.encumbrance"
@@ -72,8 +72,8 @@ const stats = computed(() => [
                     :key="stat.label"
                     class="rounded-lg px-2 py-1"
                     :class="stat.bg">
-                    <p class="text-[calc(10px*var(--ui-fs))] text-white/35">{{ stat.label }}</p>
-                    <p class="text-[calc(13px*var(--ui-fs))] font-semibold tabular-nums" :class="stat.tone">
+                    <p class="text-[calc(10px*var(--ui-small-fs))] text-white/35">{{ stat.label }}</p>
+                    <p class="text-[calc(13px*var(--ui-small-fs))] font-semibold tabular-nums" :class="stat.tone">
                         {{ stat.value }}
                     </p>
                 </div>
@@ -87,18 +87,18 @@ const stats = computed(() => [
                     :key="row.slot"
                     class="rounded-lg border px-2 py-1 transition-colors"
                     :class="row.item ? 'border-white/15 bg-white/[0.05]' : 'border-white/8 bg-white/[0.02]'">
-                    <p class="text-[calc(10px*var(--ui-fs))] text-white/30">
+                    <p class="text-[calc(10px*var(--ui-small-fs))] text-white/30">
                         {{ SLOT_META[row.slot].label }}
                     </p>
                     <button
                         v-if="row.item"
                         type="button"
-                        class="block w-full cursor-pointer truncate text-left text-[calc(11.5px*var(--ui-fs))] text-white/75 hover:text-white"
+                        class="block w-full cursor-pointer truncate text-left text-[calc(11.5px*var(--ui-small-fs))] text-white/75 hover:text-white"
                         :title="row.item.text"
                         @click="emit('zoom', row.item.id)">
                         {{ row.item.name }}
                     </button>
-                    <p v-else class="text-[calc(11.5px*var(--ui-fs))] text-white/20">空</p>
+                    <p v-else class="text-[calc(11.5px*var(--ui-small-fs))] text-white/20">空</p>
                 </div>
             </div>
 
@@ -107,20 +107,20 @@ const stats = computed(() => [
                     v-for="skill in skillTags"
                     :key="skill.id"
                     type="button"
-                    class="cursor-pointer rounded-md border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-emerald-200/80 transition-colors hover:border-emerald-300/50 hover:text-emerald-100 focus-visible:outline-none"
+                    class="cursor-pointer rounded-md border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-emerald-200/80 transition-colors hover:border-emerald-300/50 hover:text-emerald-100 focus-visible:outline-none"
                     :title="`查看 ${skill.name} 技能卡`"
                     @click="emit('zoom', skill.id)">
                     {{ skill.name }}
                 </button>
                 <span
                     v-if="props.blessings > 0"
-                    class="rounded-md border border-violet-400/25 bg-violet-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-violet-200/80">
+                    class="rounded-md border border-violet-400/25 bg-violet-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-violet-200/80">
                     祝福 ×{{ props.blessings }}
                 </span>
                 <button
                     v-if="props.fannyPack"
                     type="button"
-                    class="cursor-pointer rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-amber-200/85 transition-colors hover:border-amber-300/60 focus-visible:outline-none"
+                    class="cursor-pointer rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-amber-200/85 transition-colors hover:border-amber-300/60 focus-visible:outline-none"
                     :title="`${props.fannyPack.name}：始终装备，背包里最重的 3 件物品不计负重`"
                     @click="emit('zoom', props.fannyPack.id)">
                     {{ props.fannyPack.name }} · 最重 3 件

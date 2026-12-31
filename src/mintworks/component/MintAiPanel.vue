@@ -37,13 +37,13 @@ const portrait = computed(() => aiImage(props.persona.no));
 					{{ persona.name }}
 				</p>
 				<p
-					class="truncate text-[calc(12px*var(--ui-fs))] text-white/35">
+					class="truncate text-[calc(12px*var(--ui-small-fs))] text-white/35">
 					{{ persona.title }}
 				</p>
 			</div>
 			<span
 				v-if="firstPlayer || pendingFirstPlayer"
-				class="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-amber-200">
+				class="shrink-0 rounded-full border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-amber-200">
 				{{
 					firstPlayer && pendingFirstPlayer
 						? "先手"
@@ -56,15 +56,15 @@ const portrait = computed(() => aiImage(props.persona.no));
 
 		<div class="mt-1.5 flex items-center gap-1.5">
 			<span
-				class="inline-flex items-center rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/65 tabular-nums">
+				class="inline-flex items-center rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/65 tabular-nums">
 				<MintToken :size="12" />{{ mintsText }}
 			</span>
 			<span
-				class="rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/90 tabular-nums">
+				class="rounded-md bg-amber-400/10 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-200/90 tabular-nums">
 				★ {{ score }}
 			</span>
 			<span
-				class="rounded-md bg-white/[0.04] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/40 tabular-nums">
+				class="rounded-md bg-white/[0.04] px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40 tabular-nums">
 				建筑 {{ buildings }}
 			</span>
 		</div>
@@ -84,7 +84,7 @@ const portrait = computed(() => aiImage(props.persona.no));
 		<div class="mt-2 space-y-2">
 			<div>
 				<p
-					class="text-[calc(11px*var(--ui-fs))] tracking-[0.18em] text-white/25 uppercase">
+					class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.18em] text-white/25 uppercase">
 					计划 {{ unbuilt.length }}
 				</p>
 				<div
@@ -103,14 +103,14 @@ const portrait = computed(() => aiImage(props.persona.no));
 				</div>
 				<p
 					v-else
-					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+					class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-white/25">
 					AI 还没有计划
 				</p>
 			</div>
 
 			<div>
 				<p
-					class="text-[calc(11px*var(--ui-fs))] tracking-[0.18em] text-white/25 uppercase">
+					class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.18em] text-white/25 uppercase">
 					建筑 {{ built.length }}
 				</p>
 				<div
@@ -130,7 +130,7 @@ const portrait = computed(() => aiImage(props.persona.no));
 				</div>
 				<p
 					v-else
-					class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+					class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-white/25">
 					AI 还没有建筑
 				</p>
 			</div>

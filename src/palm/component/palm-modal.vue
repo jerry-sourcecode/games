@@ -33,14 +33,14 @@ const show = defineModel<boolean>("show", { default: false });
 							</h2>
 							<p
 								v-if="subtitle"
-								class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
+								class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/40">
 								{{ subtitle }}
 							</p>
 						</div>
 						<button
 							v-if="closable"
 							type="button"
-							class="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="show = false">
 							关闭
 						</button>

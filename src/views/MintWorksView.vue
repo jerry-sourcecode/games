@@ -157,13 +157,13 @@ const RESULT_META = {
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] text-white/35">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-white/35">
 								最近 {{ rows.length }} 局 · 按时间倒序
 							</p>
 							<button
 								v-if="rows.length"
 								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -192,7 +192,7 @@ const RESULT_META = {
 									"
 									@click="openLog(item)">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(13px*var(--ui-fs))] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(13px*var(--ui-small-fs))] font-semibold"
 										:class="RESULT_META[item.result].className">
 										{{ RESULT_META[item.result].label }}
 									</span>
@@ -209,18 +209,18 @@ const RESULT_META = {
 										{{ item.rounds }} 轮
 									</span>
 									<span
-										class="ml-auto min-w-0 truncate text-[calc(13px*var(--ui-fs))] text-white/25">
+										class="ml-auto min-w-0 truncate text-[calc(13px*var(--ui-small-fs))] text-white/25">
 										{{ item.aiName }}
 									</span>
 									<span
 										v-if="item.log?.length"
-										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/45">
+										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/45">
 										旧记录
 									</span>
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/40 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/40 focus-visible:outline-none"
 									:class="
 										item.replayV2
 											? 'cursor-pointer border-emerald-300/35 bg-emerald-300/[0.10] text-emerald-200/80 hover:bg-emerald-300/20'
@@ -237,7 +237,7 @@ const RESULT_META = {
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除回放或这条记录"
 									@click="onDelete(item)">
 									删除

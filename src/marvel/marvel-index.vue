@@ -1163,7 +1163,7 @@ onBeforeUnmount(() => {
 						发现自动存档
 					</p>
 					<p
-						class="mt-0.5 text-[calc(13px*var(--ui-fs))] text-bone/45">
+						class="mt-0.5 text-[calc(13px*var(--ui-small-fs))] text-bone/45">
 						上次对局保存于
 						{{ savedAtLabel }}，可继续未完成的战斗。
 					</p>
@@ -1184,7 +1184,7 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						英雄
 						<span
-							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
 							>{{ heroes.length }} 位可选</span
 						>
 					</h2>
@@ -1221,12 +1221,12 @@ onBeforeUnmount(() => {
 								loading="lazy" />
 							<span
 								v-if="h.hero?.official === false"
-								class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-medium text-amber-200">
+								class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-medium text-amber-200">
 								民间
 							</span>
 							<span
 								v-if="heroPick === h.setup.heroId"
-								class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-brass-200">
+								class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-200">
 								已选择
 							</span>
 							<MZoomBadge @zoom="openZoom(h.setup.heroId)" />
@@ -1242,11 +1242,11 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						反派
 						<span
-							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
 							>3 位可选</span
 						>
 					</h2>
-					<span class="text-[calc(13px*var(--ui-fs))] text-bone/30"
+					<span class="text-[calc(13px*var(--ui-small-fs))] text-bone/30"
 						>含推荐模组组</span
 					>
 				</div>
@@ -1278,23 +1278,23 @@ onBeforeUnmount(() => {
 								loading="lazy" />
 							<span
 								v-if="villainPick === v.setup.villainId"
-								class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-rose-200">
+								class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-rose-200">
 								已选择
 							</span>
 							<MZoomBadge @zoom="openZoom(v.setup.villainId)" />
 						</div>
 						<div class="min-w-0 flex-1 pt-0.5">
 							<span
-								class="inline-block rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-fs))] leading-4"
+								class="inline-block rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4"
 								:class="v.info.badge">
 								{{ v.info.level }}
 							</span>
 							<p
-								class="mt-2.5 text-[calc(12.5px*var(--ui-fs))] leading-5 text-bone/35">
+								class="mt-2.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
 								推荐模组：{{ v.modularName }}
 							</p>
 							<p
-								class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-5 text-bone/35">
+								class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
 								主线阶段：{{ v.stages.join(" → ") }}
 							</p>
 						</div>
@@ -1311,7 +1311,7 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						模组遭遇组
 						<span
-							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
 							>5 组可选</span
 						>
 					</h2>
@@ -1343,14 +1343,14 @@ onBeforeUnmount(() => {
 				<div
 					class="mt-3 flex flex-wrap items-center justify-between gap-2">
 					<p
-						class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/40">
+						class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/40">
 						专家模式：遭遇牌库额外加入专家卡组，并采用反派的专家配置。
 					</p>
 					<button
 						type="button"
 						role="switch"
 						:aria-checked="expertPick"
-						class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[calc(13.5px*var(--ui-fs))] transition"
+						class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] transition"
 						:class="
 							expertPick
 								? 'border-rose-300/55 bg-rose-400/[0.12] text-rose-100'
@@ -1387,7 +1387,7 @@ onBeforeUnmount(() => {
 						{{ pickedVillain?.card?.name }}
 					</p>
 					<p
-						class="mt-1 text-[calc(13.5px*var(--ui-fs))] leading-6 text-bone/45">
+						class="mt-1 text-[calc(13.5px*var(--ui-small-fs))] leading-6 text-bone/45">
 						英雄牌库
 						{{ pickedHero?.setup.deck.length }} 张，遭遇牌库
 						{{ encounterPreview.length }} 张，模组：{{
@@ -1396,7 +1396,7 @@ onBeforeUnmount(() => {
 						{{ expertPick ? "专家模式" : "标准模式" }}
 					</p>
 					<p
-						class="mt-0.5 text-[calc(13px*var(--ui-fs))] leading-5 text-bone/35">
+						class="mt-0.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/35">
 						主线阶段：{{ pickedVillain?.stages.join(" → ") }}
 					</p>
 				</div>
@@ -1424,22 +1424,22 @@ onBeforeUnmount(() => {
 				<div class="flex flex-wrap items-center gap-2">
 					<BackHome />
 					<span
-						class="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-bone/70 tabular-nums">
+						class="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-bone/70 tabular-nums">
 						第 {{ game.round }} 回合
 					</span>
 					<span
-						class="rounded-full border px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] font-medium"
+						class="rounded-full border px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] font-medium"
 						:class="phaseClass">
 						{{ phaseLabel }}
 					</span>
 					<span
 						v-if="game.expert"
-						class="rounded-full border border-rose-300/45 bg-rose-400/10 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-rose-200">
+						class="rounded-full border border-rose-300/45 bg-rose-400/10 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-rose-200">
 						专家模式
 					</span>
 					<span
 						v-if="game.modularId"
-						class="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-bone/50">
+						class="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-bone/50">
 						模组：{{
 							MODULAR_NAME[game.modularId] ?? game.modularId
 						}}
@@ -1544,7 +1544,7 @@ onBeforeUnmount(() => {
 						<div
 							class="mb-2 flex flex-wrap items-center justify-between gap-2">
 							<div
-								class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[calc(13px*var(--ui-fs))] text-bone/35">
+								class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[calc(13px*var(--ui-small-fs))] text-bone/35">
 								<span
 									>遭遇牌库
 									{{ game.encounterDeck.length }}</span
@@ -1562,7 +1562,7 @@ onBeforeUnmount(() => {
 								<div
 									class="flex h-5 w-[116px] items-center justify-between gap-2">
 									<span
-										class="text-[calc(13px*var(--ui-fs))] tracking-wide text-bone/45"
+										class="text-[calc(13px*var(--ui-small-fs))] tracking-wide text-bone/45"
 										>反派</span
 									>
 								</div>
@@ -1586,7 +1586,7 @@ onBeforeUnmount(() => {
 										@click="onVillainClick" />
 									<span
 										v-if="igniteOf('villain') > 0"
-										class="pointer-events-none absolute -top-2 -right-2 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-semibold text-orange-300 shadow-[0_0_12px_rgba(251,146,60,0.35)]"
+										class="pointer-events-none absolute -top-2 -right-2 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-semibold text-orange-300 shadow-[0_0_12px_rgba(251,146,60,0.35)]"
 										:title="`点燃标记 ${igniteOf('villain')}/${game.igniteCapOf('villain')}：反派阶段结束时，受到等量伤害并移除 1 个`">
 										点燃 {{ igniteOf("villain") }}/{{
 											game.igniteCapOf("villain")
@@ -1613,13 +1613,13 @@ onBeforeUnmount(() => {
 										v-else-if="
 											showAttackTargets && guardMinion
 										"
-										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] whitespace-nowrap text-bone/55">
+										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] whitespace-nowrap text-bone/55">
 										被守护
 									</span>
 								</div>
 								<div class="w-[116px]">
 									<div
-										class="mb-1 flex items-center justify-between text-[calc(12.5px*var(--ui-fs))] text-bone/45">
+										class="mb-1 flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))] text-bone/45">
 										<span>生命</span>
 										<span class="text-rose-200"
 											>{{ game.villainHp }}/{{
@@ -1647,7 +1647,7 @@ onBeforeUnmount(() => {
 										v-for="s in game.villainStatus"
 										:key="s"
 										type="button"
-										class="cursor-pointer rounded-full border px-1.5 py-0.5 text-[calc(12px*var(--ui-fs))] leading-4 transition hover:brightness-125"
+										class="cursor-pointer rounded-full border px-1.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4 transition hover:brightness-125"
 										:class="[
 											statusClass(s),
 											isStatusPicked(s)
@@ -1672,12 +1672,12 @@ onBeforeUnmount(() => {
 								<div
 									class="flex h-5 w-[227px] items-center justify-between gap-3">
 									<span
-										class="text-[calc(13px*var(--ui-fs))] tracking-wide text-bone/45"
+										class="text-[calc(13px*var(--ui-small-fs))] tracking-wide text-bone/45"
 										>主线密谋</span
 									>
 									<span
 										v-if="game.mainSchemes.length > 1"
-										class="text-[calc(12.5px*var(--ui-fs))] text-bone/40">
+										class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
 										阶段 {{ game.mainSchemeIndex + 1 }}/{{
 											game.mainSchemes.length
 										}}
@@ -1725,13 +1725,13 @@ onBeforeUnmount(() => {
 											showThwartTargets &&
 											!game.canThwartMain
 										"
-										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300/40 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] whitespace-nowrap text-amber-200">
+										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300/40 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] whitespace-nowrap text-amber-200">
 										主线受保护
 									</span>
 								</div>
 								<div class="w-[227px]">
 									<div
-										class="flex items-center justify-between text-[calc(12.5px*var(--ui-fs))]">
+										class="flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]">
 										<span class="text-bone/45">
 											威胁
 											<span
@@ -1786,7 +1786,7 @@ onBeforeUnmount(() => {
 											typeof game.scenarioState.delay ===
 											'number'
 										"
-										class="mt-1.5 flex items-center justify-between text-[calc(12.5px*var(--ui-fs))]"
+										class="mt-1.5 flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
 										title="主线密谋上的延时指示物：吸收人反派环节步骤一后 +1；部分环境 / 诡计按数量加强">
 										<span class="text-bone/45"
 											>延时指示物</span
@@ -1807,7 +1807,7 @@ onBeforeUnmount(() => {
 									class="flex flex-col gap-1.5">
 									<div class="flex h-5 items-center gap-2">
 										<span
-											class="text-[calc(13px*var(--ui-fs))] tracking-wide text-bone/45"
+											class="text-[calc(13px*var(--ui-small-fs))] tracking-wide text-bone/45"
 											>环境</span
 										>
 									</div>
@@ -1828,7 +1828,7 @@ onBeforeUnmount(() => {
 									v-if="game.attachments.length"
 									class="flex flex-wrap items-center gap-1.5">
 									<span
-										class="text-[calc(13px*var(--ui-fs))] text-bone/40"
+										class="text-[calc(13px*var(--ui-small-fs))] text-bone/40"
 										>附属</span
 									>
 									<span
@@ -1837,7 +1837,7 @@ onBeforeUnmount(() => {
 										class="inline-flex items-center gap-1">
 										<button
 											type="button"
-											class="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-2 pl-2.5 text-[calc(13px*var(--ui-fs))] text-bone/75 transition hover:border-brass-300/50 hover:text-brass-100"
+											class="group inline-flex cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-2 pl-2.5 text-[calc(13px*var(--ui-small-fs))] text-bone/75 transition hover:border-brass-300/50 hover:text-brass-100"
 											:class="
 												picked?.kind === 'attachment' &&
 												picked.cardId === id
@@ -1858,7 +1858,7 @@ onBeforeUnmount(() => {
 														'rhino-attachment-armored-rhino-suit' &&
 													game.armorPool > 0
 												"
-												class="text-[calc(12px*var(--ui-fs))] text-sky-200">
+												class="text-[calc(12px*var(--ui-small-fs))] text-sky-200">
 												护甲 {{ game.armorPool }}
 											</span>
 										</button>
@@ -1869,7 +1869,7 @@ onBeforeUnmount(() => {
 												)
 											"
 											type="button"
-											class="hidden cursor-pointer rounded-full border border-rose-300/40 bg-rose-400/10 px-2 py-[3px] text-[calc(11.5px*var(--ui-fs))] text-rose-200 transition hover:border-rose-300/70 hover:bg-rose-400/20 lg:inline-flex"
+											class="hidden cursor-pointer rounded-full border border-rose-300/40 bg-rose-400/10 px-2 py-[3px] text-[calc(11.5px*var(--ui-small-fs))] text-rose-200 transition hover:border-rose-300/70 hover:bg-rose-400/20 lg:inline-flex"
 											:title="`拆除附属【${cardOf(id)?.name ?? ''}】`"
 											@click="dismissAttachment(id)">
 											拆除
@@ -1882,7 +1882,7 @@ onBeforeUnmount(() => {
 									class="flex flex-col gap-1.5">
 									<div class="flex h-5 items-center gap-2">
 										<span
-											class="text-[calc(13px*var(--ui-fs))] tracking-wide text-bone/45"
+											class="text-[calc(13px*var(--ui-small-fs))] tracking-wide text-bone/45"
 											>支线密谋</span
 										>
 									</div>
@@ -1909,7 +1909,7 @@ onBeforeUnmount(() => {
 													onSideSchemeClick(s.uid)
 												" />
 											<span
-												class="absolute -top-2 -left-2 z-10 rounded-full border border-amber-300/50 bg-ink-950/95 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] font-semibold text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.25)]"
+												class="absolute -top-2 -left-2 z-10 rounded-full border border-amber-300/50 bg-ink-950/95 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.25)]"
 												:title="`威胁值 ${s.threat}`">
 												{{ s.threat }}
 											</span>
@@ -1958,7 +1958,7 @@ onBeforeUnmount(() => {
 												@click="onMinionClick(m.uid)" />
 											<span
 												v-if="igniteOf(m.uid) > 0"
-												class="pointer-events-none absolute -top-1.5 -right-1.5 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-orange-300 shadow-[0_0_10px_rgba(251,146,60,0.3)]"
+												class="pointer-events-none absolute -top-1.5 -right-1.5 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-semibold text-orange-300 shadow-[0_0_10px_rgba(251,146,60,0.3)]"
 												:title="`点燃标记 ${igniteOf(m.uid)}/${game.igniteCapOf(m.uid)}：反派阶段结束时，受到等量伤害并移除 1 个`">
 												点燃 {{ igniteOf(m.uid) }}
 											</span>
@@ -1967,7 +1967,7 @@ onBeforeUnmount(() => {
 													m.status.includes('tough')
 												"
 												type="button"
-												class="absolute -top-1.5 -left-1.5 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-sky-200 transition hover:brightness-125"
+												class="absolute -top-1.5 -left-1.5 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-sky-200 transition hover:brightness-125"
 												:class="
 													isStatusPicked('tough')
 														? 'ring-2 ring-white/50'
@@ -2005,7 +2005,7 @@ onBeforeUnmount(() => {
 											</button>
 										</div>
 										<div
-											class="mt-1 flex w-[96px] items-center justify-center text-[calc(12px*var(--ui-fs))] text-rose-200">
+											class="mt-1 flex w-[96px] items-center justify-center text-[calc(12px*var(--ui-small-fs))] text-rose-200">
 											♥ {{ m.hp }}/{{ m.maxHp }}
 										</div>
 									</div>
@@ -2018,7 +2018,7 @@ onBeforeUnmount(() => {
 										!game.attachments.length &&
 										!game.environments.length
 									"
-									class="text-[calc(13.5px*var(--ui-fs))] leading-6 text-bone/25">
+									class="text-[calc(13.5px*var(--ui-small-fs))] leading-6 text-bone/25">
 									场上暂时没有支线密谋、爪牙、附属或环境。结束回合后反派会翻开遭遇牌。
 								</p>
 							</div>
@@ -2067,7 +2067,7 @@ onBeforeUnmount(() => {
 							</span>
 							<button
 								type="button"
-								class="cursor-pointer text-[calc(13.5px*var(--ui-fs))] text-bone/55 underline decoration-dotted underline-offset-2 transition hover:text-bone"
+								class="cursor-pointer text-[calc(13.5px*var(--ui-small-fs))] text-bone/55 underline decoration-dotted underline-offset-2 transition hover:text-bone"
 								@click="picked = null">
 								取消选择
 							</button>
@@ -2084,7 +2084,7 @@ onBeforeUnmount(() => {
 										>手牌</span
 									>
 									<span
-										class="text-[calc(13px*var(--ui-fs))] text-bone/40">
+										class="text-[calc(13px*var(--ui-small-fs))] text-bone/40">
 										{{ game.hand.length }} 张 / 上限
 										{{ game.handSize }}
 									</span>
@@ -2115,12 +2115,12 @@ onBeforeUnmount(() => {
 									</span>
 									<span
 										v-if="game.discount > 0"
-										class="rounded-full border border-emerald-300/40 bg-emerald-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200">
+										class="rounded-full border border-emerald-300/40 bg-emerald-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200">
 										下一张费用 -{{ game.discount }}
 									</span>
 									<span
 										v-if="game.pendingResources.length"
-										class="inline-flex items-center gap-1 rounded-full border border-sky-300/40 bg-sky-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-sky-200">
+										class="inline-flex items-center gap-1 rounded-full border border-sky-300/40 bg-sky-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-200">
 										已生成资源：
 										<MResIcon
 											v-for="(
@@ -2132,7 +2132,7 @@ onBeforeUnmount(() => {
 									</span>
 									<span
 										v-if="selectedHandReason"
-										class="hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-fs))] lg:inline-flex"
+										class="hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] lg:inline-flex"
 										:class="
 											selectedHandReason
 												? 'border-rose-300/35 bg-rose-400/10 text-rose-200/85'
@@ -2229,7 +2229,7 @@ onBeforeUnmount(() => {
 												game.phase === 'ready' &&
 												isReadyDiscard(id)
 											"
-											class="pointer-events-none absolute -top-1.5 -left-1.5 z-10 rounded-full border border-rose-200/60 bg-rose-500 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] leading-none font-semibold text-white shadow-[0_2px_8px_rgba(244,63,94,0.55)]">
+											class="pointer-events-none absolute -top-1.5 -left-1.5 z-10 rounded-full border border-rose-200/60 bg-rose-500 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] leading-none font-semibold text-white shadow-[0_2px_8px_rgba(244,63,94,0.55)]">
 											弃
 										</span>
 									</div>
@@ -2303,7 +2303,7 @@ onBeforeUnmount(() => {
 								>行动日志</span
 							>
 							<span
-								class="text-[calc(12.5px*var(--ui-fs))] text-bone/30">
+								class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/30">
 								{{ game.log.length }} 条
 							</span>
 						</div>
@@ -2313,13 +2313,13 @@ onBeforeUnmount(() => {
 							<p
 								v-for="(entry, i) in game.log"
 								:key="i"
-								class="rounded-lg px-2 py-1 text-[calc(13.5px*var(--ui-fs))] leading-[1.55]"
+								class="rounded-lg px-2 py-1 text-[calc(13.5px*var(--ui-small-fs))] leading-[1.55]"
 								:class="logToneClass(entry.tone)">
 								{{ entry.text }}
 							</p>
 							<p
 								v-if="!game.log.length"
-								class="py-4 text-center text-[calc(13.5px*var(--ui-fs))] text-bone/25">
+								class="py-4 text-center text-[calc(13.5px*var(--ui-small-fs))] text-bone/25">
 								等待行动……
 							</p>
 						</div>
@@ -2353,7 +2353,7 @@ onBeforeUnmount(() => {
 					<span class="eyebrow text-brass-300/70">行动日志</span>
 					<button
 						type="button"
-						class="cursor-pointer rounded-full border border-white/12 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-bone/60"
+						class="cursor-pointer rounded-full border border-white/12 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-bone/60"
 						@click="showLog = false">
 						关闭
 					</button>
@@ -2363,7 +2363,7 @@ onBeforeUnmount(() => {
 					<p
 						v-for="(entry, i) in game.log"
 						:key="i"
-						class="rounded-lg px-2 py-1 text-[calc(13.5px*var(--ui-fs))] leading-[1.55]"
+						class="rounded-lg px-2 py-1 text-[calc(13.5px*var(--ui-small-fs))] leading-[1.55]"
 						:class="logToneClass(entry.tone)">
 						{{ entry.text }}
 					</p>
@@ -2401,7 +2401,7 @@ onBeforeUnmount(() => {
 						</span>
 						<span class="flex shrink-0 items-center gap-2">
 							<span
-								class="rounded-full border px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))]"
+								class="rounded-full border px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))]"
 								:class="
 									d.defense > 0
 										? 'border-sky-300/45 bg-sky-400/10 text-sky-100'
@@ -2410,7 +2410,7 @@ onBeforeUnmount(() => {
 								防御力 {{ d.defense }}
 							</span>
 							<span
-								class="text-[calc(13px*var(--ui-fs))] text-bone/50"
+								class="text-[calc(13px*var(--ui-small-fs))] text-bone/50"
 								>{{ d.detail }}</span
 							>
 						</span>
@@ -2492,27 +2492,27 @@ onBeforeUnmount(() => {
 							</span>
 							<span
 								v-if="opt.detail"
-								class="shrink-0 text-[calc(13px*var(--ui-fs))] text-bone/50">
+								class="shrink-0 text-[calc(13px*var(--ui-small-fs))] text-bone/50">
 								{{ opt.detail }}
 							</span>
 						</span>
 						<span
 							v-if="game.pendingTarget.multi && isMultiPicked(opt.key)"
-							class="shrink-0 rounded-full border border-brass-300/60 bg-brass-300/15 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-brass-100">
+							class="shrink-0 rounded-full border border-brass-300/60 bg-brass-300/15 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-brass-100">
 							已选
 						</span>
 					</button>
 				</div>
 				<p
 					v-if="game.pickError"
-					class="mt-2 text-[calc(13px*var(--ui-fs))] text-rose-300">
+					class="mt-2 text-[calc(13px*var(--ui-small-fs))] text-rose-300">
 					{{ game.pickError }}
 				</p>
 				<div
 					v-if="game.pendingTarget.multi"
 					class="mt-3 flex items-center justify-end gap-2">
 					<span
-						class="mr-auto text-[calc(13px*var(--ui-fs))] text-bone/50">
+						class="mr-auto text-[calc(13px*var(--ui-small-fs))] text-bone/50">
 						已选 {{ game.pendingPicks.length }} 项
 					</span>
 					<button
@@ -2608,7 +2608,7 @@ onBeforeUnmount(() => {
 				<div
 					class="mt-3 flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
 					<span
-						class="shrink-0 text-[calc(13px*var(--ui-fs))] text-bone/55">
+						class="shrink-0 text-[calc(13px*var(--ui-small-fs))] text-bone/55">
 						已选资源
 					</span>
 					<div
@@ -2623,7 +2623,7 @@ onBeforeUnmount(() => {
 							:style="{ width: payPct + '%' }" />
 					</div>
 					<span
-						class="shrink-0 text-[calc(13.5px*var(--ui-fs))]"
+						class="shrink-0 text-[calc(13.5px*var(--ui-small-fs))]"
 						:class="
 							payEnough ? 'text-emerald-300' : 'text-brass-200'
 						">
@@ -2632,13 +2632,13 @@ onBeforeUnmount(() => {
 				</div>
 				<p
 					v-if="payEnough && payPaid > payNeed"
-					class="mt-1.5 text-center text-[calc(13px*var(--ui-fs))] text-amber-200/80">
+					class="mt-1.5 text-center text-[calc(13px*var(--ui-small-fs))] text-amber-200/80">
 					将多支付 {{ payPaid - payNeed }}
 					点资源
 				</p>
 				<p
 					v-else-if="!payEnough && payPaid >= payNeed"
-					class="mt-1.5 text-center text-[calc(13px*var(--ui-fs))] text-amber-200/80">
+					class="mt-1.5 text-center text-[calc(13px*var(--ui-small-fs))] text-amber-200/80">
 					{{ payShortText }}
 				</p>
 
@@ -2647,7 +2647,7 @@ onBeforeUnmount(() => {
 					<!-- 已生成资源：每个资源视作一张可选的虚拟牌 -->
 					<div v-if="payBonusChoices.length" class="mb-3">
 						<p
-							class="mb-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[calc(12.5px*var(--ui-fs))] text-bone/50">
+							class="mb-1.5 flex flex-wrap items-center justify-center gap-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-bone/50">
 							<span class="eyebrow text-sky-300/80"
 								>已生成资源</span
 							>
@@ -2675,7 +2675,7 @@ onBeforeUnmount(() => {
 									class="drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]" />
 								<span
 									v-if="payBonusSel.includes(b.idx)"
-									class="absolute -top-1.5 -left-1.5 z-10 grid h-5 w-5 place-items-center rounded-full border border-ink-950 bg-sky-300 text-[calc(11px*var(--ui-fs))] font-bold text-ink-950">
+									class="absolute -top-1.5 -left-1.5 z-10 grid h-5 w-5 place-items-center rounded-full border border-ink-950 bg-sky-300 text-[calc(11px*var(--ui-small-fs))] font-bold text-ink-950">
 									✓
 								</span>
 							</div>
@@ -2709,7 +2709,7 @@ onBeforeUnmount(() => {
 								:width="104"
 								:selected="paySel.includes(c.idx)" />
 							<span
-								class="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[calc(13px*var(--ui-fs))]"
+								class="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 text-[calc(13px*var(--ui-small-fs))]"
 								:class="
 									paySel.includes(c.idx)
 										? 'text-brass-100'
@@ -2733,7 +2733,7 @@ onBeforeUnmount(() => {
 							</span>
 							<span
 								v-if="paySel.includes(c.idx)"
-								class="absolute -top-1.5 -left-1.5 z-10 grid h-5 w-5 place-items-center rounded-full border border-ink-950 bg-brass-300 text-[calc(11px*var(--ui-fs))] font-bold text-ink-950">
+								class="absolute -top-1.5 -left-1.5 z-10 grid h-5 w-5 place-items-center rounded-full border border-ink-950 bg-brass-300 text-[calc(11px*var(--ui-small-fs))] font-bold text-ink-950">
 								✓
 							</span>
 						</div>
@@ -2811,7 +2811,7 @@ onBeforeUnmount(() => {
 					}}
 				</p>
 				<div
-					class="mt-3 flex justify-center gap-2 text-[calc(13px*var(--ui-fs))] text-bone/45">
+					class="mt-3 flex justify-center gap-2 text-[calc(13px*var(--ui-small-fs))] text-bone/45">
 					<span>{{ game.formName }}</span>
 					<span>·</span>
 					<span>第 {{ game.round }} 回合</span>
@@ -2881,12 +2881,12 @@ onBeforeUnmount(() => {
 						</h3>
 						<p
 							v-if="multiPick.hint"
-							class="mt-1 text-[calc(13px*var(--ui-fs))] leading-5 text-bone/55">
+							class="mt-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/55">
 							{{ multiPick.hint }}
 						</p>
 					</div>
 					<span
-						class="shrink-0 rounded-full border border-brass-300/45 bg-brass-300/10 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-brass-100">
+						class="shrink-0 rounded-full border border-brass-300/45 bg-brass-300/10 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-brass-100">
 						已选 {{ game.pendingPicks.length }}
 					</span>
 				</div>
@@ -2896,7 +2896,7 @@ onBeforeUnmount(() => {
 					<span
 						v-for="key in game.pendingPicks"
 						:key="`mp-${key}`"
-						class="rounded-full border border-brass-300/40 bg-brass-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-brass-100">
+						class="rounded-full border border-brass-300/40 bg-brass-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-brass-100">
 						{{
 							multiPick.options.find((o) => o.key === key)?.label ??
 							key
@@ -2905,7 +2905,7 @@ onBeforeUnmount(() => {
 				</div>
 				<p
 					v-if="game.pickError"
-					class="text-[calc(13px*var(--ui-fs))] text-rose-300">
+					class="text-[calc(13px*var(--ui-small-fs))] text-rose-300">
 					{{ game.pickError }}
 				</p>
 				<div class="flex items-center justify-end gap-2">
@@ -2957,7 +2957,7 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 漫威牌桌整体字号偏小：小标题（.eyebrow）同步放大 2px */
 .marvel-root :deep(.eyebrow) {
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(12.5px * var(--ui-small-fs));
 }
 .action-btn {
 	display: inline-flex;
@@ -2967,7 +2967,7 @@ onBeforeUnmount(() => {
 	border: 1px solid rgb(255 255 255 / 0.13);
 	background: rgb(255 255 255 / 0.045);
 	padding: 0.32rem 0.78rem;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.4;
 	color: rgb(242 239 231 / 0.78);
 	white-space: nowrap;
@@ -2994,7 +2994,7 @@ onBeforeUnmount(() => {
 	border: 1px solid rgb(238 208 143 / 0.45);
 	background: rgb(238 208 143 / 0.12);
 	padding: 0.32rem 0.78rem;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.4;
 	color: #fbf3dc;
 	white-space: nowrap;
@@ -3023,7 +3023,7 @@ onBeforeUnmount(() => {
 		rgb(191 150 80 / 0.96)
 	);
 	padding: 0.52rem 1.15rem;
-	font-size: calc(13px * var(--ui-fs));
+	font-size: calc(13px * var(--ui-small-fs));
 	font-weight: 600;
 	color: #17110a;
 	white-space: nowrap;
@@ -3052,7 +3052,7 @@ onBeforeUnmount(() => {
 		rgb(16 185 129 / 0.85)
 	);
 	padding: 0.4rem 0.95rem;
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(12.5px * var(--ui-small-fs));
 	font-weight: 600;
 	color: #03140d;
 	white-space: nowrap;
@@ -3082,7 +3082,7 @@ onBeforeUnmount(() => {
 		rgb(191 150 80 / 0.95)
 	);
 	padding: 0.4rem 0.95rem;
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(12.5px * var(--ui-small-fs));
 	font-weight: 600;
 	color: #17110a;
 	white-space: nowrap;
@@ -3137,7 +3137,7 @@ onBeforeUnmount(() => {
 	background-size: 200% 100%;
 	animation: hand-lock-flow 2.4s linear infinite;
 	padding: 0.12rem 0.6rem;
-	font-size: calc(12px * var(--ui-fs));
+	font-size: calc(12px * var(--ui-small-fs));
 	line-height: 1.5;
 	color: #fbf3dc;
 	white-space: nowrap;
@@ -3233,7 +3233,7 @@ onBeforeUnmount(() => {
 	background: rgb(12 10 8 / 0.74);
 	backdrop-filter: blur(4px);
 	padding: 0.28rem 0.85rem;
-	font-size: calc(12.5px * var(--ui-fs));
+	font-size: calc(12.5px * var(--ui-small-fs));
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	color: #fbf3dc;

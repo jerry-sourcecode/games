@@ -442,7 +442,7 @@ defineExpose({
 
 			<p
 				v-if="!placed.length"
-				class="pointer-events-none absolute inset-0 grid place-items-center text-[calc(13px*var(--ui-fs))] text-white/30">
+				class="pointer-events-none absolute inset-0 grid place-items-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 				还没有城市
 			</p>
 		</div>
@@ -460,7 +460,7 @@ defineExpose({
 			</button>
 			<button
 				type="button"
-				class="min-w-12 cursor-pointer rounded-full px-1 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-white/55 tabular-nums transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+				class="min-w-12 cursor-pointer rounded-full px-1 py-1 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-white/55 tabular-nums transition-colors hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 				title="恢复铺满"
 				@click="resetZoom">
 				{{ zoomLabel }}

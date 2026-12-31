@@ -271,7 +271,7 @@ const onSkillsReady = () => {
 			<div
 				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 				<p
-					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-emerald-200/60">
+					class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.2em] text-emerald-200/60">
 					习惯
 				</p>
 				<h1
@@ -279,7 +279,7 @@ const onSkillsReady = () => {
 					准备开局
 				</h1>
 				<p
-					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					class="mt-1.5 text-[calc(13px*var(--ui-small-fs))] leading-6 text-white/45">
 					开局后先从随机技能里挑选主技能与副技能，再进入九宫格对局。本游戏不会保存中途进度。
 				</p>
 				<div class="mt-4 flex flex-wrap items-center gap-2">
@@ -291,7 +291,7 @@ const onSkillsReady = () => {
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
 						@click="emit('exit')">
 						返回游戏主页
 					</button>
@@ -303,7 +303,7 @@ const onSkillsReady = () => {
 			<div class="mb-2 flex items-center justify-end">
 				<button
 					type="button"
-					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					@click="exitShow = true">
 					退出
 				</button>

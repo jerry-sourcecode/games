@@ -48,7 +48,7 @@ const accentLine = computed(() => `${props.accent}59`);
 				<!-- 第一行：状态与下一步说明 -->
 				<div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
 					<span
-						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-medium tracking-[0.14em]"
+						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-medium tracking-[0.14em]"
 						:style="{
 							borderColor: accentLine,
 							background: accentTint,
@@ -63,17 +63,17 @@ const accentLine = computed(() => `${props.accent}59`);
 						回放
 					</span>
 					<span
-						class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-fs))] text-bone/70"
+						class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-small-fs))] text-bone/70"
 						:title="label">
 						{{ label }}
 					</span>
 					<span
-						class="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[calc(11px*var(--ui-fs))] text-bone/55 tabular-nums">
+						class="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[calc(11px*var(--ui-small-fs))] text-bone/55 tabular-nums">
 						{{ clamped }} / {{ total }}
 					</span>
 					<button
 						type="button"
-						class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.04] px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-bone/45 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.04] px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-bone/45 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						title="暂时收起回放窗口，方便查看画面"
 						@click="emit('collapse')">
 						收起 ▾
@@ -83,7 +83,7 @@ const accentLine = computed(() => `${props.accent}59`);
 				<div class="flex items-center gap-1.5 sm:gap-2">
 					<button
 						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/75 hover:border-line-strong hover:bg-white/10 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line disabled:hover:bg-white/[0.06]"
+						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/75 hover:border-line-strong hover:bg-white/10 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line disabled:hover:bg-white/[0.06]"
 						title="上一步"
 						:disabled="clamped <= 0"
 						@click="emit('step', -1)">
@@ -107,7 +107,7 @@ const accentLine = computed(() => `${props.accent}59`);
 						" />
 					<button
 						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/75 hover:border-line-strong hover:bg-white/10 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line disabled:hover:bg-white/[0.06]"
+						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-line bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/75 hover:border-line-strong hover:bg-white/10 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-line disabled:hover:bg-white/[0.06]"
 						title="下一步"
 						:disabled="clamped >= total"
 						@click="emit('step', 1)">
@@ -118,7 +118,7 @@ const accentLine = computed(() => `${props.accent}59`);
 						class="mx-0.5 hidden h-5 w-px shrink-0 bg-line-strong sm:block" />
 					<button
 						type="button"
-						class="press shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-[calc(12px*var(--ui-fs))] font-semibold text-[#14110a] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] font-semibold text-[#14110a] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] hover:brightness-105 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
 						:style="{ background: accent }"
 						title="退出回放"
 						@click="emit('exit')">
@@ -134,7 +134,7 @@ const accentLine = computed(() => `${props.accent}59`);
 		<button
 			v-if="collapsed"
 			type="button"
-			class="press fixed right-4 bottom-4 z-[80] flex cursor-pointer items-center gap-2 rounded-full border bg-ink-900/95 px-4 py-2 text-[calc(12px*var(--ui-fs))] text-bone/70 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-md hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+			class="press fixed right-4 bottom-4 z-[80] flex cursor-pointer items-center gap-2 rounded-full border bg-ink-900/95 px-4 py-2 text-[calc(12px*var(--ui-small-fs))] text-bone/70 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-md hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 			:style="{ borderColor: accentLine }"
 			title="展开回放窗口"
 			@click="emit('expand')">

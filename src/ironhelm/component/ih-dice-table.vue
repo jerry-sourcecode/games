@@ -45,15 +45,15 @@ onBeforeUnmount(() => {
 
 				<div class="flex h-9 items-center justify-center gap-3">
 					<template v-if="!diceSettled">
-						<p class="text-[calc(12px*var(--ui-fs))] tracking-[0.22em] text-amber-100/50">
+						<p class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.22em] text-amber-100/50">
 							投掷中…
 						</p>
 					</template>
 					<template v-else>
-						<p class="text-[calc(13px*var(--ui-fs))] tabular-nums text-amber-100/70">
+						<p class="text-[calc(13px*var(--ui-small-fs))] tabular-nums text-amber-100/70">
 							点数 {{ lastValues.join(" · ") }}
 						</p>
-						<p class="text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-amber-100/45">
+						<p class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-amber-100/45">
 							点击任意处继续
 						</p>
 					</template>

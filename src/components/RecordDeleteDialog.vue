@@ -81,7 +81,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 .rd-eyebrow {
 	margin: 0;
-	font-size: calc(12px * var(--ui-fs));
+	font-size: calc(12px * var(--ui-small-fs));
 	letter-spacing: 0.06em;
 	color: rgb(242 239 231 / 0.45);
 }

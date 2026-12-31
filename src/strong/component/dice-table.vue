@@ -39,12 +39,12 @@ onBeforeUnmount(() => {
 				<div class="flex h-9 items-center justify-center">
 					<p
 						v-if="!diceSettled"
-						class="text-[calc(12px*var(--ui-fs))] tracking-[0.22em] text-white/45">
+						class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.22em] text-white/45">
 						投掷中…
 					</p>
 					<p
 						v-else
-						class="text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-white/45">
+						class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-white/45">
 						点击任意处继续
 					</p>
 				</div>

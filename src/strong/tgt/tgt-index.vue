@@ -411,7 +411,7 @@ function useItem(uid: string) {
 								alt=""
 								class="block w-full" />
 							<p
-								class="truncate p-1 text-[calc(13.5px*var(--ui-fs))]">
+								class="truncate p-1 text-[calc(13.5px*var(--ui-small-fs))]">
 								{{ scion.name }}
 							</p>
 						</button>
@@ -427,7 +427,7 @@ function useItem(uid: string) {
 				<div class="mt-1.5 flex items-center gap-2">
 					<button
 						type="button"
-						class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/60"
+						class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/60"
 						@click="
 							scionFace =
 								scionFace === 'rules' ? 'spectate' : 'rules'
@@ -445,7 +445,7 @@ function useItem(uid: string) {
 					</p>
 					<button
 						type="button"
-						class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/60 hover:border-white/35"
+						class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 hover:border-white/35"
 						@click="drawHeroes">
 						重新抽 {{ `${getTgtRank(pickRank).heroDraw}` }} 张
 					</button>
@@ -475,7 +475,7 @@ function useItem(uid: string) {
 									{{ getTgtHero(no).name }}
 								</p>
 								<p
-									class="text-[calc(13px*var(--ui-fs))] text-white/40">
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/40">
 									♥{{ getTgtHero(no).hp }} · 策略
 									{{ getTgtHero(no).strategy }} · 恢复
 									{{ getTgtHero(no).recover }}
@@ -662,7 +662,7 @@ function useItem(uid: string) {
 								<span
 									v-for="die in game.training"
 									:key="die.id"
-									class="grid h-6 w-6 place-items-center rounded border text-[calc(13px*var(--ui-fs))] font-bold"
+									class="grid h-6 w-6 place-items-center rounded border text-[calc(13px*var(--ui-small-fs))] font-bold"
 									:class="DIE_META[die.color].border"
 									:style="{
 										backgroundColor: DIE_META[die.color].bg,
@@ -673,7 +673,7 @@ function useItem(uid: string) {
 								</span>
 								<span
 									v-if="!game.training.length"
-									class="text-[calc(13px*var(--ui-fs))] text-white/25">
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/25">
 									训练场已空
 								</span>
 							</div>
@@ -682,7 +682,7 @@ function useItem(uid: string) {
 								class="mt-1.5 flex flex-wrap gap-1">
 								<button
 									type="button"
-									class="rounded border px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))]"
+									class="rounded border px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))]"
 									:class="
 										weakenMode
 											? 'border-sky-300/70 bg-sky-400/15 text-white'
@@ -707,34 +707,34 @@ function useItem(uid: string) {
 							</p>
 							<p
 								v-if="game.combatRules.noItem"
-								class="text-[calc(13.5px*var(--ui-fs))] text-rose-300">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-rose-300">
 								本场不可使用物品
 							</p>
 							<p
 								v-if="game.combatRules.bannedColors.length"
-								class="text-[calc(13.5px*var(--ui-fs))] text-rose-300">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-rose-300">
 								不可投入：{{ bannedLabels }}
 							</p>
 							<p
 								v-if="game.combatRules.swapFaces"
-								class="text-[calc(13.5px*var(--ui-fs))] text-fuchsia-300">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-fuchsia-300">
 								科莱穆斯：命中视为未命中，未命中视为命中
 							</p>
 							<p
 								v-if="game.combatRules.burnOnly"
-								class="text-[calc(13.5px*var(--ui-fs))] text-fuchsia-300">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-fuchsia-300">
 								伊察姆卡拜因：命中不可应用于敌人，只能废除来弃影响堆
 							</p>
 							<p
 								v-if="game.heroDisabled"
-								class="text-[calc(13.5px*var(--ui-fs))] text-amber-300">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-amber-300">
 								上帝之酒：英雄技能暂时失效
 							</p>
 							<div class="mt-1 flex flex-wrap gap-1.5">
 								<button
 									v-if="game.combatRules.burnOnly"
 									type="button"
-									class="rounded bg-fuchsia-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1a0512]"
+									class="rounded bg-fuchsia-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#1a0512]"
 									@click="game.burnHitForInfluence()">
 									废除 1 个命中，弃影响堆顶部
 								</button>
@@ -745,7 +745,7 @@ function useItem(uid: string) {
 										)
 									"
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 									@click="game.useFlail()">
 									流星锤：1 个未命中 → 命中
 								</button>
@@ -757,7 +757,7 @@ function useItem(uid: string) {
 										)
 									"
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 									@click="game.useJavelin()">
 									标枪：削弱 1 颗骰子换 1 次行动
 								</button>
@@ -767,7 +767,7 @@ function useItem(uid: string) {
 										game.scionCard?.no === 4
 									"
 									type="button"
-									class="rounded bg-fuchsia-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1a0512]"
+									class="rounded bg-fuchsia-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#1a0512]"
 									@click="game.clearCalDice()">
 									消耗 {{ game.scionStore.length }}
 									个命中，移除卡利俄佩上方骰子
@@ -841,7 +841,7 @@ function useItem(uid: string) {
 										game.scionCard?.no === 3
 									"
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 									@click="game.hydraBulkHeal()">
 									九头蛇：废除敌人身上的骰子 → +2【生命】
 								</button>
@@ -854,7 +854,7 @@ function useItem(uid: string) {
 										!game.calRecruited
 									"
 									type="button"
-									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+									class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 									@click="game.calRecruit()">
 									卡利俄佩：招募她上方 1 颗骰子
 								</button>
@@ -1002,7 +1002,7 @@ function useItem(uid: string) {
 								</button>
 								<button
 									type="button"
-									class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/55"
+									class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/55"
 									@click="game.jiumaAbsorbAll()">
 									剩余全部用【生命】承受
 								</button>
@@ -1026,7 +1026,7 @@ function useItem(uid: string) {
 									v-for="color in game.spectateRollColors"
 									:key="color"
 									type="button"
-									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-fs))] font-bold disabled:opacity-40"
+									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-small-fs))] font-bold disabled:opacity-40"
 									:class="DIE_META[color].border"
 									:style="{
 										backgroundColor: DIE_META[color].bg,
@@ -1098,7 +1098,7 @@ function useItem(uid: string) {
 							</button>
 							<button
 								type="button"
-								class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/45"
+								class="rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/45"
 								@click="game.takeSpectateReward('skip')">
 								放弃
 							</button>
@@ -1152,7 +1152,7 @@ function useItem(uid: string) {
 											alt=""
 											class="block w-full" />
 										<p
-											class="truncate p-1 text-[calc(13px*var(--ui-fs))] text-rose-200">
+											class="truncate p-1 text-[calc(13px*var(--ui-small-fs))] text-rose-200">
 											山顶 · {{ game.scion.name }}（{{
 												game.scion.life > 0
 													? `生命 ${game.scion.life}`
@@ -1225,11 +1225,11 @@ function useItem(uid: string) {
 											class="block w-full" />
 										<div
 											v-else
-											class="grid h-[70px] place-items-center text-[calc(13px*var(--ui-fs))] text-white/30">
+											class="grid h-[70px] place-items-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 											空
 										</div>
 										<p
-											class="truncate px-1 pt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/70">
+											class="truncate px-1 pt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70">
 											{{
 												game.campTops[index]?.conflict
 													?.name ??
@@ -1243,7 +1243,7 @@ function useItem(uid: string) {
 											}}
 										</p>
 										<p
-											class="px-1 pb-0.5 text-[calc(12px*var(--ui-fs))] text-white/35">
+											class="px-1 pb-0.5 text-[calc(12px*var(--ui-small-fs))] text-white/35">
 											{{
 												game.campTops[index]?.conflict
 													? conflictKindLabel(
@@ -1267,7 +1267,7 @@ function useItem(uid: string) {
 											(game.camps[index]?.cards.length ??
 												0) > 0
 										"
-										class="pointer-events-none absolute top-1 left-1 rounded bg-amber-300/90 px-1 text-[calc(11px*var(--ui-fs))] font-semibold text-[#1a1204]">
+										class="pointer-events-none absolute top-1 left-1 rounded bg-amber-300/90 px-1 text-[calc(11px*var(--ui-small-fs))] font-semibold text-[#1a1204]">
 										含竞争者
 									</span>
 									<ZoomBadge
@@ -1335,7 +1335,7 @@ function useItem(uid: string) {
 									</span>
 								</div>
 								<div
-									class="mt-1 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-fs))]">
+									class="mt-1 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-small-fs))]">
 									<span
 										class="rounded bg-white/10 px-1 text-rose-200">
 										伤害 {{ card.damage }}
@@ -1376,7 +1376,7 @@ function useItem(uid: string) {
 									v-for="die in game.spent"
 									:key="die.id"
 									type="button"
-									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-fs))] font-bold"
+									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-small-fs))] font-bold"
 									:class="DIE_META[die.color].border"
 									:style="{
 										backgroundColor: DIE_META[die.color].bg,
@@ -1387,7 +1387,7 @@ function useItem(uid: string) {
 								</button>
 								<span
 									v-if="!game.spent.length"
-									class="text-[calc(13px*var(--ui-fs))] text-white/25">
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/25">
 									消耗区是空的
 								</span>
 							</div>
@@ -1403,7 +1403,7 @@ function useItem(uid: string) {
 							class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
 							<template v-if="game.campPick">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-white/55">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-white/55">
 									{{ game.campPick.reason }}
 								</p>
 								<div class="mt-1 flex flex-wrap gap-1">
@@ -1411,7 +1411,7 @@ function useItem(uid: string) {
 										v-for="option in game.campPickOptions"
 										:key="option.index"
 										type="button"
-										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/70"
+										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/70"
 										@click="
 											game.resolveCampPick(option.index)
 										">
@@ -1420,13 +1420,13 @@ function useItem(uid: string) {
 									</button>
 									<span
 										v-if="!game.campPickOptions.length"
-										class="text-[calc(13px*var(--ui-fs))] text-white/25">
+										class="text-[calc(13px*var(--ui-small-fs))] text-white/25">
 										没有符合条件的营地顶部卡
 									</span>
 									<button
 										v-if="!game.campPickOptions.length"
 										type="button"
-										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/45"
+										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45"
 										@click="game.skipCampPick()">
 										跳过
 									</button>
@@ -1436,14 +1436,14 @@ function useItem(uid: string) {
 								v-if="game.markMoveItem"
 								class="mt-1.5 rounded border border-amber-300/40 bg-amber-400/[0.08] p-1.5">
 								<p
-									class="text-[calc(13px*var(--ui-fs))] text-amber-100/80">
+									class="text-[calc(13px*var(--ui-small-fs))] text-amber-100/80">
 									马克胡特：把来源营地顶部移到目标营地顶部
 								</p>
 								<div
 									class="mt-1 flex flex-wrap items-center gap-1.5">
 									<select
 										v-model="moveFrom"
-										class="rounded border border-white/15 bg-black/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))]">
+										class="rounded border border-white/15 bg-black/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))]">
 										<option
 											v-for="index in 9"
 											:key="index"
@@ -1454,7 +1454,7 @@ function useItem(uid: string) {
 									<span class="text-white/35">→</span>
 									<select
 										v-model="moveTo"
-										class="rounded border border-white/15 bg-black/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))]">
+										class="rounded border border-white/15 bg-black/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))]">
 										<option
 											v-for="index in 9"
 											:key="index"
@@ -1464,7 +1464,7 @@ function useItem(uid: string) {
 									</select>
 									<button
 										type="button"
-										class="rounded bg-amber-300 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#1a1204]"
+										class="rounded bg-amber-300 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#1a1204]"
 										@click="
 											game.moveCampTop(moveFrom, moveTo)
 										">
@@ -1474,7 +1474,7 @@ function useItem(uid: string) {
 							</div>
 							<p
 								v-if="game.extraMove"
-								class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-amber-200">
+								class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-amber-200">
 								火山泥流：本轮可以移动到任意还有卡的营地
 							</p>
 						</div>
@@ -1493,7 +1493,7 @@ function useItem(uid: string) {
 									: "生命低于 1，失败"
 							}}
 							<span
-								class="mt-1 block text-[calc(13px*var(--ui-fs))] font-normal text-white/45">
+								class="mt-1 block text-[calc(13px*var(--ui-small-fs))] font-normal text-white/45">
 								难度等级 {{ game.rank }}「{{
 									game.rankInfo.title
 								}}」，下一局按升降级后的等级开局
@@ -1523,7 +1523,7 @@ function useItem(uid: string) {
 										<div
 											class="flex items-center justify-between gap-1">
 											<span
-												class="truncate text-[calc(13.5px*var(--ui-fs))] text-white/75">
+												class="truncate text-[calc(13.5px*var(--ui-small-fs))] text-white/75">
 												{{ item.name }}
 											</span>
 											<div class="flex shrink-0 gap-1">
@@ -1532,7 +1532,7 @@ function useItem(uid: string) {
 														item.kind ===
 														'opportunity'
 													"
-													class="px-1 text-[calc(12.5px*var(--ui-fs))]"
+													class="px-1 text-[calc(12.5px*var(--ui-small-fs))]"
 													:class="
 														item.done
 															? 'text-emerald-300/60'
@@ -1549,7 +1549,7 @@ function useItem(uid: string) {
 														canUseManually(item)
 													"
 													type="button"
-													class="rounded border border-sky-300/40 px-1 text-[calc(12.5px*var(--ui-fs))] text-sky-200"
+													class="rounded border border-sky-300/40 px-1 text-[calc(12.5px*var(--ui-small-fs))] text-sky-200"
 													@click="useItem(item.uid)">
 													使用
 												</button>
@@ -1580,12 +1580,12 @@ function useItem(uid: string) {
 											</div>
 										</div>
 										<p
-											class="mt-1 text-[calc(12px*var(--ui-fs))] leading-[1.6] text-white/35">
+											class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-[1.6] text-white/35">
 											{{ item.text }}
 										</p>
 										<p
 											v-if="item.kind === 'opportunity'"
-											class="mt-1 border-t border-white/10 pt-1 text-[calc(12px*var(--ui-fs))] leading-[1.6]"
+											class="mt-1 border-t border-white/10 pt-1 text-[calc(12px*var(--ui-small-fs))] leading-[1.6]"
 											:class="
 												item.done
 													? 'text-white/25'
@@ -1601,7 +1601,7 @@ function useItem(uid: string) {
 								</ul>
 								<p
 									v-if="!game.inventory.length"
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-white/25">
+									class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-white/25">
 									库存是空的
 								</p>
 							</div>
@@ -1620,7 +1620,7 @@ function useItem(uid: string) {
 										:key="no"
 										class="rounded-lg border border-white/10 bg-black/25 px-2 py-1">
 										<p
-											class="truncate text-[calc(13px*var(--ui-fs))] text-white/70">
+											class="truncate text-[calc(13px*var(--ui-small-fs))] text-white/70">
 											{{
 												TGT_TACTICS.find(
 													(t) => t.no === no,
@@ -1642,7 +1642,7 @@ function useItem(uid: string) {
 									<span
 										v-for="die in game.spent"
 										:key="die.id"
-										class="grid h-5 w-5 place-items-center rounded text-[calc(11px*var(--ui-fs))] font-bold"
+										class="grid h-5 w-5 place-items-center rounded text-[calc(11px*var(--ui-small-fs))] font-bold"
 										:style="{
 											backgroundColor:
 												DIE_META[die.color].bg,
@@ -1676,7 +1676,7 @@ function useItem(uid: string) {
 								</div>
 								<p
 									v-if="game.scionKeptCards.length"
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-amber-200">
+									class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-amber-200">
 									头目旁观战牌：{{
 										game.scionKeptCards.length
 									}}
@@ -1684,7 +1684,7 @@ function useItem(uid: string) {
 								</p>
 								<p
 									v-if="game.scionStore.length"
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-fuchsia-200">
+									class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-fuchsia-200">
 									头目上方骰子：{{ game.scionStore.length }}
 									颗
 								</p>
@@ -1701,7 +1701,7 @@ function useItem(uid: string) {
 									<span
 										v-for="entry in influenceGroups"
 										:key="entry.no"
-										class="rounded bg-black/30 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/60"
+										class="rounded bg-black/30 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60"
 										:title="`${entry.points} 点头目影响`">
 										{{
 											getConflict(entry.no)?.name ??
@@ -1713,7 +1713,7 @@ function useItem(uid: string) {
 									</span>
 									<span
 										v-if="!game.influenceCount"
-										class="text-[calc(13px*var(--ui-fs))] text-white/25">
+										class="text-[calc(13px*var(--ui-small-fs))] text-white/25">
 										还没有卡牌
 									</span>
 								</div>
@@ -1724,14 +1724,14 @@ function useItem(uid: string) {
 						<div
 							class="replay-scroll basis-[30%] shrink-0 overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2 lg:min-h-0">
 							<p
-								class="text-[calc(13px*var(--ui-fs))] text-white/35">
+								class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 								战斗日志
 							</p>
 							<ul class="mt-1 flex flex-col gap-1">
 								<li
 									v-for="(line, index) in game.log.slice(-80)"
 									:key="index"
-									class="text-[calc(12.5px*var(--ui-fs))] leading-[1.65] text-white/50">
+									class="text-[calc(12.5px*var(--ui-small-fs))] leading-[1.65] text-white/50">
 									{{ line }}
 								</li>
 							</ul>

@@ -39,13 +39,13 @@ const TONE: Record<string, string> = {
 			<ZoomBadge compact @zoom="emit('zoom')" />
 		</div>
 		<div class="flex min-w-0 flex-col gap-1">
-			<p class="text-[calc(13.5px*var(--ui-fs))]">{{ title }}</p>
-			<p v-if="subtitle" class="text-[calc(12.5px*var(--ui-fs))] text-white/35">
+			<p class="text-[calc(13.5px*var(--ui-small-fs))]">{{ title }}</p>
+			<p v-if="subtitle" class="text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 				{{ subtitle }}
 			</p>
 			<p
 				v-if="text"
-				class="text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/45"
+				class="text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/45"
 				:class="clamp ? 'line-clamp-3' : ''">
 				{{ text }}
 			</p>

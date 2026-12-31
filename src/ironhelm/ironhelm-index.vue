@@ -69,7 +69,7 @@ watch(
 						return h(
 							"div",
 							{
-								style: `font-size:13px;line-height:1.55;color:${
+								style: `font-size:calc(13px * var(--ui-small-fs));line-height:1.55;color:${
 									better
 										? "rgba(134,239,172,0.95)"
 										: "rgba(253,164,175,0.95)"
@@ -809,7 +809,7 @@ function useBagItem(id: string) {
 					<button
 						v-if="game.envDef"
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 hover:text-sky-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-sky-400/35 bg-sky-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 hover:text-sky-100 focus-visible:outline-none"
 						:title="`${game.envDef.red} ${game.envDef.white}`"
 						@click="zoomId = game.envDef.id">
 						环境 {{ game.envDef.name }}
@@ -818,7 +818,7 @@ function useBagItem(id: string) {
 						v-for="f in game.followerList"
 						:key="f.id"
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-violet-200/85 transition-colors hover:border-violet-300/60 hover:text-violet-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-violet-400/30 bg-violet-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-violet-200/85 transition-colors hover:border-violet-300/60 hover:text-violet-100 focus-visible:outline-none"
 						:title="`${f.def.text} ${f.def.penalty}`"
 						@click="zoomId = f.id">
 						{{ f.def.name }} {{ f.morale }}/{{ f.cap }}
@@ -826,7 +826,7 @@ function useBagItem(id: string) {
 					<button
 						v-if="game.burdenDef"
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-rose-200/85 transition-colors hover:border-rose-300/60 hover:text-rose-100 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-rose-400/35 bg-rose-500/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-rose-200/85 transition-colors hover:border-rose-300/60 hover:text-rose-100 focus-visible:outline-none"
 						:title="game.burdenDef.text"
 						@click="zoomId = game.burdenDef.id">
 						重担 {{ game.burdenDef.name }}
@@ -834,27 +834,27 @@ function useBagItem(id: string) {
 					<button
 						v-if="game.learnable.length"
 						type="button"
-						class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-emerald-200/85 transition-colors hover:border-emerald-300/50"
+						class="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-emerald-200/85 transition-colors hover:border-emerald-300/50"
 						@click="learnShow = true">
 						学技能
 					</button>
 					<button
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white lg:hidden"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white lg:hidden"
 						title="查看本局战报"
 						@click="logShow = true">
 						战报
 					</button>
 					<button
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white"
 						title="查看背包（回放中只读）"
 						@click="bagOpen = true">
 						背包 {{ bagTotalCount }}
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200"
 						@click="exitShow = true">
 						退出
 					</button>
@@ -879,11 +879,11 @@ function useBagItem(id: string) {
 						<div
 							class="flex flex-wrap items-baseline justify-between gap-2">
 							<p
-								class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/55">
 								职业
 							</p>
 							<p
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30">
 								{{ selectedRace.name }} · 翻到职业面
 							</p>
 						</div>
@@ -901,7 +901,7 @@ function useBagItem(id: string) {
 								"
 								@click="game.chooseClass(cls.id)">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-medium"
+									class="text-[calc(12.5px*var(--ui-small-fs))] font-medium"
 									:class="
 										game.creationClassId === cls.id
 											? 'text-amber-200'
@@ -910,7 +910,7 @@ function useBagItem(id: string) {
 									{{ cls.name }}
 								</p>
 								<p
-									class="mt-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+									class="mt-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-white/35">
 									{{ cls.code }} · 生命 +{{ cls.life }} / 能量
 									+{{ cls.energy }} · 负重
 									{{ cls.encumbrance }} · 口粮
@@ -921,7 +921,7 @@ function useBagItem(id: string) {
 						</div>
 						<div v-if="creationSkills.length" class="mt-2">
 							<p
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/45">
 								初始技能四选一：
 							</p>
 							<div class="mt-1 flex flex-wrap gap-2">
@@ -929,7 +929,7 @@ function useBagItem(id: string) {
 									v-for="sid in creationSkills"
 									:key="sid"
 									type="button"
-									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
 									:class="
 										game.creationSkillId === sid
 											? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
@@ -949,11 +949,11 @@ function useBagItem(id: string) {
 						<div
 							class="flex flex-wrap items-baseline justify-between gap-2">
 							<p
-								class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/55">
 								星座
 							</p>
 							<p
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30">
 								决定熟练度、初始道德值与初始装备
 							</p>
 						</div>
@@ -983,7 +983,7 @@ function useBagItem(id: string) {
 									<IhZoom compact @zoom="zoomId = c.id" />
 								</div>
 								<p
-									class="mt-1 text-center text-[calc(11.5px*var(--ui-fs))] font-medium"
+									class="mt-1 text-center text-[calc(11.5px*var(--ui-small-fs))] font-medium"
 									:class="
 										game.constellationId === c.id
 											? 'text-amber-200'
@@ -997,7 +997,7 @@ function useBagItem(id: string) {
 							v-if="game.constellation"
 							class="mt-2.5 border-t border-white/10 pt-2.5">
 							<p
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/45">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/45">
 								初始装备三选一（悬浮可预览装备）：
 							</p>
 							<div class="mt-1 flex flex-wrap gap-2">
@@ -1005,7 +1005,7 @@ function useBagItem(id: string) {
 									v-for="item in game.constellation.items"
 									:key="item.id"
 									type="button"
-									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+									class="rounded-full border px-2.5 py-1 text-[calc(11px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
 									:class="
 										game.constellationItemId === item.id
 											? 'border-amber-300/50 bg-amber-300/10 text-amber-200'
@@ -1033,12 +1033,12 @@ function useBagItem(id: string) {
 						<div
 							class="flex flex-wrap items-baseline justify-between gap-2">
 							<p
-								class="text-[calc(12.5px*var(--ui-fs))] text-white/55">
+								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/55">
 								扩展包
 							</p>
 							<p
 								v-if="game.pendingExpansions.length"
-								class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/80 tabular-nums">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/80 tabular-nums">
 								已启用 {{ game.pendingExpansions.length }}
 							</p>
 						</div>
@@ -1052,11 +1052,11 @@ function useBagItem(id: string) {
 							">
 							<div class="flex flex-wrap items-baseline gap-2">
 								<p
-									class="text-[calc(11.5px*var(--ui-fs))] font-medium tracking-wide text-white/55">
+									class="text-[calc(11.5px*var(--ui-small-fs))] font-medium tracking-wide text-white/55">
 									{{ group.label }}
 								</p>
 								<span
-									class="text-[calc(10.5px*var(--ui-fs))] text-white/30">
+									class="text-[calc(10.5px*var(--ui-small-fs))] text-white/30">
 									{{ group.note }}
 								</span>
 							</div>
@@ -1104,7 +1104,7 @@ function useBagItem(id: string) {
 										draggable="false" />
 									<span class="min-w-0">
 										<span
-											class="block text-[calc(12.5px*var(--ui-fs))] font-medium"
+											class="block text-[calc(12.5px*var(--ui-small-fs))] font-medium"
 											:class="
 												game.pendingExpansions.includes(
 													pack.id,
@@ -1115,7 +1115,7 @@ function useBagItem(id: string) {
 											{{ pack.name }}
 										</span>
 										<span
-											class="mt-0.5 block text-[calc(10.5px*var(--ui-fs))] text-white/35">
+											class="mt-0.5 block text-[calc(10.5px*var(--ui-small-fs))] text-white/35">
 											{{ pack.pack
 											}}{{
 												pack.level
@@ -1169,7 +1169,7 @@ function useBagItem(id: string) {
 						class="mt-4 flex flex-wrap items-center justify-center gap-2">
 						<button
 							type="button"
-							class="rounded-full bg-amber-300 px-6 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0"
+							class="rounded-full bg-amber-300 px-6 py-2 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0"
 							:disabled="!selectedHero"
 							@click="startSelected">
 							开始游戏
@@ -1180,13 +1180,13 @@ function useBagItem(id: string) {
 						<button
 							v-if="game.hasSave()"
 							type="button"
-							class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white"
+							class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white"
 							@click="resume">
 							继续上次存档
 						</button>
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/40 transition-colors hover:border-white/25 hover:text-white"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/40 transition-colors hover:border-white/25 hover:text-white"
 							@click="goHome">
 							返回游戏主页
 						</button>
@@ -1228,11 +1228,11 @@ function useBagItem(id: string) {
 								</div>
 								<div class="flex items-center gap-2">
 									<span
-										class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-amber-200 tabular-nums">
+										class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-amber-200 tabular-nums">
 										金币 {{ game.gold }}
 									</span>
 									<span
-										class="rounded-full border px-2.5 py-1 text-[calc(12px*var(--ui-fs))] tabular-nums"
+										class="rounded-full border px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] tabular-nums"
 										:class="
 											game.weight > game.encumbrance
 												? 'border-rose-400/35 bg-rose-500/10 text-rose-200'
@@ -1265,11 +1265,11 @@ function useBagItem(id: string) {
 										<div
 											class="flex items-start justify-between gap-2">
 											<p
-												class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-fs))] font-medium text-white/85">
+												class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/85">
 												{{ item.name }}
 											</p>
 											<span
-												class="shrink-0 text-[calc(11.5px*var(--ui-fs))] tabular-nums"
+												class="shrink-0 text-[calc(11.5px*var(--ui-small-fs))] tabular-nums"
 												:class="
 													game.priceOfId(item.id) <=
 													game.gold
@@ -1283,13 +1283,13 @@ function useBagItem(id: string) {
 											</span>
 										</div>
 										<p
-											class="mt-0.5 line-clamp-3 text-[calc(11.5px*var(--ui-fs))] leading-4 text-white/35">
+											class="mt-0.5 line-clamp-3 text-[calc(11.5px*var(--ui-small-fs))] leading-4 text-white/35">
 											{{ item.text }}
 										</p>
 										<div
 											class="mt-1.5 flex items-center justify-between gap-2">
 											<span
-												class="rounded bg-white/6 px-1.5 py-0.5 text-[calc(10px*var(--ui-fs))] text-white/40">
+												class="rounded bg-white/6 px-1.5 py-0.5 text-[calc(10px*var(--ui-small-fs))] text-white/40">
 												{{ SLOT_META[item.slot].label }}
 												· 负重 {{ item.weight }}
 											</span>
@@ -1297,7 +1297,7 @@ function useBagItem(id: string) {
 												class="flex items-center gap-1">
 												<button
 													type="button"
-													class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-fs))] leading-none text-white/60 transition-colors hover:border-white/30 hover:text-white disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
+													class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-small-fs))] leading-none text-white/60 transition-colors hover:border-white/30 hover:text-white disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
 													:disabled="
 														game.setupQty(
 															item.id,
@@ -1312,12 +1312,12 @@ function useBagItem(id: string) {
 													−
 												</button>
 												<span
-													class="w-4 text-center text-[calc(12px*var(--ui-fs))] tabular-nums text-white/70">
+													class="w-4 text-center text-[calc(12px*var(--ui-small-fs))] tabular-nums text-white/70">
 													{{ game.setupQty(item.id) }}
 												</span>
 												<button
 													type="button"
-													class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-fs))] leading-none text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
+													class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-small-fs))] leading-none text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
 													:disabled="
 														game.setupQty(
 															item.id,
@@ -1345,7 +1345,7 @@ function useBagItem(id: string) {
 							<div
 								class="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
 								<div
-									class="text-[calc(12px*var(--ui-fs))] text-white/55">
+									class="text-[calc(12px*var(--ui-small-fs))] text-white/55">
 									合计
 									<span
 										class="font-semibold text-amber-200 tabular-nums"
@@ -1356,14 +1356,14 @@ function useBagItem(id: string) {
 								<div class="flex items-center gap-2">
 									<button
 										type="button"
-										class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/30 hover:text-white disabled:opacity-30 focus-visible:outline-none"
+										class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/30 hover:text-white disabled:opacity-30 focus-visible:outline-none"
 										:disabled="game.setupCartCount === 0"
 										@click="game.clearCart()">
 										清空
 									</button>
 									<button
 										type="button"
-										class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										@click="game.checkout()">
 										进入地牢
 									</button>
@@ -1385,9 +1385,9 @@ function useBagItem(id: string) {
 								class="w-[52px] shrink-0 rounded-lg border border-white/10"
 								draggable="false" />
 							<div
-								class="min-w-0 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
+								class="min-w-0 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/55">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-medium text-sky-200">
+									class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-sky-200">
 									先知之刃 · 敌人牌堆下一张：{{
 										seersPeekCard.name
 									}}
@@ -1408,7 +1408,7 @@ function useBagItem(id: string) {
 							<div
 								class="flex flex-wrap items-center justify-between gap-2">
 								<p
-									class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
+									class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30 tabular-nums">
 									牌堆 {{ game.dungeonDeck.length }} · 弃牌
 									{{ game.dungeonDiscard.length }}
 								</p>
@@ -1437,7 +1437,7 @@ function useBagItem(id: string) {
 											<div
 												class="absolute inset-0 grid place-items-center rounded-[12px] bg-black/55">
 												<span
-													class="rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/45">
+													class="rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-white/45">
 													已弃掉
 												</span>
 											</div>
@@ -1458,7 +1458,7 @@ function useBagItem(id: string) {
 														stroke-linecap="round" />
 												</svg>
 												<p
-													class="mt-2 text-[calc(11.5px*var(--ui-fs))] text-white/25">
+													class="mt-2 text-[calc(11.5px*var(--ui-small-fs))] text-white/25">
 													已弃掉
 												</p>
 											</div>
@@ -1527,19 +1527,19 @@ function useBagItem(id: string) {
 
 									<span
 										v-if="game.deadSide === sideOf(index)"
-										class="h-[18px] text-[calc(10.5px*var(--ui-fs))] text-white/18">
+										class="h-[18px] text-[calc(10.5px*var(--ui-small-fs))] text-white/18">
 										已弃掉
 									</span>
 									<span
 										v-else-if="
 											game.picked === sideOf(index)
 										"
-										class="rounded-full bg-amber-300 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#14060f]">
+										class="rounded-full bg-amber-300 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#14060f]">
 										第 {{ game.pickedOrder }} 张
 									</span>
 									<span
 										v-else
-										class="h-[18px] text-[calc(10.5px*var(--ui-fs))] text-white/22"
+										class="h-[18px] text-[calc(10.5px*var(--ui-small-fs))] text-white/22"
 										>点这张</span
 									>
 								</div>
@@ -1550,7 +1550,7 @@ function useBagItem(id: string) {
 								<button
 									v-if="game.picked"
 									type="button"
-									class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+									class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 									@click="game.executePick()">
 									执行这张
 								</button>
@@ -1559,14 +1559,14 @@ function useBagItem(id: string) {
 										canPeek && !game.picked && !game.peekAll
 									"
 									type="button"
-									class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white"
+									class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white"
 									@click="game.usePeek()">
 									{{ peekLabel }}
 								</button>
 								<button
 									v-if="game.relicDeck.length"
 									type="button"
-									class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+									class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
 									:class="
 										game.relicMode
 											? 'border-amber-300/60 bg-amber-300/15 text-amber-100'
@@ -1601,9 +1601,9 @@ function useBagItem(id: string) {
 										{{ revealedDef?.name }}
 									</p>
 									<p
-										class="text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+										class="text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/55">
 										<span
-											class="mr-1 rounded bg-white/10 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/70">
+											class="mr-1 rounded bg-white/10 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/70">
 											{{ game.revealed.order }}
 										</span>
 										{{ revealedText }}
@@ -1611,7 +1611,7 @@ function useBagItem(id: string) {
 									<div class="flex flex-wrap gap-2 pt-1">
 										<button
 											type="button"
-											class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+											class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 											@click="game.resolveRevealed()">
 											处理这张
 										</button>
@@ -1619,7 +1619,7 @@ function useBagItem(id: string) {
 											v-for="option in game.avoidOptions"
 											:key="option.id"
 											type="button"
-											class="rounded-full border border-sky-400/35 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 focus-visible:outline-none"
+											class="rounded-full border border-sky-400/35 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-200/85 transition-colors hover:border-sky-300/60 focus-visible:outline-none"
 											@click="
 												game.avoidEncounter(option.id)
 											">
@@ -1635,7 +1635,7 @@ function useBagItem(id: string) {
 												!game.enemyPeek
 											"
 											type="button"
-											class="rounded-full border border-violet-400/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200/90 transition-colors hover:border-violet-300/70 focus-visible:outline-none"
+											class="rounded-full border border-violet-400/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-200/90 transition-colors hover:border-violet-300/70 focus-visible:outline-none"
 											@click="game.peekEnemyTop()">
 											莫特巴尔之球：查看牌堆顶敌人
 										</button>
@@ -1649,9 +1649,9 @@ function useBagItem(id: string) {
 											class="w-[72px] shrink-0 rounded-lg border border-white/10"
 											draggable="false" />
 										<div
-											class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/60">
+											class="text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/60">
 											<p
-												class="text-[calc(12.5px*var(--ui-fs))] font-medium text-violet-200">
+												class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-violet-200">
 												牌堆顶：{{ enemyPeekCard.name }}
 											</p>
 											<p class="mt-0.5">
@@ -1769,11 +1769,11 @@ function useBagItem(id: string) {
 								v-if="game.luckyAsk"
 								class="mt-2.5 rounded-xl border border-fuchsia-300/35 bg-fuchsia-400/[0.08] px-3 py-2.5">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] font-semibold text-fuchsia-100">
+									class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-fuchsia-100">
 									幸运药水
 								</p>
 								<p
-									class="mt-0.5 text-[calc(12px*var(--ui-fs))] leading-5 text-white/55">
+									class="mt-0.5 text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/55">
 									{{
 										game.luckyAsk.step === "initial"
 											? "敌人的初始攻击"
@@ -1785,13 +1785,13 @@ function useBagItem(id: string) {
 								<div class="mt-2 flex flex-wrap gap-2">
 									<button
 										type="button"
-										class="rounded-full bg-fuchsia-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full bg-fuchsia-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										@click="game.resolveLuckyEnemy(true)">
 										弃掉幸运药水 · 重掷敌方骰子
 									</button>
 									<button
 										type="button"
-										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
 										@click="game.resolveLuckyEnemy(false)">
 										保留药水 · 照常结算
 									</button>
@@ -1812,7 +1812,7 @@ function useBagItem(id: string) {
 								class="mb-2">
 								<button
 									type="button"
-									class="rounded-full border border-sky-300/40 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
+									class="rounded-full border border-sky-300/40 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
 									@click="game.useBlur()">
 									迅不可视：移除一张只有 1
 									只眼睛的剧情卡（每层一次）
@@ -1824,7 +1824,7 @@ function useBagItem(id: string) {
 									命运硬币
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/55">
 									即将抽取剧情卡。可以弃掉背包里的命运硬币，改为抽
 									2 张剧情卡并保留其中 1
 									张；也可以留着硬币，按正常流程抽 1 张。
@@ -1833,13 +1833,13 @@ function useBagItem(id: string) {
 									class="mt-3 flex flex-wrap items-center gap-2">
 									<button
 										type="button"
-										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										@click="game.useCoinOfFate()">
 										弃掉硬币 · 抽 2 选 1
 									</button>
 									<button
 										type="button"
-										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
 										@click="game.declineCoinOfFate()">
 										保留硬币 · 抽 1 张
 									</button>
@@ -1852,7 +1852,7 @@ function useBagItem(id: string) {
 									险峻陡坡 · 攀爬中
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/55">
 									再掷 1d6 尝试攀爬：1 失去「层数
 									+2」生命；2/3 失去 1 点能量；4/5 获得 1
 									枚金币；6 登顶获得等同层数的金币、1
@@ -1862,13 +1862,13 @@ function useBagItem(id: string) {
 									class="mt-3 flex flex-wrap items-center gap-2">
 									<button
 										type="button"
-										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full bg-violet-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1a0c25] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										@click="game.climbAgain()">
 										再攀一次（掷 1d6）
 									</button>
 									<button
 										type="button"
-										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
+										class="rounded-full border border-white/15 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none"
 										@click="game.stopClimb()">
 										收手离开
 									</button>
@@ -1881,7 +1881,7 @@ function useBagItem(id: string) {
 									最终决战
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/55">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/55">
 									眼睛数已达 {{ EYES_TO_BOSS }}。击败的敌人中
 									<b class="text-violet-200">
 										{{
@@ -1897,7 +1897,7 @@ function useBagItem(id: string) {
 									<button
 										v-if="!game.divine?.done"
 										type="button"
-										class="rounded-full border border-violet-400/40 bg-violet-400/15 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:border-violet-300/60"
+										class="rounded-full border border-violet-400/40 bg-violet-400/15 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-200 transition-colors hover:border-violet-300/60"
 										@click="game.openBlessings()">
 										神圣探访：翻开祝福（{{
 											game.blessings.length
@@ -1905,7 +1905,7 @@ function useBagItem(id: string) {
 									</button>
 									<button
 										type="button"
-										class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5"
+										class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5"
 										@click="game.beginBossFight()">
 										迎战
 									</button>
@@ -1917,7 +1917,7 @@ function useBagItem(id: string) {
 										v-for="(kind, index) in game.divine
 											.opened"
 										:key="index"
-										class="rounded-md border border-violet-400/25 bg-violet-400/10 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-violet-200/80">
+										class="rounded-md border border-violet-400/25 bg-violet-400/10 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-violet-200/80">
 										{{ BLESSING_META[kind].label }} ·
 										{{ BLESSING_META[kind].text }}
 									</span>
@@ -1937,7 +1937,7 @@ function useBagItem(id: string) {
 											{{ storyDef.name }}
 										</p>
 										<p
-											class="mt-1 text-[calc(12px*var(--ui-fs))] leading-6 text-white/55">
+											class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-6 text-white/55">
 											{{ storyDef.text }}
 										</p>
 										<div class="mt-2 space-y-1.5">
@@ -1952,15 +1952,15 @@ function useBagItem(id: string) {
 													game.chooseStory(index)
 												">
 												<p
-													class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/85">
+													class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/85">
 													{{ choice.label }}
 												</p>
 												<p
-													class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+													class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 													{{ choice.desc }}
 												</p>
 												<p
-													class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-amber-200/75">
+													class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/75">
 													{{ choice.effect }}
 												</p>
 											</button>
@@ -1975,7 +1975,7 @@ function useBagItem(id: string) {
 									抽取 2 张剧情卡 · 选择 1 张
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/50">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/50">
 									抽取了 2 张剧情卡：任选 1 张执行，另 1
 									张放回牌堆底。
 								</p>
@@ -1997,16 +1997,16 @@ function useBagItem(id: string) {
 											draggable="false" />
 										<div class="min-w-0">
 											<p
-												class="text-[calc(13px*var(--ui-fs))] font-semibold text-violet-200">
+												class="text-[calc(13px*var(--ui-small-fs))] font-semibold text-violet-200">
 												{{ storyPickView[side].name }}
 											</p>
 											<p
-												class="mt-0.5 text-[calc(11px*var(--ui-fs))] text-white/35">
+												class="mt-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/35">
 												{{ storyPickView[side].eyes }}
 												眼
 											</p>
 											<p
-												class="mt-0.5 line-clamp-4 text-[calc(11.5px*var(--ui-fs))] leading-4 text-white/45">
+												class="mt-0.5 line-clamp-4 text-[calc(11.5px*var(--ui-small-fs))] leading-4 text-white/45">
 												{{ storyPickView[side].text }}
 											</p>
 										</div>
@@ -2027,7 +2027,7 @@ function useBagItem(id: string) {
 									营地
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/50">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/50">
 									选择一项行动：
 								</p>
 								<div class="mt-2 grid gap-2 sm:grid-cols-3">
@@ -2036,11 +2036,11 @@ function useBagItem(id: string) {
 										class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50"
 										@click="game.campAction('cook')">
 										<p
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											烹饪
 										</p>
 										<p
-											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+											class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 											消耗 1 份口粮，恢复 3 点能量
 										</p>
 									</button>
@@ -2049,11 +2049,11 @@ function useBagItem(id: string) {
 										class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50"
 										@click="game.campAction('search')">
 										<p
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											搜索
 										</p>
 										<p
-											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+											class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 											获得 1 份口粮
 										</p>
 									</button>
@@ -2062,11 +2062,11 @@ function useBagItem(id: string) {
 										class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-emerald-300/50"
 										@click="game.campAction('rest')">
 										<p
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											休息
 										</p>
 										<p
-											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+											class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 											消耗 1 份口粮，恢复 2 点生命并解 1
 											层毒
 										</p>
@@ -2079,7 +2079,7 @@ function useBagItem(id: string) {
 										)
 									"
 									type="button"
-									class="mt-2 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+									class="mt-2 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
 									@click="game.eatGoldenMorel()">
 									吃金羊肚菌：不耗行动，回满生命
 								</button>
@@ -2091,7 +2091,7 @@ function useBagItem(id: string) {
 											) && game.perLevel.darkArts < 1
 										"
 										type="button"
-										class="rounded-full border border-violet-300/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+										class="rounded-full border border-violet-300/40 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-200 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
 										@click="game.useDarkArts()">
 										黑暗技艺：把一瓶药剂换成另一瓶（道德
 										−1，每层一次）
@@ -2104,7 +2104,7 @@ function useBagItem(id: string) {
 											)
 										"
 										type="button"
-										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
+										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
 										@click="game.giftRim()">
 										给魅魔莉姆送礼物（2 金币，好感
 										{{ game.rimHearts }}/3）
@@ -2117,7 +2117,7 @@ function useBagItem(id: string) {
 											)
 										"
 										type="button"
-										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
+										class="rounded-full border border-rose-300/40 bg-rose-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-rose-200 transition-colors hover:border-rose-200/70 focus-visible:outline-none"
 										@click="game.rimHeal()">
 										魅魔莉姆：在营地消耗 1 点体力回 2 点生命
 									</button>
@@ -2131,7 +2131,7 @@ function useBagItem(id: string) {
 									"
 									class="mt-2.5 rounded-xl border border-amber-300/20 bg-amber-300/[0.03] p-2.5">
 									<p
-										class="text-[calc(12.5px*var(--ui-fs))] font-semibold text-amber-200/85">
+										class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-amber-200/85">
 										酒馆 · 随从
 									</p>
 									<div
@@ -2143,7 +2143,7 @@ function useBagItem(id: string) {
 											class="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-white/[0.03] px-2 py-1">
 											<button
 												type="button"
-												class="replay-zoom text-left text-[calc(12px*var(--ui-fs))] text-white/75 hover:text-amber-200 focus-visible:outline-none"
+												class="replay-zoom text-left text-[calc(12px*var(--ui-small-fs))] text-white/75 hover:text-amber-200 focus-visible:outline-none"
 												@click="zoomId = f.id">
 												{{ f.def.name }}
 												<span
@@ -2157,7 +2157,7 @@ function useBagItem(id: string) {
 												class="flex items-center gap-1">
 												<button
 													type="button"
-													class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-30 focus-visible:outline-none"
+													class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-30 focus-visible:outline-none"
 													:disabled="
 														f.morale >= f.cap ||
 														game.gold < 1
@@ -2171,7 +2171,7 @@ function useBagItem(id: string) {
 												</button>
 												<button
 													type="button"
-													class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/50 hover:text-rose-200 focus-visible:outline-none"
+													class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/50 hover:text-rose-200 focus-visible:outline-none"
 													@click="
 														game.dismissFollower(
 															f.id,
@@ -2185,7 +2185,7 @@ function useBagItem(id: string) {
 									</div>
 									<p
 										v-else
-										class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-white/35">
+										class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-white/35">
 										队伍里还没有随从。
 									</p>
 									<div
@@ -2195,7 +2195,7 @@ function useBagItem(id: string) {
 											v-for="f in hireableFollowers"
 											:key="f.id"
 											type="button"
-											class="rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+											class="rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
 											:class="
 												game.gold >= f.cost
 													? 'border-amber-300/35 bg-amber-300/10 text-amber-100 hover:border-amber-200/70'
@@ -2218,7 +2218,7 @@ function useBagItem(id: string) {
 									祭坛
 								</p>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/50">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/50">
 									跪在祭坛前，选择一种祈祷：
 								</p>
 								<div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -2227,11 +2227,11 @@ function useBagItem(id: string) {
 										class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-sky-300/50"
 										@click="game.altarAction('bless')">
 										<p
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											祝福
 										</p>
 										<p
-											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+											class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 											获得 1 枚祝福标记
 										</p>
 									</button>
@@ -2240,11 +2240,11 @@ function useBagItem(id: string) {
 										class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition-colors hover:border-sky-300/50"
 										@click="game.altarAction('heal')">
 										<p
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											治疗
 										</p>
 										<p
-											class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+											class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 											掷 1d6-1d6（两骰差值），移除等量中毒
 										</p>
 									</button>
@@ -2261,11 +2261,11 @@ function useBagItem(id: string) {
 									</p>
 									<div class="flex items-center gap-2">
 										<span
-											class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-amber-200 tabular-nums">
+											class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-amber-200 tabular-nums">
 											金币 {{ game.gold }}
 										</span>
 										<span
-											class="rounded-full border px-2.5 py-1 text-[calc(12px*var(--ui-fs))] tabular-nums"
+											class="rounded-full border px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] tabular-nums"
 											:class="
 												game.weight > game.encumbrance
 													? 'border-rose-400/35 bg-rose-500/10 text-rose-200'
@@ -2301,11 +2301,11 @@ function useBagItem(id: string) {
 											<div
 												class="flex items-start justify-between gap-2">
 												<p
-													class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-fs))] font-medium text-white/85">
+													class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/85">
 													{{ lot.name }}
 												</p>
 												<span
-													class="shrink-0 text-[calc(11.5px*var(--ui-fs))] tabular-nums"
+													class="shrink-0 text-[calc(11.5px*var(--ui-small-fs))] tabular-nums"
 													:class="
 														lot.sold
 															? 'text-white/25'
@@ -2326,13 +2326,13 @@ function useBagItem(id: string) {
 												</span>
 											</div>
 											<p
-												class="mt-0.5 line-clamp-3 text-[calc(11.5px*var(--ui-fs))] leading-4 text-white/35">
+												class="mt-0.5 line-clamp-3 text-[calc(11.5px*var(--ui-small-fs))] leading-4 text-white/35">
 												{{ lot.text }}
 											</p>
 											<div
 												class="mt-1.5 flex items-center justify-between gap-2">
 												<span
-													class="rounded bg-white/6 px-1.5 py-0.5 text-[calc(10px*var(--ui-fs))] text-white/40">
+													class="rounded bg-white/6 px-1.5 py-0.5 text-[calc(10px*var(--ui-small-fs))] text-white/40">
 													{{ lot.slotLabel }} · 负重
 													{{ lot.weight }}
 												</span>
@@ -2342,7 +2342,7 @@ function useBagItem(id: string) {
 													<button
 														v-if="hasEmerald"
 														type="button"
-														class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/80 focus-visible:outline-none"
+														class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-emerald-100 transition-colors hover:border-emerald-200/80 focus-visible:outline-none"
 														:title="`弃掉翡翠，免费获得「${lot.name}」`"
 														@click="
 															game.takeWithEmerald(
@@ -2353,7 +2353,7 @@ function useBagItem(id: string) {
 													</button>
 													<button
 														type="button"
-														class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-fs))] leading-none text-white/60 transition-colors hover:border-white/30 hover:text-white disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
+														class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-small-fs))] leading-none text-white/60 transition-colors hover:border-white/30 hover:text-white disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
 														:disabled="
 															game.shopQty(
 																lot.id,
@@ -2368,14 +2368,14 @@ function useBagItem(id: string) {
 														−
 													</button>
 													<span
-														class="w-4 text-center text-[calc(12px*var(--ui-fs))] tabular-nums text-white/70">
+														class="w-4 text-center text-[calc(12px*var(--ui-small-fs))] tabular-nums text-white/70">
 														{{
 															game.shopQty(lot.id)
 														}}
 													</span>
 													<button
 														type="button"
-														class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-fs))] leading-none text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
+														class="grid h-5 w-5 place-items-center rounded-full border border-white/12 bg-white/5 text-[calc(12px*var(--ui-small-fs))] leading-none text-white/60 transition-colors hover:border-amber-300/50 hover:text-amber-200 disabled:opacity-25 disabled:hover:border-white/12 focus-visible:outline-none"
 														:disabled="
 															game.shopQty(
 																lot.id,
@@ -2404,14 +2404,14 @@ function useBagItem(id: string) {
 								<div
 									class="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-black/20 px-2.5 py-2">
 									<span
-										class="text-[calc(11px*var(--ui-fs))] text-white/30"
+										class="text-[calc(11px*var(--ui-small-fs))] text-white/30"
 										>出售：</span
 									>
 									<button
 										v-for="item in bagItems"
 										:key="item.id"
 										type="button"
-										class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/55 transition-colors hover:border-amber-300/50 hover:text-white"
+										class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-amber-300/50 hover:text-white"
 										@click="game.sell(item.id)">
 										{{ item.name
 										}}<template v-if="item.count > 1"
@@ -2422,7 +2422,7 @@ function useBagItem(id: string) {
 									</button>
 									<span
 										v-if="!bagItems.length"
-										class="text-[calc(11px*var(--ui-fs))] text-white/20">
+										class="text-[calc(11px*var(--ui-small-fs))] text-white/20">
 										背包里没有可卖的东西
 									</span>
 								</div>
@@ -2430,7 +2430,7 @@ function useBagItem(id: string) {
 								<div
 									class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
 									<div
-										class="text-[calc(12px*var(--ui-fs))] text-white/55">
+										class="text-[calc(12px*var(--ui-small-fs))] text-white/55">
 										合计
 										<span
 											class="font-semibold text-amber-200 tabular-nums"
@@ -2441,14 +2441,14 @@ function useBagItem(id: string) {
 									<div class="flex items-center gap-2">
 										<button
 											type="button"
-											class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/30 hover:text-white disabled:opacity-30 focus-visible:outline-none"
+											class="rounded-full border border-white/12 bg-white/5 px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/30 hover:text-white disabled:opacity-30 focus-visible:outline-none"
 											:disabled="game.shopCartCount === 0"
 											@click="game.clearShopCart()">
 											清空
 										</button>
 										<button
 											type="button"
-											class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+											class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 											@click="game.checkoutShop()">
 											{{
 												game.shopCartCount === 0
@@ -2554,7 +2554,7 @@ function useBagItem(id: string) {
 						v-for="tab in bagTabs"
 						:key="tab.id"
 						type="button"
-						class="rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+						class="rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
 						:class="
 							bagCat === tab.id
 								? 'border-amber-300/60 bg-amber-300/15 text-amber-200'
@@ -2608,7 +2608,7 @@ function useBagItem(id: string) {
 								@zoom="zoomId = $event" />
 						</div>
 						<p
-							class="mt-1.5 text-center text-[calc(10.5px*var(--ui-fs))] text-white/30 tabular-nums">
+							class="mt-1.5 text-center text-[calc(10.5px*var(--ui-small-fs))] text-white/30 tabular-nums">
 							<template v-if="entry.id === 'f1-item-fanny-pack'">
 								始终装备 · 背包最重 3 件不计负重
 							</template>
@@ -2641,13 +2641,13 @@ function useBagItem(id: string) {
 				</div>
 				<p
 					v-else
-					class="py-8 text-center text-[calc(12.5px*var(--ui-fs))] text-white/30">
+					class="py-8 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 					这个分类里还没有东西。
 				</p>
 			</template>
 			<p
 				v-else
-				class="py-8 text-center text-[calc(12.5px*var(--ui-fs))] text-white/30">
+				class="py-8 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 				背包是空的。
 			</p>
 		</IhModal>
@@ -2666,7 +2666,7 @@ function useBagItem(id: string) {
 							: 'translate(-50%, 0)',
 				}">
 				<p
-					class="truncate px-1.5 pb-1 text-[calc(11px*var(--ui-fs))] text-white/35">
+					class="truncate px-1.5 pb-1 text-[calc(11px*var(--ui-small-fs))] text-white/35">
 					{{ bagMenu.name
 					}}<template v-if="bagMenu.total > 1">
 						×{{ bagMenu.total }}</template
@@ -2675,7 +2675,7 @@ function useBagItem(id: string) {
 				<button
 					v-if="bagMenu.slot"
 					type="button"
-					class="w-full rounded-lg bg-amber-300 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] font-semibold text-[#14060f] hover:bg-amber-200 focus-visible:outline-none"
+					class="w-full rounded-lg bg-amber-300 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] font-semibold text-[#14060f] hover:bg-amber-200 focus-visible:outline-none"
 					@click="bagAction('unequip')">
 					卸下
 				</button>
@@ -2685,7 +2685,7 @@ function useBagItem(id: string) {
 						bagMenu.id !== 'f1-item-fanny-pack'
 					"
 					type="button"
-					class="w-full rounded-lg px-2 py-1.5 text-[calc(12px*var(--ui-fs))] focus-visible:outline-none"
+					class="w-full rounded-lg px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] focus-visible:outline-none"
 					:class="
 						bagMenu.slot
 							? 'mt-1 border border-white/10 text-white/55 hover:border-amber-300/40 hover:text-amber-200'
@@ -2703,13 +2703,13 @@ function useBagItem(id: string) {
 						bagMenu.id !== 'f1-item-fanny-pack'
 					"
 					type="button"
-					class="mt-1 w-full rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 hover:border-rose-400/40 hover:text-rose-200 focus-visible:outline-none"
+					class="mt-1 w-full rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/55 hover:border-rose-400/40 hover:text-rose-200 focus-visible:outline-none"
 					@click="bagAction('drop')">
 					丢弃<template v-if="bagMenu.bagCount > 1"> 1 件</template>
 				</button>
 				<button
 					type="button"
-					class="mt-1 w-full rounded-lg px-2 py-1 text-[calc(11.5px*var(--ui-fs))] text-white/30 hover:text-white/60 focus-visible:outline-none"
+					class="mt-1 w-full rounded-lg px-2 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-white/30 hover:text-white/60 focus-visible:outline-none"
 					@click="bagMenu = null">
 					取消
 				</button>
@@ -2736,11 +2736,11 @@ function useBagItem(id: string) {
 						class="w-full rounded-lg border border-white/10"
 						draggable="false" />
 					<p
-						class="mt-2 text-center text-[calc(13.5px*var(--ui-fs))] font-semibold text-amber-200">
+						class="mt-2 text-center text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-amber-200">
 						{{ enemyPickView[side].name }}
 					</p>
 					<p
-						class="mt-0.5 text-center text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
+						class="mt-0.5 text-center text-[calc(11px*var(--ui-small-fs))] text-white/45 tabular-nums">
 						生命 {{ enemyPickView[side].life }} · 伤害
 						{{ enemyPickView[side].damage }} · 护甲
 						{{ enemyPickView[side].armor }} · 弱点
@@ -2770,14 +2770,14 @@ function useBagItem(id: string) {
 						learnShow = false;
 					">
 					<p
-						class="flex flex-wrap items-center gap-1 text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+						class="flex flex-wrap items-center gap-1 text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 						{{ skill.name }}
 						<span
-							class="text-[calc(10.5px*var(--ui-fs))] font-normal text-white/35"
+							class="text-[calc(10.5px*var(--ui-small-fs))] font-normal text-white/35"
 							>{{ SPECIALTY_META[skill.specialty] }}</span
 						>
 						<span
-							class="ml-auto rounded-full border px-1.5 py-0.5 text-[calc(10px*var(--ui-fs))] font-normal tabular-nums"
+							class="ml-auto rounded-full border px-1.5 py-0.5 text-[calc(10px*var(--ui-small-fs))] font-normal tabular-nums"
 							:class="
 								skill.specialty === game.heroSpecialty
 									? 'border-emerald-300/40 bg-emerald-400/10 text-emerald-200'
@@ -2791,14 +2791,14 @@ function useBagItem(id: string) {
 						</span>
 					</p>
 					<p
-						class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+						class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 						{{ skill.text }}
 					</p>
 				</button>
 			</div>
 			<p
 				v-if="!game.learnable.length"
-				class="text-[calc(12px*var(--ui-fs))] text-white/35">
+				class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 				墓园里的敌人卡还不够 3 张，或者能学的技能已经学完了。
 			</p>
 			<p
@@ -2808,7 +2808,7 @@ function useBagItem(id: string) {
 							game.graveyard.length >= game.skillLearnCost(s.id),
 					)
 				"
-				class="text-[calc(12px*var(--ui-fs))] text-white/35">
+				class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 				墓园里的敌人卡还不够 5 张，暂时只能学习与专长相符的技能（需要 3
 				张）。
 			</p>
@@ -2831,18 +2831,18 @@ function useBagItem(id: string) {
 					:key="row.label"
 					class="flex items-center justify-between rounded-lg bg-white/[0.03] px-3 py-1.5">
 					<span
-						class="text-[calc(12px*var(--ui-fs))] text-white/50"
+						class="text-[calc(12px*var(--ui-small-fs))] text-white/50"
 						>{{ row.label }}</span
 					>
 					<span
-						class="text-[calc(12.5px*var(--ui-fs))] font-semibold text-white/85 tabular-nums"
+						class="text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-white/85 tabular-nums"
 						>{{ row.value }}</span
 					>
 				</div>
 				<div
 					class="flex items-center justify-between rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2">
 					<span
-						class="text-[calc(13px*var(--ui-fs))] font-medium text-amber-200"
+						class="text-[calc(13px*var(--ui-small-fs))] font-medium text-amber-200"
 						>得分</span
 					>
 					<span
@@ -2861,26 +2861,26 @@ function useBagItem(id: string) {
 								!saveReplayDone
 							"
 							type="button"
-							class="rounded-full border border-amber-300/35 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/85 transition-colors hover:border-amber-200/70 hover:text-amber-100 focus-visible:outline-none"
+							class="rounded-full border border-amber-300/35 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-200/85 transition-colors hover:border-amber-200/70 hover:text-amber-100 focus-visible:outline-none"
 							@click="saveReplay">
 							保存本局回放
 						</button>
 						<span
 							v-else-if="saveReplayDone"
-							class="text-[calc(12px*var(--ui-fs))] text-emerald-300/70">
+							class="text-[calc(12px*var(--ui-small-fs))] text-emerald-300/70">
 							回放已保存
 						</span>
 					</div>
 					<div class="flex items-center gap-2">
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 hover:border-white/25 hover:text-white"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-white/55 hover:border-white/25 hover:text-white"
 							@click="restart">
 							返回选人
 						</button>
 						<button
 							type="button"
-							class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] hover:-translate-y-0.5"
+							class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] hover:-translate-y-0.5"
 							@click="restart">
 							再来一局
 						</button>
@@ -2918,7 +2918,7 @@ function useBagItem(id: string) {
 					<div
 						class="relative flex flex-col items-center gap-3 text-center">
 						<p
-							class="text-[calc(12.5px*var(--ui-fs))] tracking-[0.34em] text-amber-200/80 uppercase">
+							class="text-[calc(12.5px*var(--ui-small-fs))] tracking-[0.34em] text-amber-200/80 uppercase">
 							获得物品
 						</p>
 						<div class="relative">
@@ -2936,7 +2936,7 @@ function useBagItem(id: string) {
 								{{ showcaseItem.name }}
 							</p>
 							<p
-								class="text-[calc(12px*var(--ui-fs))] text-white/40">
+								class="text-[calc(12px*var(--ui-small-fs))] text-white/40">
 								点击任意处继续
 							</p>
 						</div>

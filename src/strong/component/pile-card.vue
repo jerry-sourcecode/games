@@ -27,7 +27,7 @@ function onClick() {
 <template>
 	<div class="flex flex-col gap-1">
 		<p
-			class="text-[calc(13px*var(--ui-fs))]"
+			class="text-[calc(13px*var(--ui-small-fs))]"
 			:class="scouted ? 'text-violet-200/70' : 'text-white/35'">
 			{{ label }} · {{ count }} 张
 		</p>
@@ -46,17 +46,17 @@ function onClick() {
 					alt=""
 					class="block w-full rounded border border-white/10" />
 				<p
-					class="mt-1.5 truncate text-[calc(13px*var(--ui-fs))] text-white/70">
+					class="mt-1.5 truncate text-[calc(13px*var(--ui-small-fs))] text-white/70">
 					{{ name }}
 				</p>
 				<p
 					v-if="meta"
-					class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
+					class="text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 					{{ meta }}
 				</p>
 				<p
 					v-if="pickable"
-					class="mt-1 text-[calc(12.5px*var(--ui-fs))] font-medium text-amber-200">
+					class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-amber-200">
 					点这里取走这张
 				</p>
 			</button>
@@ -64,7 +64,7 @@ function onClick() {
 		</div>
 		<div
 			v-else
-			class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[calc(12.5px*var(--ui-fs))] text-white/25">
+			class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 			{{ emptyHint ?? "已清空" }}
 		</div>
 	</div>

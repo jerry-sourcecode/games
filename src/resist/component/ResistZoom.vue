@@ -54,7 +54,7 @@ const boxStyle = computed(() => {
 					:style="boxStyle"
 					@click="closeZoom" />
 				<span
-					class="pointer-events-none absolute right-4 bottom-4 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[calc(13px*var(--ui-fs))] text-white/60">
+					class="pointer-events-none absolute right-4 bottom-4 rounded-full border border-white/15 bg-black/55 px-3 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/60">
 					点击任意处或按 Esc 关闭
 				</span>
 			</div>

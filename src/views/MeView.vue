@@ -610,7 +610,7 @@ async function toggleFullscreen() {
 						class="font-display mt-3 text-[2rem] leading-none font-semibold tracking-[-0.03em] text-bone sm:text-[2.4rem]">
 						我的
 					</h1>
-					<p class="mt-3 text-[calc(13px*var(--ui-fs))] leading-6 text-bone/45">
+					<p class="mt-3 text-[calc(13px*var(--ui-small-fs))] leading-6 text-bone/45">
 						游玩数据统计与各游戏记录；点「回放」可重看那一局，点「删除」可仅清除回放或删掉整条记录。
 					</p>
 				</header>
@@ -641,7 +641,7 @@ async function toggleFullscreen() {
 						</p>
 						<p
 							v-if="totalJudged !== totalPlayed"
-							class="mt-1.5 text-[calc(11px*var(--ui-fs))] text-bone/30">
+							class="mt-1.5 text-[calc(11px*var(--ui-small-fs))] text-bone/30">
 							按有胜负判定的 {{ totalJudged }} 局计算
 						</p>
 					</div>
@@ -654,19 +654,19 @@ async function toggleFullscreen() {
 					<div class="flex items-center justify-between gap-4 py-4">
 						<div class="min-w-0">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
 								默认字号
 							</p>
 							<p
-								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
-								全站字号基准（默认 120%），点击百分比可恢复 120%。
+								class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
+								全站字号基准（默认 120%），≤13.5px 小字额外 ×1.2；点击百分比可恢复 120%。
 							</p>
 						</div>
 						<div
 							class="flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/[0.03] px-2 py-1">
 							<button
 								type="button"
-								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
+								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-small-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
 								:disabled="fontScale.percent.value <= 85"
 								title="缩小字号"
 								@click="fontScale.decrease()">
@@ -674,14 +674,14 @@ async function toggleFullscreen() {
 							</button>
 							<button
 								type="button"
-								class="press min-w-11 cursor-pointer text-center text-[calc(11.5px*var(--ui-fs))] font-medium text-brass-200/80 tabular-nums hover:text-brass-100"
+								class="press min-w-11 cursor-pointer text-center text-[calc(11.5px*var(--ui-small-fs))] font-medium text-brass-200/80 tabular-nums hover:text-brass-100"
 								title="恢复 100%"
 								@click="fontScale.reset()">
 								{{ fontScale.percent.value }}%
 							</button>
 							<button
 								type="button"
-								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
+								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-small-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
 								:disabled="fontScale.percent.value >= 150"
 								title="放大字号"
 								@click="fontScale.increase()">
@@ -693,17 +693,17 @@ async function toggleFullscreen() {
 					<div class="flex items-center justify-between gap-4 py-4">
 						<div class="min-w-0">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
 								全屏模式
 							</p>
 							<p
-								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
 								进入或退出浏览器全屏，进入游戏后继续保持。
 							</p>
 						</div>
 						<button
 							type="button"
-							class="press shrink-0 cursor-pointer rounded-full border border-brass-300/40 bg-brass-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+							class="press shrink-0 cursor-pointer rounded-full border border-brass-300/40 bg-brass-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
 							@click="toggleFullscreen">
 							{{ isFullscreen ? "退出全屏" : "进入全屏" }}
 						</button>
@@ -712,11 +712,11 @@ async function toggleFullscreen() {
 					<div class="flex items-center justify-between gap-4 py-4">
 						<div class="min-w-0">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
 								悬浮大图预览
 							</p>
 							<p
-								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
 								桌面端鼠标悬停在带放大镜的卡图上时，在屏幕左侧显示放大预览；点放大镜仍可全屏查看。
 							</p>
 						</div>
@@ -746,11 +746,11 @@ async function toggleFullscreen() {
 					<div class="flex items-center justify-between gap-4 py-4">
 						<div class="min-w-0">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
 								全局「字体」调整按钮
 							</p>
 							<p
-								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
 								展示右下角悬浮的 Aa 字号按钮；关闭后仍可在「我的」调整默认字号。
 							</p>
 						</div>
@@ -780,11 +780,11 @@ async function toggleFullscreen() {
 					<div class="flex items-center justify-between gap-4 py-4">
 						<div class="min-w-0">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
 								展示规则按钮
 							</p>
 							<p
-								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
 								展示各游戏左下角悬浮的「规则」入口。
 							</p>
 						</div>
@@ -832,7 +832,7 @@ async function toggleFullscreen() {
 						<div class="flex items-center justify-between gap-3">
 							<div class="flex min-w-0 items-center gap-2.5">
 								<span
-									class="font-mono text-[calc(10px*var(--ui-fs))] tracking-[0.14em] text-bone/25 tabular-nums">
+									class="font-mono text-[calc(10px*var(--ui-small-fs))] tracking-[0.14em] text-bone/25 tabular-nums">
 									{{ String(gi + 1).padStart(2, "0") }}
 								</span>
 								<span
@@ -845,7 +845,7 @@ async function toggleFullscreen() {
 							</div>
 							<button
 								type="button"
-								class="press group inline-flex shrink-0 cursor-pointer items-center gap-1 text-[calc(12px*var(--ui-fs))] text-bone/45 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+								class="press group inline-flex shrink-0 cursor-pointer items-center gap-1 text-[calc(12px*var(--ui-small-fs))] text-bone/45 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 								@click="openGame(game)">
 								去游戏
 								<span
@@ -857,7 +857,7 @@ async function toggleFullscreen() {
 						</div>
 
 						<div
-							class="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[calc(12px*var(--ui-fs))]">
+							class="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[calc(12px*var(--ui-small-fs))]">
 							<span class="text-bone/70 tabular-nums">
 								{{ game.played }} 局
 							</span>
@@ -879,7 +879,7 @@ async function toggleFullscreen() {
 							</span>
 							<span
 								v-if="game.extra"
-								class="text-[calc(11.5px*var(--ui-fs))] text-bone/35 tabular-nums">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-bone/35 tabular-nums">
 								{{ game.extra }}
 							</span>
 						</div>
@@ -892,7 +892,7 @@ async function toggleFullscreen() {
 								:key="item.key"
 								class="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-1">
 								<span
-									class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--ui-fs))] font-semibold"
+									class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--ui-small-fs))] font-semibold"
 									:class="
 										item.win === true
 											? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
@@ -910,11 +910,11 @@ async function toggleFullscreen() {
 								</span>
 								<div class="min-w-0 flex-1">
 									<p
-										class="truncate text-[calc(12.5px*var(--ui-fs))] text-bone/80">
+										class="truncate text-[calc(12.5px*var(--ui-small-fs))] text-bone/80">
 										{{ item.title }}
 									</p>
 									<p
-										class="mt-0.5 truncate text-[calc(11px*var(--ui-fs))] text-bone/30">
+										class="mt-0.5 truncate text-[calc(11px*var(--ui-small-fs))] text-bone/30">
 										{{ formatDateTime(item.time) }} ·
 										{{ item.detail }}
 									</p>
@@ -922,7 +922,7 @@ async function toggleFullscreen() {
 								<button
 									v-if="item.hasReplay"
 									type="button"
-									class="press shrink-0 cursor-pointer rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="press shrink-0 cursor-pointer rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									:style="{
 										color: game.accent,
 										borderColor: `${game.accent}55`,
@@ -934,13 +934,13 @@ async function toggleFullscreen() {
 								</button>
 								<span
 									v-else
-									class="shrink-0 rounded-full border border-line px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] text-bone/20"
+									class="shrink-0 rounded-full border border-line px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-bone/20"
 									title="这局没有留下回放">
 									无回放
 								</span>
 								<button
 									type="button"
-									class="press shrink-0 cursor-pointer rounded-full border border-line px-2 py-1 text-[calc(11.5px*var(--ui-fs))] text-bone/35 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="press shrink-0 cursor-pointer rounded-full border border-line px-2 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-bone/35 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除回放或这条记录"
 									@click="item.onDelete()">
 									删除
@@ -949,7 +949,7 @@ async function toggleFullscreen() {
 						</ul>
 						<p
 							v-else
-							class="mt-4 rounded-xl border border-dashed border-line px-3 py-5 text-center text-[calc(12px*var(--ui-fs))] text-bone/25">
+							class="mt-4 rounded-xl border border-dashed border-line px-3 py-5 text-center text-[calc(12px*var(--ui-small-fs))] text-bone/25">
 							还没有对局记录
 						</p>
 					</article>

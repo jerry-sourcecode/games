@@ -273,13 +273,13 @@ const fadeStyle = {
             {{ c.title }}
           </h3>
           <span
-            class="mt-0.5 shrink-0 rounded-md border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[calc(10px*var(--ui-fs))] leading-none tracking-[0.12em] text-bone/30 tabular-nums transition-colors duration-300 group-hover:border-[var(--card-border)] group-hover:text-bone/65"
+            class="mt-0.5 shrink-0 rounded-md border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[calc(10px*var(--ui-small-fs))] leading-none tracking-[0.12em] text-bone/30 tabular-nums transition-colors duration-300 group-hover:border-[var(--card-border)] group-hover:text-bone/65"
           >
             {{ String(i + 1).padStart(2, '0') }}
           </span>
         </div>
 
-        <p class="m-0 line-clamp-2 text-[calc(13px*var(--ui-fs))] leading-[1.65] text-bone/50">
+        <p class="m-0 line-clamp-2 text-[calc(13px*var(--ui-small-fs))] leading-[1.65] text-bone/50">
           {{ c.subtitle }}
         </p>
 
@@ -287,7 +287,7 @@ const fadeStyle = {
           <span
             v-for="tag in c.tags"
             :key="tag"
-            class="rounded-full border border-line bg-white/[0.02] px-2 py-0.5 font-mono text-[calc(10px*var(--ui-fs))] leading-4 tracking-[0.04em] text-bone/45"
+            class="rounded-full border border-line bg-white/[0.02] px-2 py-0.5 font-mono text-[calc(10px*var(--ui-small-fs))] leading-4 tracking-[0.04em] text-bone/45"
           >
             # {{ tag }}
           </span>
@@ -296,7 +296,7 @@ const fadeStyle = {
         <div v-if="c.cta || c.url" class="mt-2.5 flex items-center justify-between gap-2">
           <span
             v-if="c.status"
-            class="inline-flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[calc(10.5px*var(--ui-fs))] leading-4"
+            class="inline-flex items-center gap-1.5 rounded-full border px-2 py-[3px] text-[calc(10.5px*var(--ui-small-fs))] leading-4"
             :style="{
               borderColor: withAlpha(c.borderColor, 0.3),
               backgroundColor: withAlpha(c.borderColor, 0.09),
@@ -308,7 +308,7 @@ const fadeStyle = {
           </span>
           <span v-else />
           <span
-            class="card-cta inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[calc(12px*var(--ui-fs))] leading-5 font-medium transition-[background-color,border-color,color] duration-300"
+            class="card-cta inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[calc(12px*var(--ui-small-fs))] leading-5 font-medium transition-[background-color,border-color,color] duration-300"
             :style="{
               '--cta': c.borderColor || '#eed08f',
               '--cta-border': withAlpha(c.borderColor, 0.32),

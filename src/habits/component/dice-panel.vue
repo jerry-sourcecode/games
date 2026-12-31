@@ -151,7 +151,7 @@ watch(
 			<h2 class="text-[calc(14px*var(--ui-fs))] font-semibold tracking-wide text-white">
 				投掷结果
 			</h2>
-			<span v-if="canPick" class="text-[calc(11px*var(--ui-fs))] text-white/30">
+			<span v-if="canPick" class="text-[calc(11px*var(--ui-small-fs))] text-white/30">
 				点击下方骰子选择
 			</span>
 		</div>
@@ -176,12 +176,12 @@ watch(
 					<div class="flex h-9 items-center justify-center">
 						<p
 							v-if="!diceSettled"
-							class="text-[calc(12px*var(--ui-fs))] tracking-[0.22em] text-white/45">
+							class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.22em] text-white/45">
 							投掷中…
 						</p>
 						<p
 							v-else
-							class="text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-white/45">
+							class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-white/45">
 							点击任意处继续
 						</p>
 					</div>
@@ -211,7 +211,7 @@ watch(
 					:class="diceRolling ? 'text-white/25' : 'text-white'">
 					{{ diceRolling ? "?" : pt }}
 				</span>
-				<span class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
+				<span class="text-[calc(11px*var(--ui-small-fs))] text-white/45 tabular-nums">
 					<template v-if="diceRolling">骰 {{ i + 1 }} · 待掷</template>
 					<template v-else>骰 {{ i + 1 }} · 剩 {{ habits.dicesLeft[i] ?? 0 }}</template>
 				</span>
@@ -220,7 +220,7 @@ watch(
 
 		<div
 			v-if="habits.feintResult"
-			class="mt-2 rounded-lg border border-violet-400/25 bg-violet-400/[0.08] px-2.5 py-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-violet-100/70">
+			class="mt-2 rounded-lg border border-violet-400/25 bg-violet-400/[0.08] px-2.5 py-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-violet-100/70">
 			{{ habits.feintResult }}
 		</div>
 
@@ -229,11 +229,11 @@ watch(
 			class="mt-3 rounded-xl border border-fuchsia-400/25 bg-fuchsia-400/[0.07] px-3 py-2.5">
 			<div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
 				<p
-					class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] whitespace-nowrap text-fuchsia-300/70">
+					class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] whitespace-nowrap text-fuchsia-300/70">
 					骄兵必败
 				</p>
 				<span
-					class="text-[calc(11px*var(--ui-fs))] whitespace-nowrap text-white/45 tabular-nums">
+					class="text-[calc(11px*var(--ui-small-fs))] whitespace-nowrap text-white/45 tabular-nums">
 					士气 {{ habits.morale }} · 区间 [{{
 						habits.moraleWindow[0]
 					}}, {{ habits.moraleWindow[1] }}]
@@ -241,7 +241,7 @@ watch(
 			</div>
 
 			<template v-if="habits.moraleWaiting">
-				<p class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/45">
+				<p class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/45">
 					投掷结束：请选择士气变化。
 				</p>
 				<div class="mt-1.5 flex flex-wrap gap-1.5">
@@ -249,7 +249,7 @@ watch(
 						v-for="delta in moraleOptions"
 						:key="delta"
 						type="button"
-						class="min-w-11 flex-1 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/12 px-1.5 py-1 text-[calc(12px*var(--ui-fs))] font-medium whitespace-nowrap text-fuchsia-100/90 transition-colors hover:bg-fuchsia-400/22 focus-visible:ring-2 focus-visible:ring-fuchsia-300/60 focus-visible:outline-none"
+						class="min-w-11 flex-1 rounded-lg border border-fuchsia-300/35 bg-fuchsia-400/12 px-1.5 py-1 text-[calc(12px*var(--ui-small-fs))] font-medium whitespace-nowrap text-fuchsia-100/90 transition-colors hover:bg-fuchsia-400/22 focus-visible:ring-2 focus-visible:ring-fuchsia-300/60 focus-visible:outline-none"
 						@click="habits.applyMoraleChoice(delta)">
 						{{ moraleLabel(delta) }}
 					</button>
@@ -258,11 +258,11 @@ watch(
 
 			<p
 				v-else-if="habits.moraleNotice"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-fuchsia-100/70">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-fuchsia-100/70">
 				{{ habits.moraleNotice }}
 			</p>
 
-			<p v-else class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+			<p v-else class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				投掷阶段结束后需选择士气变化。
 			</p>
 		</div>
@@ -271,10 +271,10 @@ watch(
 			v-if="tacticsLevel > 0"
 			class="mt-3 rounded-xl border border-cyan-400/25 bg-cyan-400/[0.07] px-3 py-2.5">
 			<div class="flex items-center justify-between gap-2">
-				<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-cyan-300/70">
+				<p class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-cyan-300/70">
 					计谋
 				</p>
-				<span class="text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
+				<span class="text-[calc(11px*var(--ui-small-fs))] text-white/45 tabular-nums">
 					谋略点 {{ habits.strategyPoints }}/{{ habits.strategyCap }}
 				</span>
 			</div>
@@ -282,7 +282,7 @@ watch(
 			<div class="mt-1.5 grid grid-cols-2 gap-1.5">
 				<button
 					type="button"
-					class="rounded-lg border px-1.5 py-1 text-[calc(12px*var(--ui-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
+					class="rounded-lg border px-1.5 py-1 text-[calc(12px*var(--ui-small-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
 					:class="
 						tacticsMode === 'a'
 							? 'border-cyan-300/60 bg-cyan-400/25 text-cyan-100'
@@ -296,7 +296,7 @@ watch(
 				</button>
 				<button
 					type="button"
-					class="rounded-lg border px-1.5 py-1 text-[calc(12px*var(--ui-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
+					class="rounded-lg border px-1.5 py-1 text-[calc(12px*var(--ui-small-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
 					:class="
 						tacticsMode === 'b'
 							? 'border-cyan-300/60 bg-cyan-400/25 text-cyan-100'
@@ -316,7 +316,7 @@ watch(
 					v-for="(pt, i) in habits.dices"
 					:key="i"
 					type="button"
-					class="w-full rounded-md border border-cyan-300/30 bg-cyan-400/10 px-1 py-1 text-[calc(11.5px*var(--ui-fs))] text-cyan-100/85 transition-colors hover:bg-cyan-400/20 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
+					class="w-full rounded-md border border-cyan-300/30 bg-cyan-400/10 px-1 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-cyan-100/85 transition-colors hover:bg-cyan-400/20 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
 					@click="(habits.useTacticsA(i), (tacticsMode = null))">
 					骰子 {{ i + 1 }} 视为 1，谋略点 +{{ gainOf(i) }}
 				</button>
@@ -326,7 +326,7 @@ watch(
 			<div v-else-if="tacticsMode === 'b'" class="mt-1.5">
 				<p
 					v-if="tacticsDie == null"
-					class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+					class="text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 					点击上方一颗骰子作为目标。
 				</p>
 				<div v-else class="flex flex-wrap gap-1">
@@ -334,13 +334,13 @@ watch(
 						v-for="x in maxPayX"
 						:key="x"
 						type="button"
-						class="min-w-6 rounded-md border border-cyan-300/35 bg-cyan-400/15 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-cyan-100 transition-colors hover:bg-cyan-400/25 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
+						class="min-w-6 rounded-md border border-cyan-300/35 bg-cyan-400/15 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-cyan-100 transition-colors hover:bg-cyan-400/25 focus-visible:ring-2 focus-visible:ring-cyan-300/60 focus-visible:outline-none"
 						@click="payTacticsB(x)">
 						+{{ x }}
 					</button>
 					<p
 						v-if="maxPayX < 1"
-						class="text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/35">
+						class="text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/35">
 						该骰子已无法提高。
 					</p>
 				</div>
@@ -348,7 +348,7 @@ watch(
 
 			<p
 				v-else-if="!habits.tacticsAAllowed && !habits.tacticsBAllowed"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				<template v-if="!habits.tacticsPhaseOpen">
 					需在投掷后、行动前使用。
 				</template>
@@ -360,16 +360,16 @@ watch(
 			v-if="rerollLevel > 0"
 			class="mt-3 rounded-xl border border-sky-400/25 bg-sky-400/[0.07] px-3 py-2.5">
 			<div class="flex items-center justify-between gap-2">
-				<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-sky-300/70">
+				<p class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-sky-300/70">
 					太公兵法
 				</p>
-				<span class="text-[calc(11px*var(--ui-fs))] text-white/40 tabular-nums">
+				<span class="text-[calc(11px*var(--ui-small-fs))] text-white/40 tabular-nums">
 					剩 {{ habits.rerollLeft }} 次
 				</span>
 			</div>
 			<button
 				type="button"
-				class="mt-1.5 w-full rounded-lg border px-2 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sky-300/60 focus-visible:outline-none"
+				class="mt-1.5 w-full rounded-lg border px-2 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-sky-300/60 focus-visible:outline-none"
 				:class="
 					canReroll
 						? 'border-sky-300/45 bg-sky-400/20 text-sky-100 hover:bg-sky-400/30'
@@ -381,17 +381,17 @@ watch(
 			</button>
 			<p
 				v-if="habits.rerollLeft === 0"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				本局次数已用完。
 			</p>
 			<p
 				v-else-if="!habits.rerollAvailable"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				需在行动前重掷。
 			</p>
 			<p
 				v-else-if="needsPick && !picked.length"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				选择至多 2 枚骰子后重掷。
 			</p>
 		</div>
@@ -399,12 +399,12 @@ watch(
 		<div
 			v-if="habits.step === 3 && habits.skillLevel('allIn') > 0"
 			class="mt-3 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] px-3 py-2.5">
-			<p class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-amber-300/70">
+			<p class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-amber-300/70">
 				孤注一掷
 			</p>
 			<button
 				type="button"
-				class="mt-1.5 w-full rounded-lg border px-2 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-amber-300/60 focus-visible:outline-none"
+				class="mt-1.5 w-full rounded-lg border px-2 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-amber-300/60 focus-visible:outline-none"
 				:class="
 					habits.allInAvailable
 						? 'border-amber-300/45 bg-amber-400/20 text-amber-100 hover:bg-amber-400/30'
@@ -416,12 +416,12 @@ watch(
 			</button>
 			<p
 				v-if="habits.allInResult"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-amber-100/70">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-amber-100/70">
 				{{ habits.allInResult }}
 			</p>
 			<p
 				v-else-if="!habits.allInAvailable && !habits.allInUsed"
-				class="mt-1.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/30">
+				class="mt-1.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/30">
 				需在行动前发动，每回合限一次。
 			</p>
 		</div>

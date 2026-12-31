@@ -87,7 +87,7 @@ const BADGE_CLS = {
 
 			<span
 				v-if="badge !== undefined"
-				class="pointer-events-none absolute top-1 left-1 rounded-full border px-1.5 text-[calc(12.5px*var(--ui-fs))] leading-[17px] font-semibold tabular-nums backdrop-blur-sm"
+				class="pointer-events-none absolute top-1 left-1 rounded-full border px-1.5 text-[calc(12.5px*var(--ui-small-fs))] leading-[17px] font-semibold tabular-nums backdrop-blur-sm"
 				:class="BADGE_CLS[badgeTone]">
 				{{ badge }}
 			</span>
@@ -99,12 +99,12 @@ const BADGE_CLS = {
 				class="pointer-events-none absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black/90 via-black/55 to-transparent px-1.5 pt-4 pb-1">
 				<span
 					v-if="caption"
-					class="block truncate text-[calc(13px*var(--ui-fs))] leading-4 font-medium text-white/95">
+					class="block truncate text-[calc(13px*var(--ui-small-fs))] leading-4 font-medium text-white/95">
 					{{ caption }}
 				</span>
 				<span
 					v-if="sub"
-					class="block truncate text-[calc(12px*var(--ui-fs))] leading-4 text-white/60">
+					class="block truncate text-[calc(12px*var(--ui-small-fs))] leading-4 text-white/60">
 					{{ sub }}
 				</span>
 			</span>

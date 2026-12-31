@@ -822,7 +822,7 @@ defineExpose({ resetToSetup });
 			<div
 				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 				<p
-					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-sky-200/60">
+					class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.2em] text-sky-200/60">
 					棕榈岛
 				</p>
 				<h1
@@ -830,7 +830,7 @@ defineExpose({ resetToSetup });
 					开局设置
 				</h1>
 				<p
-					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					class="mt-1.5 text-[calc(13px*var(--ui-small-fs))] leading-6 text-white/45">
 					在有限回合里发展村庄：选好规则选项后开始新局，或继续上一次的进度。
 				</p>
 
@@ -839,17 +839,17 @@ defineExpose({ resetToSetup });
 					class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] px-3.5 py-2.5">
 					<div>
 						<p
-							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-amber-100">
+							class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-amber-100">
 							有一局未完成的存档
 						</p>
 						<p
-							class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+							class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 							可以继续上次的村庄，或直接开始新的一局。
 						</p>
 					</div>
 					<button
 						type="button"
-						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 						@click="continueGame">
 						继续游戏
 					</button>
@@ -858,11 +858,11 @@ defineExpose({ resetToSetup });
 				<div
 					class="mt-4 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
 					<p
-						class="text-[calc(13px*var(--ui-fs))] font-medium text-white/75">
+						class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/75">
 						新局设置
 					</p>
 					<p
-						class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/35">
+						class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/35">
 						以下选项会保存在本地，之后的新局沿用。
 					</p>
 					<div class="mt-2">
@@ -879,11 +879,11 @@ defineExpose({ resetToSetup });
 								class="mt-0.5 h-4 w-4 shrink-0 accent-sky-400" />
 							<span class="min-w-0">
 								<span
-									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									class="block text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 									开局携带额外资源
 								</span>
 								<span
-									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									class="mt-1 block text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 									这些资源只在本轮（第 1 轮）有效，进入第 2
 									轮即作废。它们不占用已储存资源的位置，支付时优先扣除。
 								</span>
@@ -908,11 +908,11 @@ defineExpose({ resetToSetup });
 								class="mt-0.5 h-4 w-4 shrink-0 accent-violet-400" />
 							<span class="min-w-0">
 								<span
-									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									class="block text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 									启用村民卡
 								</span>
 								<span
-									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									class="mt-1 block text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 									每局从 7 张村民里随机抽 3
 									张洗入牌库。用「旋转」付钱招募，村民面提供 ★
 									与可发动的技能；村民卡只有招募面与村民面两个朝向。
@@ -933,11 +933,11 @@ defineExpose({ resetToSetup });
 								class="mt-0.5 h-4 w-4 shrink-0 accent-amber-400" />
 							<span class="min-w-0">
 								<span
-									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									class="block text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 									启用订单
 								</span>
 								<span
-									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									class="mt-1 block text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 									开局生成 4 张随机订单：第 3 轮（2
 									个资源，+1★）、第 5 轮（3 个，+2★）、第 7–8
 									轮（4 个 +4★ / 5 个
@@ -951,16 +951,16 @@ defineExpose({ resetToSetup });
 							<div
 								class="flex items-center justify-between gap-2">
 								<span
-									class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 									功绩卡
 								</span>
 								<span
-									class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+									class="text-[calc(11.5px*var(--ui-small-fs))] text-white/35 tabular-nums">
 									已选 {{ achievementOption.length }} / 9
 								</span>
 							</div>
 							<p
-								class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+								class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 								勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
 							</p>
 							<div
@@ -983,7 +983,7 @@ defineExpose({ resetToSetup });
 										@change="toggleAchievement(no)" />
 									<span class="min-w-0">
 										<span
-											class="block text-[calc(12px*var(--ui-fs))] font-medium text-white/80">
+											class="block text-[calc(12px*var(--ui-small-fs))] font-medium text-white/80">
 											{{
 												labelOf({
 													cardNo: no,
@@ -992,7 +992,7 @@ defineExpose({ resetToSetup });
 											}}
 										</span>
 										<span
-											class="mt-0.5 block text-[calc(11px*var(--ui-fs))] leading-4 text-white/35">
+											class="mt-0.5 block text-[calc(11px*var(--ui-small-fs))] leading-4 text-white/35">
 											<PalmRichText
 												:value="ACHIEVEMENT_HINT[no]" />
 										</span>
@@ -1020,11 +1020,11 @@ defineExpose({ resetToSetup });
 								" />
 							<span class="min-w-0">
 								<span
-									class="block text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+									class="block text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 									显示完整牌库顺序
 								</span>
 								<span
-									class="mt-1 block text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/40">
+									class="mt-1 block text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 									开启后「牌库顶」按钮会展示整副牌的先后顺序，而不是只看牌库顶
 									3
 									张。会让游戏变简单，按需开启。改动立即生效。
@@ -1044,7 +1044,7 @@ defineExpose({ resetToSetup });
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
 						@click="emit('exit')">
 						返回游戏主页
 					</button>
@@ -1058,7 +1058,7 @@ defineExpose({ resetToSetup });
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
 					<div class="flex items-baseline gap-1.5">
 						<span
-							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 							轮次
 						</span>
 						<span
@@ -1068,7 +1068,7 @@ defineExpose({ resetToSetup });
 					</div>
 					<div class="flex items-baseline gap-1.5">
 						<span
-							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 							回合
 						</span>
 						<span
@@ -1078,7 +1078,7 @@ defineExpose({ resetToSetup });
 					</div>
 					<div class="flex items-baseline gap-1.5">
 						<span
-							class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+							class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 							当前分数
 						</span>
 						<span
@@ -1092,7 +1092,7 @@ defineExpose({ resetToSetup });
 					<span
 						v-if="palmSave.savedAt && !palm.gameOver"
 						:title="`存档时间 ${new Date(palmSave.savedAt).toLocaleTimeString()}`"
-						class="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] text-emerald-200/80 sm:inline-flex">
+						class="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-emerald-200/80 sm:inline-flex">
 						<span
 							aria-hidden="true"
 							class="h-1 w-1 rounded-full bg-emerald-400" />
@@ -1100,7 +1100,7 @@ defineExpose({ resetToSetup });
 					</span>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors enabled:hover:border-white/25 enabled:hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
+						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors enabled:hover:border-white/25 enabled:hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
 						:disabled="!palm.canUndo"
 						:title="
 							palm.canUndo ? '回到上一步' : '没有可以撤回的步骤'
@@ -1110,7 +1110,7 @@ defineExpose({ resetToSetup });
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-rose-300/40 hover:text-rose-100 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none"
 						@click="exitShow = true">
 						退出
 					</button>
@@ -1142,18 +1142,18 @@ defineExpose({ resetToSetup });
 							<div
 								class="flex w-full items-center justify-between gap-2">
 								<span
-									class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/45 tabular-nums">
+									class="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/45 tabular-nums">
 									第 {{ view.index + 1 }} 张 ·
 									{{ view.label }}
 								</span>
 								<span
 									v-if="view.repu > 0"
-									class="rounded-full border border-amber-300/30 bg-amber-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-amber-200 tabular-nums">
+									class="rounded-full border border-amber-300/30 bg-amber-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-amber-200 tabular-nums">
 									★ {{ view.repu }}
 								</span>
 								<span
 									v-else-if="view.repu < 0"
-									class="rounded-full border border-rose-300/30 bg-rose-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-rose-200 tabular-nums">
+									class="rounded-full border border-rose-300/30 bg-rose-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-rose-200 tabular-nums">
 									★ {{ view.repu }}
 								</span>
 							</div>
@@ -1175,17 +1175,17 @@ defineExpose({ resetToSetup });
 								">
 								<div class="flex items-center gap-1.5">
 									<span
-										class="text-[calc(11.5px*var(--ui-fs))] font-medium text-violet-200/80">
+										class="text-[calc(11.5px*var(--ui-small-fs))] font-medium text-violet-200/80">
 										能力
 									</span>
 									<span
 										v-if="!view.ability.implemented"
-										class="rounded border border-white/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/35">
+										class="rounded border border-white/15 px-1 text-[calc(10.5px*var(--ui-small-fs))] text-white/35">
 										未实装
 									</span>
 								</div>
 								<p
-									class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/55">
+									class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/55">
 									<PalmRichText :value="view.ability.note" />
 								</p>
 							</div>
@@ -1216,14 +1216,14 @@ defineExpose({ resetToSetup });
 												ACTION_META[action.kind].dot
 											" />
 										<span
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											{{ ACTION_META[action.kind].label }}
 										</span>
 									</span>
 									<span class="flex items-center gap-1.5">
 										<span
 											v-if="action.showDiscount"
-											class="rounded border border-violet-300/40 bg-violet-400/15 px-1 py-px text-[calc(10.5px*var(--ui-fs))] text-violet-100"
+											class="rounded border border-violet-300/40 bg-violet-400/15 px-1 py-px text-[calc(10.5px*var(--ui-small-fs))] text-violet-100"
 											:title="`村民能力：每种资源消耗 -${palm.discount}`">
 											-{{ palm.discount }}
 										</span>
@@ -1233,7 +1233,7 @@ defineExpose({ resetToSetup });
 										<template
 											v-if="action.kind === 'produce'">
 											<span
-												class="text-[calc(11px*var(--ui-fs))] text-white/30"
+												class="text-[calc(11px*var(--ui-small-fs))] text-white/30"
 												>→</span
 											>
 											<PalmResources
@@ -1260,12 +1260,12 @@ defineExpose({ resetToSetup });
 											aria-hidden="true"
 											class="h-1.5 w-1.5 rounded-full bg-rose-400" />
 										<span
-											class="text-[calc(13px*var(--ui-fs))] font-medium text-white/85">
+											class="text-[calc(13px*var(--ui-small-fs))] font-medium text-white/85">
 											弃掉这张
 										</span>
 									</span>
 									<span
-										class="flex items-center gap-1 text-[calc(11px*var(--ui-fs))] text-white/30">
+										class="flex items-center gap-1 text-[calc(11px*var(--ui-small-fs))] text-white/30">
 										→ 牌库底
 									</span>
 								</button>
@@ -1273,7 +1273,7 @@ defineExpose({ resetToSetup });
 								<button
 									v-if="view.otherCount > 0"
 									type="button"
-									class="pointer-events-auto cursor-pointer rounded-xl border border-dashed border-white/12 px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+									class="pointer-events-auto cursor-pointer rounded-xl border border-dashed border-white/12 px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
 									:aria-haspopup="'dialog'"
 									@click="togglePreview(view.index)">
 									{{
@@ -1288,7 +1288,7 @@ defineExpose({ resetToSetup });
 
 					<p
 						v-if="palm.lastEvent"
-						class="mt-3 text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+						class="mt-3 text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 						上次行动：{{ palm.lastEvent }}
 					</p>
 				</section>
@@ -1300,11 +1300,11 @@ defineExpose({ resetToSetup });
 						class="rounded-2xl border border-violet-400/25 bg-violet-400/[0.06] p-3 backdrop-blur">
 						<div class="flex items-center justify-between gap-2">
 							<h2
-								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-violet-100">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-violet-100">
 								村民
 							</h2>
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-violet-200/50 tabular-nums">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-violet-200/50 tabular-nums">
 								{{ villageCards.length }}
 							</span>
 						</div>
@@ -1321,12 +1321,12 @@ defineExpose({ resetToSetup });
 								<div
 									class="flex items-center justify-between gap-2">
 									<span
-										class="text-[calc(12.5px*var(--ui-fs))] text-white/70">
+										class="text-[calc(12.5px*var(--ui-small-fs))] text-white/70">
 										{{ labelOf(card) }}
 									</span>
 									<span
 										v-if="repuOf(card) !== 0"
-										class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/80 tabular-nums">
+										class="text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/80 tabular-nums">
 										★ {{ repuOf(card) }}
 									</span>
 								</div>
@@ -1338,7 +1338,7 @@ defineExpose({ resetToSetup });
 											card.source,
 										)
 									"
-									class="mt-0.5 text-[calc(11px*var(--ui-fs))] leading-5 text-white/40">
+									class="mt-0.5 text-[calc(11px*var(--ui-small-fs))] leading-5 text-white/40">
 									<PalmRichText
 										:value="
 											abilityInfo(
@@ -1354,13 +1354,13 @@ defineExpose({ resetToSetup });
 										palm.activateReason(card) === null
 									"
 									type="button"
-									class="mt-1.5 w-full rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium text-emerald-100 transition-colors hover:bg-emerald-400/20 focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
+									class="mt-1.5 w-full rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-emerald-100 transition-colors hover:bg-emerald-400/20 focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
 									@click="palm.activateVillager(card.uid)">
 									发动技能
 								</button>
 								<p
 									v-else-if="card.activated"
-									class="mt-1 text-[calc(11px*var(--ui-fs))] text-emerald-200/70">
+									class="mt-1 text-[calc(11px*var(--ui-small-fs))] text-emerald-200/70">
 									本轮已发动，本轮结束前持续生效
 								</p>
 							</li>
@@ -1371,11 +1371,11 @@ defineExpose({ resetToSetup });
 						class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
 						<div class="flex items-center justify-between gap-2">
 							<h2
-								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-white">
 								已储存资源
 							</h2>
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30 tabular-nums">
 								{{ palm.storedCount }} / {{ palm.storeLimit }}
 							</span>
 						</div>
@@ -1385,14 +1385,14 @@ defineExpose({ resetToSetup });
 							class="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-sky-400/30 bg-sky-400/[0.08] px-2.5 py-1.5">
 							<span class="flex items-center gap-1.5">
 								<span
-									class="text-[calc(11.5px*var(--ui-fs))] text-sky-200/70">
+									class="text-[calc(11.5px*var(--ui-small-fs))] text-sky-200/70">
 									开局补给
 								</span>
 								<PalmResources :items="palm.bonus" size="xs" />
 							</span>
 							<span
 								:title="'开局补给只在第 1 轮有效，进入第 2 轮后作废'"
-								class="rounded-full border border-sky-300/35 bg-sky-400/12 px-1.5 py-px text-[calc(11px*var(--ui-fs))] text-sky-100/80">
+								class="rounded-full border border-sky-300/35 bg-sky-400/12 px-1.5 py-px text-[calc(11px*var(--ui-small-fs))] text-sky-100/80">
 								仅本轮有效
 							</span>
 						</div>
@@ -1411,7 +1411,7 @@ defineExpose({ resetToSetup });
 								">
 								<span class="flex min-w-0 items-center gap-1.5">
 									<span
-										class="text-[calc(11.5px*var(--ui-fs))] text-white/35 tabular-nums">
+										class="text-[calc(11.5px*var(--ui-small-fs))] text-white/35 tabular-nums">
 										{{ labelOf(entry.card) }}
 									</span>
 									<PalmResources
@@ -1423,7 +1423,7 @@ defineExpose({ resetToSetup });
 									class="flex shrink-0 items-center gap-1.5">
 									<span
 										:title="`再 ${entry.turns} 个回合会被顶到牌库顶而作废`"
-										class="rounded-full border px-1.5 py-px text-[calc(11px*var(--ui-fs))] font-medium tabular-nums"
+										class="rounded-full border px-1.5 py-px text-[calc(11px*var(--ui-small-fs))] font-medium tabular-nums"
 										:class="
 											entry.turns <= 3
 												? 'border-rose-300/45 bg-rose-400/20 text-rose-100'
@@ -1433,7 +1433,7 @@ defineExpose({ resetToSetup });
 									</span>
 									<button
 										type="button"
-										class="rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/35 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+										class="rounded-md px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/35 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 										@click="
 											palm.releaseStored(entry.card.uid)
 										">
@@ -1444,7 +1444,7 @@ defineExpose({ resetToSetup });
 						</ul>
 						<p
 							v-else
-							class="mt-2 text-[calc(12px*var(--ui-fs))] leading-6 text-white/30">
+							class="mt-2 text-[calc(12px*var(--ui-small-fs))] leading-6 text-white/30">
 							还没有资源。你可以使用「生产」把牌转成资源。
 						</p>
 					</section>
@@ -1454,11 +1454,11 @@ defineExpose({ resetToSetup });
 						class="rounded-2xl border border-amber-400/25 bg-amber-400/[0.05] p-3 backdrop-blur">
 						<div class="flex items-center justify-between gap-2">
 							<h2
-								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-amber-100">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-amber-100">
 								订单
 							</h2>
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-amber-200/50">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/50">
 								已完成 {{ palm.completedOrders }} /
 								{{ palm.orders.length }}，声望
 								{{ palm.orderStars }}
@@ -1480,12 +1480,12 @@ defineExpose({ resetToSetup });
 								<div
 									class="flex items-center justify-between gap-2">
 									<span
-										class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/75">
+										class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/75">
 										订单 {{ order.no }}
 									</span>
 									<span class="flex items-center gap-1">
 										<span
-											class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] font-medium text-amber-100 tabular-nums">
+											class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-small-fs))] font-medium text-amber-100 tabular-nums">
 											★ +{{
 												orderSpec(order.no)?.reward ?? 0
 											}}
@@ -1495,7 +1495,7 @@ defineExpose({ resetToSetup });
 												palm.orderStatus(order) ===
 												'done'
 											"
-											class="rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] text-emerald-100">
+											class="rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10.5px*var(--ui-small-fs))] text-emerald-100">
 											已完成
 										</span>
 										<span
@@ -1503,7 +1503,7 @@ defineExpose({ resetToSetup });
 												palm.orderStatus(order) ===
 												'expired'
 											"
-											class="rounded border border-white/15 bg-white/5 px-1 text-[calc(10.5px*var(--ui-fs))] text-white/40">
+											class="rounded border border-white/15 bg-white/5 px-1 text-[calc(10.5px*var(--ui-small-fs))] text-white/40">
 											已错过
 										</span>
 									</span>
@@ -1511,7 +1511,7 @@ defineExpose({ resetToSetup });
 
 								<p
 									v-if="palm.orderStatus(order) === 'hidden'"
-									class="mt-1 text-[calc(11px*var(--ui-fs))] text-white/30">
+									class="mt-1 text-[calc(11px*var(--ui-small-fs))] text-white/30">
 									第 {{ orderSpec(order.no)?.reveal }} 轮公布
 								</p>
 								<div
@@ -1521,7 +1521,7 @@ defineExpose({ resetToSetup });
 										:items="order.need"
 										size="xs" />
 									<span
-										class="text-[calc(10.5px*var(--ui-fs))] text-white/25">
+										class="text-[calc(10.5px*var(--ui-small-fs))] text-white/25">
 										{{
 											orderSpec(order.no)?.from ===
 											orderSpec(order.no)?.to
@@ -1534,7 +1534,7 @@ defineExpose({ resetToSetup });
 								<button
 									v-if="palm.orderStatus(order) === 'open'"
 									type="button"
-									class="mt-1.5 w-full rounded-lg border px-2 py-1 text-[calc(11.5px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
+									class="mt-1.5 w-full rounded-lg border px-2 py-1 text-[calc(11.5px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
 									:class="
 										palm.canSubmitOrder(order)
 											? 'border-amber-400/50 bg-amber-400/15 text-amber-100 hover:bg-amber-400/25'
@@ -1552,7 +1552,7 @@ defineExpose({ resetToSetup });
 									v-else-if="
 										palm.orderStatus(order) === 'waiting'
 									"
-									class="mt-3 text-[calc(11px*var(--ui-fs))] text-white/30">
+									class="mt-3 text-[calc(11px*var(--ui-small-fs))] text-white/30">
 									等待开放
 								</p>
 							</li>
@@ -1563,11 +1563,11 @@ defineExpose({ resetToSetup });
 						class="rounded-2xl border border-white/10 bg-white/[0.03] p-3 backdrop-blur">
 						<div class="flex items-center justify-between gap-2">
 							<h2
-								class="text-[calc(13.5px*var(--ui-fs))] font-semibold text-white">
+								class="text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-white">
 								牌库
 							</h2>
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30 tabular-nums">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30 tabular-nums">
 								本轮剩余 {{ palm.remaining }} 张
 							</span>
 						</div>
@@ -1585,7 +1585,7 @@ defineExpose({ resetToSetup });
 						<div class="pointer-events-auto mt-2.5 grid cursor-default grid-cols-2 gap-1.5">
 							<button
 								type="button"
-								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
 								@click="peekShow = true">
 								{{
 									peekAllEnabled
@@ -1595,7 +1595,7 @@ defineExpose({ resetToSetup });
 							</button>
 							<button
 								type="button"
-								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
 								@click="deckShow = true">
 								全部 {{ deckCards.length }} 张
 							</button>
@@ -1622,11 +1622,11 @@ defineExpose({ resetToSetup });
 					<figcaption
 						class="flex w-full items-center justify-between gap-2">
 						<span
-							class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
+							class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/70">
 							{{ item.label }}
 						</span>
 						<span
-							class="text-[calc(11px*var(--ui-fs))] text-white/30">
+							class="text-[calc(11px*var(--ui-small-fs))] text-white/30">
 							{{
 								previewCard
 									? areaName(previewCard.card, item.area)
@@ -1651,7 +1651,7 @@ defineExpose({ resetToSetup });
 							size="xs" />
 						<span
 							v-if="item.repu !== 0"
-							class="rounded border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium tabular-nums"
+							class="rounded border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium tabular-nums"
 							:class="
 								item.repu > 0
 									? 'border-amber-300/35 bg-amber-400/15 text-amber-100'
@@ -1663,7 +1663,7 @@ defineExpose({ resetToSetup });
 
 					<p
 						v-if="item.ability"
-						class="text-center text-[calc(11.5px*var(--ui-fs))] leading-5 text-violet-200/60">
+						class="text-center text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-violet-200/60">
 						<PalmRichText :value="item.ability.note" />
 					</p>
 
@@ -1671,7 +1671,7 @@ defineExpose({ resetToSetup });
 						class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1.5">
 						<template v-if="item.steps === 2">
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/35">
 								需先{{ ACTION_META.flip.label }}再{{
 									ACTION_META.rotate.label
 								}}
@@ -1684,7 +1684,7 @@ defineExpose({ resetToSetup });
 									class="h-1.5 w-1.5 rounded-full"
 									:class="ACTION_META[item.kind].dot" />
 								<span
-									class="text-[calc(11.5px*var(--ui-fs))] text-white/50">
+									class="text-[calc(11.5px*var(--ui-small-fs))] text-white/50">
 									{{ item.label }}费用
 								</span>
 							</span>
@@ -1694,7 +1694,7 @@ defineExpose({ resetToSetup });
 								size="xs" />
 							<span
 								v-else
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30">
 								不可用
 							</span>
 						</template>
@@ -1703,7 +1703,7 @@ defineExpose({ resetToSetup });
 			</div>
 
 			<p
-				class="mt-3 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
+				class="mt-3 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/25">
 				预览不会改变牌的状态；真正的旋转 /
 				翻面仍需点击对应行动并支付费用。
 			</p>
@@ -1722,7 +1722,7 @@ defineExpose({ resetToSetup });
 			max-width="1100px">
 			<div v-if="palm.startTask" class="space-y-3">
 				<p
-					class="rounded-xl border border-violet-400/25 bg-violet-400/[0.08] px-3 py-2 text-[calc(13px*var(--ui-fs))] leading-6 text-violet-100/80">
+					class="rounded-xl border border-violet-400/25 bg-violet-400/[0.08] px-3 py-2 text-[calc(13px*var(--ui-small-fs))] leading-6 text-violet-100/80">
 					<PalmRichText :value="palm.startTask.note" />
 				</p>
 
@@ -1745,11 +1745,11 @@ defineExpose({ resetToSetup });
 						<span
 							class="flex w-full items-center justify-between gap-1">
 							<span
-								class="truncate text-[calc(11px*var(--ui-fs))] font-medium text-white/70">
+								class="truncate text-[calc(11px*var(--ui-small-fs))] font-medium text-white/70">
 								{{ item.label }}
 							</span>
 							<span
-								class="shrink-0 text-[calc(10px*var(--ui-fs))] text-white/35">
+								class="shrink-0 text-[calc(10px*var(--ui-small-fs))] text-white/35">
 								{{ item.area }}
 							</span>
 						</span>
@@ -1767,7 +1767,7 @@ defineExpose({ resetToSetup });
 								size="xs" />
 							<span
 								v-if="repuOf(item.card) !== 0"
-								class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-fs))] font-medium tabular-nums text-amber-100">
+								class="rounded border border-amber-300/35 bg-amber-400/15 px-1 text-[calc(10.5px*var(--ui-small-fs))] font-medium tabular-nums text-amber-100">
 								★ {{ repuOf(item.card) }}
 							</span>
 						</span>
@@ -1778,13 +1778,13 @@ defineExpose({ resetToSetup });
 					class="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-3">
 					<span
 						v-if="!startPick"
-						class="mr-auto text-[calc(12px*var(--ui-fs))] text-white/35">
+						class="mr-auto text-[calc(12px*var(--ui-small-fs))] text-white/35">
 						先选一张牌
 					</span>
 					<template v-if="palm.startTask.kind === 'upgrade'">
 						<button
 							type="button"
-							class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
+							class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-amber-400/40 focus-visible:outline-none"
 							:class="
 								startPick
 									? 'border-amber-400/40 bg-amber-400/10 text-amber-100 hover:bg-amber-400/20'
@@ -1796,7 +1796,7 @@ defineExpose({ resetToSetup });
 						</button>
 						<button
 							type="button"
-							class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
+							class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
 							:class="
 								startPick
 									? 'border-sky-400/40 bg-sky-400/10 text-sky-100 hover:bg-sky-400/20'
@@ -1810,7 +1810,7 @@ defineExpose({ resetToSetup });
 					<button
 						v-else
 						type="button"
-						class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
+						class="rounded-xl border px-3 py-2 text-[calc(13px*var(--ui-small-fs))] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-emerald-400/40 focus-visible:outline-none"
 						:class="
 							startPick
 								? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-100 hover:bg-emerald-400/20'
@@ -1850,7 +1850,7 @@ defineExpose({ resetToSetup });
 						<figcaption
 							class="flex w-full items-center justify-between gap-1">
 							<span
-								class="truncate text-[calc(11px*var(--ui-fs))] font-medium"
+								class="truncate text-[calc(11px*var(--ui-small-fs))] font-medium"
 								:class="
 									card.source === 'villager'
 										? 'text-violet-200/80'
@@ -1860,12 +1860,12 @@ defineExpose({ resetToSetup });
 							</span>
 							<span
 								v-if="isRetired(card)"
-								class="shrink-0 rounded border border-white/20 bg-white/10 px-1 text-[calc(10px*var(--ui-fs))] text-white/60">
+								class="shrink-0 rounded border border-white/20 bg-white/10 px-1 text-[calc(10px*var(--ui-small-fs))] text-white/60">
 								已结算
 							</span>
 							<span
 								v-else-if="card.stored"
-								class="shrink-0 rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10px*var(--ui-fs))] text-emerald-100">
+								class="shrink-0 rounded border border-emerald-300/40 bg-emerald-400/15 px-1 text-[calc(10px*var(--ui-small-fs))] text-emerald-100">
 								资源
 							</span>
 						</figcaption>
@@ -1887,7 +1887,7 @@ defineExpose({ resetToSetup });
 								size="xs" />
 							<span
 								v-if="repuOf(card) !== 0"
-								class="rounded border px-1 text-[calc(10.5px*var(--ui-fs))] font-medium tabular-nums"
+								class="rounded border px-1 text-[calc(10.5px*var(--ui-small-fs))] font-medium tabular-nums"
 								:class="
 									repuOf(card) > 0
 										? 'border-amber-300/35 bg-amber-400/15 text-amber-100'
@@ -1901,7 +1901,7 @@ defineExpose({ resetToSetup });
 			</div>
 
 			<p
-				class="mt-2 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/25">
+				class="mt-2 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/25">
 				这里列出的是整副牌当前的状态，不含回合标记卡；牌库的实际先后顺序请用「牌库顶
 				3 张」查看。
 			</p>
@@ -1942,11 +1942,11 @@ defineExpose({ resetToSetup });
 					<figcaption
 						class="flex w-full items-center justify-between gap-2">
 						<span
-							class="text-[calc(12.5px*var(--ui-fs))] font-medium text-white/70">
+							class="text-[calc(12.5px*var(--ui-small-fs))] font-medium text-white/70">
 							{{ index === 0 ? "牌库顶" : `第 ${index + 1} 张` }}
 						</span>
 						<span
-							class="text-[calc(11px*var(--ui-fs))] text-white/30 tabular-nums">
+							class="text-[calc(11px*var(--ui-small-fs))] text-white/30 tabular-nums">
 							{{ labelOf(card) }}
 						</span>
 					</figcaption>
@@ -1968,7 +1968,7 @@ defineExpose({ resetToSetup });
 							size="xs" />
 						<span
 							v-if="repuOf(card) !== 0"
-							class="rounded border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium tabular-nums"
+							class="rounded border px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium tabular-nums"
 							:class="
 								repuOf(card) > 0
 									? 'border-amber-300/35 bg-amber-400/15 text-amber-100'
@@ -1980,7 +1980,7 @@ defineExpose({ resetToSetup });
 
 					<p
 						v-if="card.stored"
-						class="text-[calc(11.5px*var(--ui-fs))] text-rose-200/70">
+						class="text-[calc(11.5px*var(--ui-small-fs))] text-rose-200/70">
 						已储存的资源牌，到顶后会被回收
 					</p>
 				</figure>
@@ -2008,7 +2008,7 @@ defineExpose({ resetToSetup });
 				<div class="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
 					<figure class="flex flex-col items-center gap-2">
 						<figcaption
-							class="text-[calc(11.5px*var(--ui-fs))] text-white/35">
+							class="text-[calc(11.5px*var(--ui-small-fs))] text-white/35">
 							当前 ·
 							{{ areaName(actionCard, actionCard.area) }}
 						</figcaption>
@@ -2033,7 +2033,7 @@ defineExpose({ resetToSetup });
 
 					<figure class="flex flex-col items-center gap-2">
 						<figcaption
-							class="rounded-full border border-sky-300/35 bg-sky-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-sky-200">
+							class="rounded-full border border-sky-300/35 bg-sky-400/12 px-2 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-sky-200">
 							{{
 								actionSheet.kind === "produce"
 									? "生产后"
@@ -2057,7 +2057,7 @@ defineExpose({ resetToSetup });
 							v-if="actionSheet.kind === 'produce'"
 							class="flex w-full max-w-[280px] flex-wrap items-center justify-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-400/[0.08] px-2 py-1.5">
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-emerald-200/70">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-emerald-200/70">
 								横置为资源
 							</span>
 							<PalmResources
@@ -2069,7 +2069,7 @@ defineExpose({ resetToSetup });
 							v-else
 							class="flex flex-wrap items-center justify-center gap-1.5">
 							<span
-								class="text-[calc(11.5px*var(--ui-fs))] text-white/30">
+								class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30">
 								产出
 							</span>
 							<PalmResources
@@ -2078,7 +2078,7 @@ defineExpose({ resetToSetup });
 								size="xs" />
 							<span
 								v-if="actionRepu !== 0"
-								class="rounded border border-amber-300/35 bg-amber-400/15 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-fs))] font-medium text-amber-100 tabular-nums">
+								class="rounded border border-amber-300/35 bg-amber-400/15 px-1.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] font-medium text-amber-100 tabular-nums">
 								★ {{ actionRepu }}
 							</span>
 						</div>
@@ -2093,13 +2093,13 @@ defineExpose({ resetToSetup });
 				<div class="flex items-center justify-end gap-2">
 					<button
 						type="button"
-						class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						@click="closeSheet">
 						取消
 					</button>
 					<button
 						type="button"
-						class="rounded-full px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-full px-4 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						style="background: #38bdf8"
 						:disabled="!paymentReady"
 						@click="confirmAction">
@@ -2121,7 +2121,7 @@ defineExpose({ resetToSetup });
 					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/30 bg-amber-400/[0.07] px-3 py-2.5">
 					<div class="flex items-center gap-1.5">
 						<span
-							class="text-[calc(12px*var(--ui-fs))] text-amber-100/70">
+							class="text-[calc(12px*var(--ui-small-fs))] text-amber-100/70">
 							订单需求
 						</span>
 						<PalmResources
@@ -2129,7 +2129,7 @@ defineExpose({ resetToSetup });
 							size="sm" />
 					</div>
 					<span
-						class="rounded border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 text-[calc(12px*var(--ui-fs))] font-semibold text-amber-100 tabular-nums">
+						class="rounded border border-amber-300/40 bg-amber-400/15 px-1.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-semibold text-amber-100 tabular-nums">
 						★ +{{ orderSpec(orderSheetOrder.no)?.reward ?? 0 }}
 					</span>
 				</div>
@@ -2142,13 +2142,13 @@ defineExpose({ resetToSetup });
 				<div class="flex items-center justify-end gap-2">
 					<button
 						type="button"
-						class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full border border-white/10 px-4 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						@click="closeOrderSheet">
 						取消
 					</button>
 					<button
 						type="button"
-						class="rounded-full px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+						class="rounded-full px-4 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#031420] transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
 						style="background: #fbbf24"
 						:disabled="!orderReady"
 						@click="confirmOrder">
@@ -2168,14 +2168,14 @@ defineExpose({ resetToSetup });
 			<div class="flex flex-col gap-2">
 				<button
 					type="button"
-					class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 					style="background: #38bdf8"
 					@click="confirmSaveReplay">
 					保存回放
 				</button>
 				<button
 					type="button"
-					class="w-full rounded-full border border-white/10 px-4 py-2 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+					class="w-full rounded-full border border-white/10 px-4 py-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 					@click="skipSaveReplay">
 					不保存，只留战绩
 				</button>
@@ -2190,7 +2190,7 @@ defineExpose({ resetToSetup });
 				<div
 					class="w-[min(92vw,420px)] rounded-3xl border border-white/10 bg-[#0b1220] p-6 text-center">
 					<p
-						class="text-[calc(11px*var(--ui-fs))] tracking-[0.3em] text-sky-300/70">
+						class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.3em] text-sky-300/70">
 						8 轮结束
 					</p>
 					<h2 class="mt-2 text-2xl font-semibold text-white">
@@ -2202,21 +2202,21 @@ defineExpose({ resetToSetup });
 					</p>
 					<div class="mt-3 flex items-center justify-center gap-2">
 						<span
-							class="rounded-full border border-sky-300/40 bg-sky-400/12 px-2.5 py-0.5 text-[calc(13px*var(--ui-fs))] font-semibold text-sky-200">
+							class="rounded-full border border-sky-300/40 bg-sky-400/12 px-2.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-sky-200">
 							评价 {{ grade }}
 						</span>
 						<span
-							class="text-[calc(12.5px*var(--ui-fs))] text-white/40">
+							class="text-[calc(12.5px*var(--ui-small-fs))] text-white/40">
 							升级 {{ palm.upgrades }} 次
 						</span>
 					</div>
 					<p
-						class="mt-3 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
+						class="mt-3 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/40">
 						共 {{ palm.turn }} 个回合。分数越高，村庄发展得越好。
 					</p>
 					<p
 						v-if="palm.orders.length"
-						class="mt-1.5 text-[calc(12.5px*var(--ui-fs))] leading-6 text-amber-200/60">
+						class="mt-1.5 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-amber-200/60">
 						订单完成 {{ palm.completedOrders }} /
 						{{ palm.orders.length }}，订单声望 {{ palm.orderStars
 						}}{{
@@ -2228,14 +2228,14 @@ defineExpose({ resetToSetup });
 					<div class="mt-6 flex flex-col gap-2">
 						<button
 							type="button"
-							class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+							class="w-full rounded-full px-4 py-2 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#031420] focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 							style="background: #38bdf8"
 							@click="showSetupFromResult">
 							再来一局
 						</button>
 						<button
 							type="button"
-							class="w-full rounded-full border border-white/10 px-4 py-2 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+							class="w-full rounded-full border border-white/10 px-4 py-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 							@click="emit('exit')">
 							退出对局
 						</button>

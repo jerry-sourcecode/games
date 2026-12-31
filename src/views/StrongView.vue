@@ -435,7 +435,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 					@start="started = true">
 					<p
 						v-if="!combinedRecords.length"
-						class="text-[calc(13px*var(--ui-fs))] text-white/35">
+						class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 						还没有战绩。两个模组的对局记录都会汇总在这里。
 					</p>
 					<NDataTable
@@ -461,7 +461,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 									太阳哨兵
 								</span>
 								<span
-									class="text-[calc(13px*var(--ui-fs))] leading-relaxed text-white/45">
+									class="text-[calc(13px*var(--ui-small-fs))] leading-relaxed text-white/45">
 									孤军直面三叠冲突牌堆，在太阳熄灭前击败头目。
 								</span>
 							</button>
@@ -474,7 +474,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 									骸骨险境
 								</span>
 								<span
-									class="text-[calc(13px*var(--ui-fs))] leading-relaxed text-white/45">
+									class="text-[calc(13px*var(--ui-small-fs))] leading-relaxed text-white/45">
 									穿过遭遇牌堆与独裁者的阴影，撑过一天又一天。
 								</span>
 							</button>
@@ -487,7 +487,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 									崇高胜利
 								</span>
 								<span
-									class="text-[calc(13px*var(--ui-fs))] leading-relaxed text-white/45">
+									class="text-[calc(13px*var(--ui-small-fs))] leading-relaxed text-white/45">
 									在星裔与竞争者的环伺下登上火山，完成崇高胜利。
 								</span>
 							</button>
@@ -495,7 +495,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 						<div class="mt-4 flex justify-end">
 							<button
 								type="button"
-								class="press rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="press rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-white/55 hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="backToHome">
 								返回游戏主页
 							</button>
@@ -535,27 +535,27 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 				<!-- 第一行：状态与下一步说明 -->
 				<div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
 					<span
-						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-medium tracking-[0.14em] text-amber-200">
+						class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-medium tracking-[0.14em] text-amber-200">
 						<span
 							class="h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.9)]" />
 						回放
 					</span>
 					<span
-						class="hidden shrink-0 text-[calc(12px*var(--ui-fs))] text-amber-200/55 sm:inline">
+						class="hidden shrink-0 text-[calc(12px*var(--ui-small-fs))] text-amber-200/55 sm:inline">
 						{{ replayModuleName }}
 					</span>
 					<span
-						class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-fs))] text-white/70"
+						class="min-w-0 flex-1 truncate text-[calc(12.5px*var(--ui-small-fs))] text-white/70"
 						:title="replayLabel">
 						{{ replayLabel }}
 					</span>
 					<span
-						class="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/55 tabular-nums">
+						class="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/55 tabular-nums">
 						{{ replayIndex }} / {{ replayTotal }}
 					</span>
 					<button
 						type="button"
-						class="press shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						title="暂时收起回放窗口，方便查看画面"
 						@click="replayCollapsed = true">
 						收起 ▾
@@ -565,7 +565,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 				<div class="flex items-center gap-1.5 sm:gap-2">
 					<button
 						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/75 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.06]"
+						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/75 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.06]"
 						title="上一步（←）"
 						:disabled="replayIndex <= 0"
 						@click="replayStep(-1)">
@@ -590,7 +590,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 						" />
 					<button
 						type="button"
-						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/75 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.06]"
+						class="press flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/75 transition-colors hover:border-white/25 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-white/10 disabled:hover:bg-white/[0.06]"
 						title="下一步（→）"
 						:disabled="replayIndex >= replayTotal"
 						@click="replayStep(1)">
@@ -600,7 +600,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 					<span class="mx-0.5 hidden h-5 w-px shrink-0 bg-white/10 sm:block" />
 					<button
 						type="button"
-						class="press shrink-0 cursor-pointer rounded-full bg-amber-300 px-3 py-1.5 text-[calc(12px*var(--ui-fs))] font-semibold text-[#141006] transition-colors hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-amber-200/60 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer rounded-full bg-amber-300 px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] font-semibold text-[#141006] transition-colors hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-amber-200/60 focus-visible:outline-none"
 						title="退出回放（Esc）"
 						@click="closeReplay">
 						退出回放
@@ -613,7 +613,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 			<button
 				v-if="replayActive && replayCollapsed"
 				type="button"
-				class="press fixed right-4 bottom-4 z-[80] flex cursor-pointer items-center gap-2 rounded-full border border-amber-300/30 bg-[#0b0804]/95 px-4 py-2 text-[calc(12px*var(--ui-fs))] text-white/70 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-md hover:border-amber-300/60 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none"
+				class="press fixed right-4 bottom-4 z-[80] flex cursor-pointer items-center gap-2 rounded-full border border-amber-300/30 bg-[#0b0804]/95 px-4 py-2 text-[calc(12px*var(--ui-small-fs))] text-white/70 shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-md hover:border-amber-300/60 hover:text-white focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none"
 				title="展开回放窗口"
 				@click="replayCollapsed = false">
 				<span

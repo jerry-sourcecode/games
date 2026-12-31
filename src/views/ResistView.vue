@@ -145,6 +145,7 @@ watch(
 			class="relative mx-auto flex min-h-dvh w-full flex-col"
 			:class="started ? 'max-w-[1720px]' : 'max-w-5xl px-4 py-3 sm:px-5'">
 			<div
+				v-if="!started || game.stage !== 'play'"
 				class="mb-2 flex items-center justify-start"
 				:class="started ? 'px-4 pt-3 sm:px-5' : ''">
 				<BackHome />
@@ -154,13 +155,13 @@ watch(
 				<GameIntro v-show="!started" :game="resistGame" @start="start">
 					<div class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="text-[calc(12px*var(--ui-fs))] text-white/35">
+							<p class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 								最近 {{ rows.length }} 局 · 按时间倒序
 							</p>
 							<button
 								v-if="rows.length"
 								type="button"
-								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -174,10 +175,10 @@ watch(
 								:key="item.id"
 								class="flex items-center gap-1">
 								<div
-									class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12px*var(--ui-fs))]"
+									class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))]"
 									:title="`${item.label}${item.note ? `\n${item.note}` : ''}`">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11px*var(--ui-fs))] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11px*var(--ui-small-fs))] font-semibold"
 										:class="OUTCOME_META[item.outcome].cls">
 										{{ OUTCOME_META[item.outcome].short }}
 									</span>
@@ -189,7 +190,7 @@ watch(
 									</span>
 									<span
 										v-if="item.scenarioId"
-										class="shrink-0 rounded-md border border-[#f1a66a]/35 bg-[#f1a66a]/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-[#ffd9b8]/85"
+										class="shrink-0 rounded-md border border-[#f1a66a]/35 bg-[#f1a66a]/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-[#ffd9b8]/85"
 										:title="scenarioTitle(item)">
 										{{ scenarioCode(item) }}
 									</span>
@@ -213,21 +214,21 @@ watch(
 										{{ item.rounds }} 回合
 									</span>
 									<span
-										class="ml-auto shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-white/40">
+										class="ml-auto shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-white/40">
 										{{ MODE_META[item.mode] ?? item.mode }}
 									</span>
 								</div>
 								<button
 									v-if="item.replay"
 									type="button"
-									class="shrink-0 cursor-pointer rounded-lg border border-[#f1a66a]/40 bg-[#f1a66a]/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-[#ffe3c8] transition-colors hover:border-[#f1a66a]/70 hover:bg-[#f1a66a]/20 focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/60 focus-visible:outline-none"
+									class="shrink-0 cursor-pointer rounded-lg border border-[#f1a66a]/40 bg-[#f1a66a]/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-[#ffe3c8] transition-colors hover:border-[#f1a66a]/70 hover:bg-[#f1a66a]/20 focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/60 focus-visible:outline-none"
 									title="查看这局的逐帧回放"
 									@click="openReplay(item)">
 									回放
 								</button>
 								<button
 									type="button"
-									class="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除这条记录"
 									@click="onDelete(item)">
 									删除
@@ -237,7 +238,7 @@ watch(
 
 						<p
 							v-else
-							class="py-7 text-center text-[calc(12.5px*var(--ui-fs))] text-white/25">
+							class="py-7 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 							还没有对局记录，打完一局会出现在这里。
 						</p>
 					</div>

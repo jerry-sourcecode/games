@@ -228,33 +228,33 @@ function dismiss(cardId: string) {
 			<div class="flex flex-wrap gap-1">
 				<span
 					v-if="detail.card?.official === false"
-					class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-amber-200/80">
+					class="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-amber-200/80">
 					民间卡
 				</span>
 				<span
 					v-if="detail.kind === 'hero'"
-					class="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-emerald-200/80">
+					class="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-emerald-200/80">
 					{{ game.isHero ? "英雄身份" : "第二身份" }}
 				</span>
 				<span
 					v-if="detail.kind === 'status'"
-					class="rounded-full border border-sky-300/30 bg-sky-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-sky-200/85">
+					class="rounded-full border border-sky-300/30 bg-sky-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-sky-200/85">
 					状态卡
 				</span>
 				<span
 					v-if="detail.kind === 'obligation'"
-					class="rounded-full border border-rose-300/35 bg-rose-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-rose-200/85">
+					class="rounded-full border border-rose-300/35 bg-rose-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-rose-200/85">
 					重担
 				</span>
 				<span
 					v-if="detail.kind === 'ally' && detail.ally"
-					class="rounded-full border border-sky-300/30 bg-sky-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-sky-200/85">
+					class="rounded-full border border-sky-300/30 bg-sky-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-sky-200/85">
 					生命 {{ detail.ally.hp }}/{{ detail.ally.maxHp }}
 				</span>
 				<span
 					v-for="s in detail.ally?.status ?? []"
 					:key="s"
-					class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-bone/60">
+					class="rounded-full border border-white/12 bg-white/5 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-bone/60">
 					{{ statusLabel(s) }}
 				</span>
 			</div>
@@ -276,7 +276,7 @@ function dismiss(cardId: string) {
 		<!-- 手牌动态资源信息 -->
 		<p
 			v-if="detail.kind === 'hand' && (playableKind || selfValue > 0)"
-			class="text-center text-[calc(13px*var(--ui-fs))] leading-5 text-bone/50">
+			class="text-center text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/50">
 			<template v-if="playableKind">
 				费用
 				<b class="text-brass-200">{{ game.cardCost(detail.cardId) }}</b>
@@ -290,7 +290,7 @@ function dismiss(cardId: string) {
 		<!-- 盟友当前数值与受到反击 -->
 		<p
 			v-if="detail.kind === 'ally' && detail.ally"
-			class="text-center text-[calc(13px*var(--ui-fs))] leading-5 text-bone/50">
+			class="text-center text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/50">
 			化解
 			<b class="text-sky-200">{{ game.allyThwart(detail.ally.uid) }}</b>
 			/ 攻击
@@ -303,7 +303,7 @@ function dismiss(cardId: string) {
 			class="grid grid-cols-4 gap-1.5 text-center">
 			<div
 				class="rounded-lg border border-white/8 bg-white/[0.03] py-1.5">
-				<p class="text-[calc(12px*var(--ui-fs))] text-bone/35">攻击</p>
+				<p class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">攻击</p>
 				<p
 					class="text-[calc(17px*var(--ui-fs))] text-rose-200">
 					{{ game.attackStat }}
@@ -311,7 +311,7 @@ function dismiss(cardId: string) {
 			</div>
 			<div
 				class="rounded-lg border border-white/8 bg-white/[0.03] py-1.5">
-				<p class="text-[calc(12px*var(--ui-fs))] text-bone/35">化解</p>
+				<p class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">化解</p>
 				<p
 					class="text-[calc(17px*var(--ui-fs))] text-sky-200">
 					{{ game.thwartStat }}
@@ -319,7 +319,7 @@ function dismiss(cardId: string) {
 			</div>
 			<div
 				class="rounded-lg border border-white/8 bg-white/[0.03] py-1.5">
-				<p class="text-[calc(12px*var(--ui-fs))] text-bone/35">防御</p>
+				<p class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">防御</p>
 				<p
 					class="text-[calc(17px*var(--ui-fs))] text-brass-200">
 					{{ game.defenseStat }}
@@ -327,7 +327,7 @@ function dismiss(cardId: string) {
 			</div>
 			<div
 				class="rounded-lg border border-white/8 bg-white/[0.03] py-1.5">
-				<p class="text-[calc(12px*var(--ui-fs))] text-bone/35">
+				<p class="text-[calc(12px*var(--ui-small-fs))] text-bone/35">
 					{{ game.isHero ? "手牌" : "恢复" }}
 				</p>
 				<p
@@ -340,7 +340,7 @@ function dismiss(cardId: string) {
 		<!-- 简化结算说明（仅在仍有简化时出现） -->
 		<p
 			v-if="simp"
-			class="rounded-lg border border-amber-300/25 bg-amber-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-fs))] leading-5 text-amber-200/85">
+			class="rounded-lg border border-amber-300/25 bg-amber-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-amber-200/85">
 			简化结算：<template v-for="(part, i) in simpParts" :key="i"
 				><MResIcon
 					v-if="part.type"
@@ -356,7 +356,7 @@ function dismiss(cardId: string) {
 		<!-- 已附属敌人的升级牌（原子重建 / 真言套锁） -->
 		<p
 			v-if="upgradeTarget"
-			class="rounded-lg border border-amber-300/25 bg-amber-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-fs))] leading-5 text-amber-200/85">
+			class="rounded-lg border border-amber-300/25 bg-amber-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-amber-200/85">
 			当前附属：{{ upgradeTarget }}
 		</p>
 
@@ -364,7 +364,7 @@ function dismiss(cardId: string) {
 		<template v-if="detail.kind === 'hand'">
 			<p
 				v-if="reactiveNote"
-				class="rounded-lg border border-sky-300/25 bg-sky-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-fs))] leading-5 text-sky-100/85">
+				class="rounded-lg border border-sky-300/25 bg-sky-300/[0.06] px-2.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-sky-100/85">
 				{{ reactiveNote }}
 			</p>
 			<button
@@ -378,7 +378,7 @@ function dismiss(cardId: string) {
 			</button>
 			<p
 				v-else
-				class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/35">
+				class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/35">
 				这张牌不能直接打出：支付费用时会作为资源从手牌弃掉。
 			</p>
 		</template>
@@ -401,7 +401,7 @@ function dismiss(cardId: string) {
 			</template>
 			<p
 				v-else-if="detail.kind === 'upgrade'"
-				class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/30">
+				class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/30">
 				没有自动化主动行动：效果以卡面文字或被动加成为准。
 			</p>
 		</div>
@@ -425,7 +425,7 @@ function dismiss(cardId: string) {
 		<!-- 附属拆除 -->
 		<div v-if="detail.kind === 'attachment'" class="flex flex-col gap-1.5">
 			<p
-				class="flex flex-wrap items-center gap-x-1 text-[calc(13px*var(--ui-fs))] leading-5 text-bone/40">
+				class="flex flex-wrap items-center gap-x-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/40">
 				<span>拆除条件：英雄身份、英雄就绪，支付</span>
 				<span
 					v-if="dismissCost.icons?.length"
@@ -440,7 +440,7 @@ function dismiss(cardId: string) {
 			</p>
 			<p
 				v-if="dismissReason"
-				class="text-[calc(12.5px*var(--ui-fs))] leading-5 text-bone/40">
+				class="text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/40">
 				{{ dismissReason }}
 			</p>
 			<button
@@ -458,7 +458,7 @@ function dismiss(cardId: string) {
 				detail.kind === 'hero' &&
 				!(game.isHero && !game.heroExhausted && game.phase === 'player')
 			"
-			class="text-[calc(13px*var(--ui-fs))] leading-5 text-bone/35">
+			class="text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/35">
 			{{
 				!game.isHero
 					? "第二身份无法攻击或化解，可恢复、变换身份，或让盟友行动。"
@@ -470,7 +470,7 @@ function dismiss(cardId: string) {
 	</div>
 	<p
 		v-else
-		class="rounded-xl border border-dashed border-white/10 px-3 py-6 text-center text-[calc(13.5px*var(--ui-fs))] leading-6 text-bone/30">
+		class="rounded-xl border border-dashed border-white/10 px-3 py-6 text-center text-[calc(13.5px*var(--ui-small-fs))] leading-6 text-bone/30">
 		点击手牌、英雄、盟友或场上的牌查看大图与可用操作。
 	</p>
 </template>
@@ -485,7 +485,7 @@ function dismiss(cardId: string) {
 		rgb(191 150 80 / 0.95)
 	);
 	padding: 0.45rem 0.9rem;
-	font-size: calc(12px * var(--ui-fs));
+	font-size: calc(12px * var(--ui-small-fs));
 	font-weight: 600;
 	color: #17110a;
 	transition:
@@ -513,7 +513,7 @@ function dismiss(cardId: string) {
 	background: rgb(238 208 143 / 0.08);
 	padding: 0.45rem 0.7rem;
 	text-align: left;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 	line-height: 1.35;
 	color: rgb(251 243 220 / 0.9);
 	transition: all 0.2s;

@@ -243,7 +243,7 @@ const GRADE_META = {
 			<div
 				class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 				<p
-					class="text-[calc(12px*var(--ui-fs))] tracking-[0.2em] text-violet-200/60">
+					class="text-[calc(12px*var(--ui-small-fs))] tracking-[0.2em] text-violet-200/60">
 					弑君者
 				</p>
 				<h1
@@ -251,7 +251,7 @@ const GRADE_META = {
 					准备开局
 				</h1>
 				<p
-					class="mt-1.5 text-[calc(13px*var(--ui-fs))] leading-6 text-white/45">
+					class="mt-1.5 text-[calc(13px*var(--ui-small-fs))] leading-6 text-white/45">
 					单人挑战十二名王室成员：用花色效果削减他们的生命，撑到王座倒下。
 				</p>
 
@@ -260,17 +260,17 @@ const GRADE_META = {
 					class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300/30 bg-amber-300/[0.07] px-3.5 py-2.5">
 					<div>
 						<p
-							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-amber-100">
+							class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-amber-100">
 							有一局未完成的存档
 						</p>
 						<p
-							class="mt-0.5 text-[calc(11.5px*var(--ui-fs))] text-white/40">
+							class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
 							可以继续上次的挑战，或直接开始新的一局。
 						</p>
 					</div>
 					<button
 						type="button"
-						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 						@click="continueGame">
 						继续游戏
 					</button>
@@ -285,7 +285,7 @@ const GRADE_META = {
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[calc(13px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
 						@click="leaveToHome">
 						返回游戏主页
 					</button>
@@ -302,20 +302,20 @@ const GRADE_META = {
 				<div class="flex items-center gap-1.5">
 					<button
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors tabular-nums hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors tabular-nums hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						title="查看弃牌堆（只读，不影响回放进度）"
 						@click="discardShow = true">
 						弃牌 {{ game.discard.length }}
 					</button>
 					<button
 						type="button"
-						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
+						class="pointer-events-auto cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none lg:hidden"
 						@click="logShow = true">
 						战报
 					</button>
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						@click="exitShow = true">
 						退出
 					</button>
@@ -358,7 +358,7 @@ const GRADE_META = {
 						</div>
 
 						<p
-							class="min-w-0 flex-1 text-[calc(11.5px*var(--ui-fs))] leading-5 text-white/35">
+							class="min-w-0 flex-1 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/35">
 							<b class="font-medium text-amber-200/80"
 								>弃掉手牌重抽 {{ HAND_LIMIT }} 张</b
 							>
@@ -366,7 +366,7 @@ const GRADE_META = {
 
 						<button
 							type="button"
-							class="shrink-0 rounded-full px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+							class="shrink-0 rounded-full px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 							:class="
 								game.canFlip
 									? 'bg-amber-300 text-[#14060f] hover:-translate-y-0.5'
@@ -394,12 +394,12 @@ const GRADE_META = {
 									<div
 										class="flex flex-wrap items-center gap-1.5">
 										<span
-											class="rounded-md bg-white/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-white/85 tabular-nums">
+											class="rounded-md bg-white/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-white/85 tabular-nums">
 											攻击 {{ game.preview.total }}
 										</span>
 										<span
 											v-if="game.preview.cards.length"
-											class="rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-fs))] font-semibold tabular-nums"
+											class="rounded-md bg-white/[0.06] px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold tabular-nums"
 											:class="
 												game.preview.doubled
 													? 'text-emerald-300'
@@ -409,32 +409,32 @@ const GRADE_META = {
 										</span>
 										<span
 											v-if="game.preview.draw > 0"
-											class="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-amber-200/85 tabular-nums">
+											class="rounded-md border border-amber-400/30 bg-amber-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-amber-200/85 tabular-nums">
 											♦ 招募 {{ game.preview.draw }}
 										</span>
 										<span
 											v-if="game.preview.recycle > 0"
-											class="rounded-md border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-rose-200/85 tabular-nums">
+											class="rounded-md border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-rose-200/85 tabular-nums">
 											♥ 治疗 {{ game.preview.recycle }}
 										</span>
 										<span
 											v-if="game.preview.shield > 0"
-											class="rounded-md border border-indigo-400/30 bg-indigo-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] text-indigo-200/85 tabular-nums">
+											class="rounded-md border border-indigo-400/30 bg-indigo-500/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-indigo-200/85 tabular-nums">
 											♠ 防御 {{ game.preview.shield }}
 										</span>
 										<span
 											v-if="killKind === 'convert'"
-											class="rounded-md border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-amber-200">
+											class="rounded-md border border-amber-300/40 bg-amber-400/15 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-amber-200">
 											刚好击溃 · 感化
 										</span>
 										<span
 											v-else-if="killKind === 'kill'"
-											class="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-emerald-200">
+											class="rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-emerald-200">
 											可击破
 										</span>
 									</div>
 									<p
-										class="mt-1.5 text-[calc(12px*var(--ui-fs))] leading-6 text-white/35">
+										class="mt-1.5 text-[calc(12px*var(--ui-small-fs))] leading-6 text-white/35">
 										{{ hint }}
 									</p>
 								</div>
@@ -443,13 +443,13 @@ const GRADE_META = {
 									<button
 										v-if="game.selected.length"
 										type="button"
-										class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+										class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 										@click="game.clearSelection()">
 										清空
 									</button>
 									<button
 										type="button"
-										class="rounded-full px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full px-4 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										:class="
 											game.preview.legal
 												? 'bg-amber-300 hover:-translate-y-0.5'
@@ -467,12 +467,12 @@ const GRADE_META = {
 								class="flex items-center justify-between gap-3">
 								<div class="min-w-0">
 									<p
-										class="text-[calc(13px*var(--ui-fs))] font-medium text-rose-200/90">
+										class="text-[calc(13px*var(--ui-small-fs))] font-medium text-rose-200/90">
 										{{ game.bossName }} 反击
 										{{ game.required }} 点
 									</p>
 									<p
-										class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/40 tabular-nums">
+										class="mt-1 text-[calc(12px*var(--ui-small-fs))] text-white/40 tabular-nums">
 										已选 {{ game.defenseValue }} 点<template
 											v-if="game.defenseShort > 0"
 											>，还需
@@ -484,13 +484,13 @@ const GRADE_META = {
 									<button
 										v-if="game.defenseSelected.length"
 										type="button"
-										class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+										class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/50 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 										@click="game.clearDefense()">
 										清空
 									</button>
 									<button
 										type="button"
-										class="rounded-full px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+										class="rounded-full px-4 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 										:class="
 											game.defenseReady
 												? 'bg-rose-400 text-[#1c0509] hover:-translate-y-0.5'
@@ -533,7 +533,7 @@ const GRADE_META = {
 			<div class="max-h-[60vh] overflow-y-auto pr-1">
 				<div
 					v-if="!sortedDiscard.length"
-					class="py-6 text-center text-[calc(13px*var(--ui-fs))] text-white/30">
+					class="py-6 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
 					弃牌堆是空的
 				</div>
 				<div v-else class="flex flex-wrap gap-1.5">
@@ -588,7 +588,7 @@ const GRADE_META = {
 						:style="{ color: GRADE_META[game.grade].color }">
 						{{ GRADE_META[game.grade].label }}
 					</p>
-					<p class="text-[calc(12px*var(--ui-fs))] text-white/40">
+					<p class="text-[calc(12px*var(--ui-small-fs))] text-white/40">
 						{{ GRADE_META[game.grade].text }}
 					</p>
 				</div>
@@ -598,7 +598,7 @@ const GRADE_META = {
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
 					<p
-						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+						class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 						回合
 					</p>
 					<p
@@ -609,7 +609,7 @@ const GRADE_META = {
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
 					<p
-						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+						class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 						击败
 					</p>
 					<p
@@ -622,7 +622,7 @@ const GRADE_META = {
 				<div
 					class="rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-center">
 					<p
-						class="text-[calc(11px*var(--ui-fs))] tracking-[0.16em] text-white/30">
+						class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
 						感化
 					</p>
 					<p
@@ -640,26 +640,26 @@ const GRADE_META = {
 						!saveReplayDone
 					"
 					type="button"
-					class="rounded-full border border-violet-300/30 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-200 transition-colors hover:bg-violet-400/20"
+					class="rounded-full border border-violet-300/30 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-200 transition-colors hover:bg-violet-400/20"
 					@click="saveReplay">
 					保存本局回放
 				</button>
 				<span
 					v-else-if="saveReplayDone"
-					class="text-[calc(12px*var(--ui-fs))] text-violet-300/60">
+					class="text-[calc(12px*var(--ui-small-fs))] text-violet-300/60">
 					回放已保存
 				</span>
 				<span v-else />
 				<div class="flex flex-wrap items-center justify-end gap-2">
 					<button
 						type="button"
-						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+						class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-white/25 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 						@click="leaveToHome">
 						返回游戏主页
 					</button>
 					<button
 						type="button"
-						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+						class="rounded-full bg-amber-300 px-4 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 						@click="restart">
 						再来一局
 					</button>

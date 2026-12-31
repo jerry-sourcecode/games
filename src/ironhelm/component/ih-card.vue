@@ -41,20 +41,20 @@ const height = computed(() => Math.round(props.width * 1.399));
                 draggable="false" />
             <span
                 v-if="props.badge"
-                class="absolute top-1 left-1 rounded-[4px] px-1.5 py-0.5 text-[calc(9.5px*var(--ui-fs))] font-semibold text-black/85"
+                class="absolute top-1 left-1 rounded-[4px] px-1.5 py-0.5 text-[calc(9.5px*var(--ui-small-fs))] font-semibold text-black/85"
                 :style="{ background: props.tone }">
                 {{ props.badge }}
             </span>
             <IhZoom v-if="props.zoomable" :compact="props.width < 120" @zoom="emit('zoom', props.id)" />
             <span
                 v-if="props.subtitle"
-                class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pt-3 pb-1 text-[calc(10px*var(--ui-fs))] leading-3 text-white/70">
+                class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-1.5 pt-3 pb-1 text-[calc(10px*var(--ui-small-fs))] leading-3 text-white/70">
                 {{ props.subtitle }}
             </span>
         </button>
         <p
             v-if="props.title"
-            class="w-full truncate text-center text-[calc(11.5px*var(--ui-fs))] leading-4 text-white/60">
+            class="w-full truncate text-center text-[calc(11.5px*var(--ui-small-fs))] leading-4 text-white/60">
             {{ props.title }}
         </p>
     </div>

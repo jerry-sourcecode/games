@@ -430,7 +430,7 @@ function confirmUseItem(index: number) {
 							show-tooltip />
 					</div>
 					<p
-						class="mt-1 text-[calc(13.5px*var(--ui-fs))] text-white/45">
+						class="mt-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/45">
 						等级 {{ pickLevel }}「{{
 							STRONG_LEVELS[pickLevel - 1]?.title
 						}}」 · 抽 {{ STRONG_LEVELS[pickLevel - 1]?.draw }} 张任务 · 完成
@@ -440,7 +440,7 @@ function confirmUseItem(index: number) {
 						</span>
 					</p>
 					<p
-						class="mt-1.5 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+						class="mt-1.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 						削减骰子：每次在「废除 1 颗骰子」与「消耗 3
 						颗骰子」之间二选一。
 					</p>
@@ -599,7 +599,7 @@ function confirmUseItem(index: number) {
 									game.currentTask?.no === 6
 								"
 								type="button"
-								class="mt-2 w-full truncate whitespace-nowrap rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-fs))] font-medium transition-colors"
+								class="mt-2 w-full truncate whitespace-nowrap rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] font-medium transition-colors"
 								:class="
 									critSelected.length
 										? 'border-sky-300/60 bg-sky-400/25 text-white hover:bg-sky-400/35'
@@ -683,7 +683,7 @@ function confirmUseItem(index: number) {
 										v-for="no in game.draftTasks"
 										:key="no"
 										type="button"
-										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))]"
 										:class="
 											game.draftKeep.includes(no)
 												? 'border-fuchsia-300/80 bg-fuchsia-400/20 text-white'
@@ -708,7 +708,7 @@ function confirmUseItem(index: number) {
 									class="mt-1 flex flex-wrap items-center gap-1.5">
 									<button
 										type="button"
-										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))]"
 										:class="
 											game.setupMode === 'abolish'
 												? 'border-rose-300/70 bg-rose-400/15 text-white'
@@ -719,7 +719,7 @@ function confirmUseItem(index: number) {
 									</button>
 									<button
 										type="button"
-										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))]"
+										class="rounded border px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))]"
 										:class="
 											game.setupMode === 'spend'
 												? 'border-amber-300/70 bg-amber-400/15 text-white'
@@ -729,7 +729,7 @@ function confirmUseItem(index: number) {
 										消耗 3 颗骰子
 									</button>
 									<span
-										class="text-[calc(13px*var(--ui-fs))] text-white/35">
+										class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 										已选 {{ game.setupPicked.length }}/{{
 											game.setupPickSize
 										}}
@@ -740,7 +740,7 @@ function confirmUseItem(index: number) {
 										v-for="die in game.pool"
 										:key="die.id"
 										type="button"
-										class="grid h-7 w-7 place-items-center rounded border text-[calc(13px*var(--ui-fs))] font-bold"
+										class="grid h-7 w-7 place-items-center rounded border text-[calc(13px*var(--ui-small-fs))] font-bold"
 										:class="[
 											game.setupPicked.includes(die.id)
 												? 'ring-2 ring-fuchsia-300'
@@ -768,7 +768,7 @@ function confirmUseItem(index: number) {
 									确认这一次削减
 								</button>
 								<p
-									class="mt-1 text-[calc(13px*var(--ui-fs))] text-white/30">
+									class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-white/30">
 									废除：永久移出本局；消耗：进入消耗区，恢复环节可以拿回。
 								</p>
 							</div>
@@ -886,7 +886,7 @@ function confirmUseItem(index: number) {
 											class="h-7 w-7 object-cover" />
 										<span
 											v-else
-											class="text-[calc(13.5px*var(--ui-fs))] text-white/70">
+											class="text-[calc(13.5px*var(--ui-small-fs))] text-white/70">
 											{{ DIE_META[die.color].label }}
 										</span>
 									</button>
@@ -958,7 +958,7 @@ function confirmUseItem(index: number) {
 											class="h-7 w-7 object-cover" />
 										<span
 											v-else
-											class="text-[calc(13.5px*var(--ui-fs))] text-white/70">
+											class="text-[calc(13.5px*var(--ui-small-fs))] text-white/70">
 											{{ DIE_META[die.color].label }}
 										</span>
 									</button>
@@ -1009,7 +1009,7 @@ function confirmUseItem(index: number) {
 												class="text-[calc(14px*var(--ui-fs))] text-white/70">
 												{{ item.name }}
 												<span
-													class="text-[calc(12.5px*var(--ui-fs))] text-white/35">
+													class="text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 													{{
 														item.once
 															? "一次性"
@@ -1021,7 +1021,7 @@ function confirmUseItem(index: number) {
 												class="flex shrink-0 items-center gap-1">
 												<button
 													type="button"
-													class="rounded border border-emerald-300/40 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200 hover:border-emerald-300/80 hover:text-emerald-100 disabled:opacity-35"
+													class="rounded border border-emerald-300/40 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200 hover:border-emerald-300/80 hover:text-emerald-100 disabled:opacity-35"
 													:disabled="
 														game.inventory.length >=
 														game.inventoryCap
@@ -1041,7 +1041,7 @@ function confirmUseItem(index: number) {
 												</button>
 												<button
 													type="button"
-													class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/45 hover:border-rose-300/50 hover:text-rose-200"
+													class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/45 hover:border-rose-300/50 hover:text-rose-200"
 													title="放弃这个物品"
 													@click.stop="
 														game.discardPendingItem(
@@ -1053,7 +1053,7 @@ function confirmUseItem(index: number) {
 											</span>
 										</div>
 										<p
-											class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/35">
+											class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/35">
 											{{ item.text }}
 										</p>
 									</li>
@@ -1098,7 +1098,7 @@ function confirmUseItem(index: number) {
 									game.cleanupQuota > 1
 								"
 								type="button"
-								class="mt-1.5 rounded border border-white/20 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/40 hover:text-white/90"
+								class="mt-1.5 rounded border border-white/20 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/40 hover:text-white/90"
 								@click="game.endCleanupEarly()">
 								结束清理
 							</button>
@@ -1124,7 +1124,7 @@ function confirmUseItem(index: number) {
 											class="min-w-0 truncate text-[calc(14px*var(--ui-fs))] text-white/75">
 											{{ entry.text || "即时奖励" }}
 											<span
-												class="text-[calc(12.5px*var(--ui-fs))] text-white/35">
+												class="text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 												来自 {{ entry.source }}
 											</span>
 										</span>
@@ -1132,7 +1132,7 @@ function confirmUseItem(index: number) {
 											class="flex shrink-0 items-center gap-1">
 											<button
 												type="button"
-												class="rounded border border-emerald-300/40 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-200 hover:border-emerald-300/80 hover:text-emerald-100"
+												class="rounded border border-emerald-300/40 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200 hover:border-emerald-300/80 hover:text-emerald-100"
 												@click.stop="
 													game.takeInstant(entry.uid)
 												">
@@ -1140,7 +1140,7 @@ function confirmUseItem(index: number) {
 											</button>
 											<button
 												type="button"
-												class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/45 hover:border-fuchsia-300/60 hover:text-fuchsia-200"
+												class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/45 hover:border-fuchsia-300/60 hover:text-fuchsia-200"
 												@click.stop="
 													game.ignoreInstant(
 														entry.uid,
@@ -1157,7 +1157,7 @@ function confirmUseItem(index: number) {
 						<!-- 三个牌堆 -->
 						<div class="flex items-center gap-2">
 							<p
-								class="text-[calc(13.5px*var(--ui-fs))] tracking-wide text-white/30">
+								class="text-[calc(13.5px*var(--ui-small-fs))] tracking-wide text-white/30">
 								冲突牌堆，共 {{ pileTotal }} 张
 								<span
 									v-if="
@@ -1171,7 +1171,7 @@ function confirmUseItem(index: number) {
 							<button
 								v-if="canFoldPiles"
 								type="button"
-								class="ml-auto shrink-0 rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/45 transition-colors hover:border-white/35 hover:text-white/80"
+								class="ml-auto shrink-0 rounded border border-white/15 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-white/35 hover:text-white/80"
 								@click="pilesOpen = !pilesOpen">
 								{{ pilesOpen ? "折叠牌堆 ▴" : "展开牌堆 ▾" }}
 							</button>
@@ -1185,7 +1185,7 @@ function confirmUseItem(index: number) {
 								v-for="(top, index) in game.pileTops"
 								:key="index"
 								type="button"
-								class="flex min-w-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-left text-[calc(13.5px*var(--ui-fs))] transition-colors"
+								class="flex min-w-0 items-center gap-1 rounded-lg border px-1.5 py-1 text-left text-[calc(13.5px*var(--ui-small-fs))] transition-colors"
 								:class="
 									pileEnabled(index)
 										? 'border-amber-300/50 bg-amber-300/[0.08] hover:bg-amber-300/[0.14]'
@@ -1224,7 +1224,7 @@ function confirmUseItem(index: number) {
 								:key="index"
 								class="flex flex-col gap-1">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-white/35">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-white/35">
 									牌堆 {{ index + 1 }} ·
 									{{ game.piles[index]?.length ?? 0 }} 张
 								</p>
@@ -1244,12 +1244,12 @@ function confirmUseItem(index: number) {
 										class="block w-full rounded border border-white/10" />
 									<ZoomBadge @zoom="zoom = enemyImage(top.no)" />
 									<p
-										class="mt-1.5 truncate text-[calc(13.5px*var(--ui-fs))] text-white/70">
+										class="mt-1.5 truncate text-[calc(13.5px*var(--ui-small-fs))] text-white/70">
 										{{ top.name }}
 									</p>
 									<div
 										v-if="top.forced"
-										class="mt-1.5 flex flex-wrap gap-1 text-[calc(12.5px*var(--ui-fs))]">
+										class="mt-1.5 flex flex-wrap gap-1 text-[calc(12.5px*var(--ui-small-fs))]">
 										<span
 											class="rounded bg-orange-400/20 px-1 text-orange-200">
 											强制
@@ -1258,7 +1258,7 @@ function confirmUseItem(index: number) {
 								</div>
 								<div
 									v-else
-									class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[calc(13.5px*var(--ui-fs))] text-white/25">
+									class="rounded-lg border border-dashed border-white/10 px-1.5 py-4 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/25">
 									已清空
 								</div>
 							</div>
@@ -1310,7 +1310,7 @@ function confirmUseItem(index: number) {
 										{{ card.name }}
 										<span
 											v-if="card.defeated"
-											class="text-[calc(13px*var(--ui-fs))] text-white/40">
+											class="text-[calc(13px*var(--ui-small-fs))] text-white/40">
 											已击败
 										</span>
 									</p>
@@ -1327,7 +1327,7 @@ function confirmUseItem(index: number) {
 											?.minColorsToDefeat ||
 										ENEMY_RULES[card.no]?.applyCapPerTarget
 									"
-									class="mt-2 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-fs))]">
+									class="mt-2 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-small-fs))]">
 									<span
 										v-if="card.isMinion"
 										class="rounded bg-white/10 px-1 py-px text-white/40">
@@ -1374,12 +1374,12 @@ function confirmUseItem(index: number) {
 								</div>
 								<p
 									v-if="card.item"
-									class="mt-0.5 truncate text-[calc(12.5px*var(--ui-fs))] leading-5 text-emerald-200/60">
+									class="mt-0.5 truncate text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-emerald-200/60">
 									⭐ {{ card.item.name }}
 								</p>
 								<p
 									v-if="card.colors.length"
-									class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+									class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 									已应用：{{ colorLabels(card.colors) }}
 								</p>
 							</div>
@@ -1438,7 +1438,7 @@ function confirmUseItem(index: number) {
 													task.status === 'todo' &&
 													task.goal
 												"
-												class="shrink-0 rounded bg-sky-400/15 px-1 text-[calc(12.5px*var(--ui-fs))] text-sky-200">
+												class="shrink-0 rounded bg-sky-400/15 px-1 text-[calc(12.5px*var(--ui-small-fs))] text-sky-200">
 												{{
 													game.taskProgressText(task)
 												}}
@@ -1447,7 +1447,7 @@ function confirmUseItem(index: number) {
 												v-else-if="
 													task.status !== 'todo'
 												"
-												class="shrink-0 text-[calc(12.5px*var(--ui-fs))] text-white/35">
+												class="shrink-0 text-[calc(12.5px*var(--ui-small-fs))] text-white/35">
 												{{
 													task.status === "done"
 														? "已完成"
@@ -1456,12 +1456,12 @@ function confirmUseItem(index: number) {
 											</span>
 										</div>
 										<p
-											class="mt-0.5 text-[calc(13px*var(--ui-fs))] leading-5 text-white/45">
+											class="mt-0.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/45">
 											{{ task.text }}
 										</p>
 										<p
 											v-if="task.quote"
-											class="mt-0.5 border-l border-white/10 pl-1.5 text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/25 italic">
+											class="mt-0.5 border-l border-white/10 pl-1.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/25 italic">
 											{{ task.quote }}
 										</p>
 										<p
@@ -1469,7 +1469,7 @@ function confirmUseItem(index: number) {
 												isCurrentTask(task) &&
 												!task.goal
 											"
-											class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/60">
+											class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-200/60">
 											这张需要你自行判定
 										</p>
 									</li>
@@ -1481,14 +1481,14 @@ function confirmUseItem(index: number) {
 											game.markedPile === null
 										">
 										<span
-											class="text-[calc(13px*var(--ui-fs))] text-white/40">
+											class="text-[calc(13px*var(--ui-small-fs))] text-white/40">
 											标记整叠为强制：
 										</span>
 										<button
 											v-for="(pile, index) in game.piles"
 											:key="`mark-${index}`"
 											type="button"
-											class="rounded border border-sky-300/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-sky-100 disabled:opacity-30"
+											class="rounded border border-sky-300/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-sky-100 disabled:opacity-30"
 											:disabled="!pile.length"
 											@click="game.markPile(index)">
 											牌堆 {{ index + 1 }}
@@ -1500,19 +1500,19 @@ function confirmUseItem(index: number) {
 											!game.currentTask.goal
 										"
 										type="button"
-										class="rounded border border-sky-300/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-sky-100"
+										class="rounded border border-sky-300/40 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-sky-100"
 										@click="game.completeTask()">
 										标记完成
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/50"
+										class="rounded border border-white/15 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/50"
 										@click="game.abandonTask()">
 										放弃当前任务
 									</button>
 								</div>
 								<p
-									class="mt-1 text-[calc(12.5px*var(--ui-fs))] text-white/30">
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 									未完成 {{ game.unfinishedTasks }} 张 →
 									终局额外激活敌人
 								</p>
@@ -1540,7 +1540,7 @@ function confirmUseItem(index: number) {
 									{{ game.boss.name }}
 								</p>
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-white/40">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-white/40">
 									力量 {{ game.boss.power }} · 承受
 									{{ game.boss.counter }} · 仆从
 									{{ game.boss.skulls }}
@@ -1560,7 +1560,7 @@ function confirmUseItem(index: number) {
 										...game.log,
 									].reverse()"
 									:key="index"
-									class="text-[calc(13.5px*var(--ui-fs))] leading-[1.6] text-white/45">
+									class="text-[calc(13.5px*var(--ui-small-fs))] leading-[1.6] text-white/45">
 									{{ line }}
 								</li>
 							</ul>

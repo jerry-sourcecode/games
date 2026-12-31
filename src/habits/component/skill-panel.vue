@@ -98,23 +98,23 @@ const levelTone = (level: 1 | 2 | 3) =>
 						: 'border-white/10 bg-white/[0.025]'
 				">
 				<div class="flex items-center gap-1.5">
-					<span class="text-[calc(13px*var(--ui-fs))] font-semibold text-white/90">
+					<span class="text-[calc(13px*var(--ui-small-fs))] font-semibold text-white/90">
 						{{ entry.name }}
 					</span>
 					<span
-						class="rounded-full border px-1.5 py-px text-[calc(10.5px*var(--ui-fs))] leading-4 font-semibold"
+						class="rounded-full border px-1.5 py-px text-[calc(10.5px*var(--ui-small-fs))] leading-4 font-semibold"
 						:class="levelTone(entry.level)">
 						{{ entry.label }}
 					</span>
 				</div>
 				<p
-					class="mt-1 text-[calc(11.5px*var(--ui-fs))] leading-[1.6] whitespace-pre-line text-white/40"
+					class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] leading-[1.6] whitespace-pre-line text-white/40"
 					:class="isOpen(entry.key) ? '' : 'line-clamp-3'">
 					{{ entry.effect }}
 				</p>
 				<button
 					type="button"
-					class="mt-1 text-[calc(11px*var(--ui-fs))] text-emerald-300/70 transition-colors hover:text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
+					class="mt-1 text-[calc(11px*var(--ui-small-fs))] text-emerald-300/70 transition-colors hover:text-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
 					@click="toggle(entry.key)">
 					{{ isOpen(entry.key) ? "收起" : "展开全文" }}
 				</button>

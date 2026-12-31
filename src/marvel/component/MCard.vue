@@ -114,15 +114,15 @@ onBeforeUnmount(() => clearHoverCard(props.cardId));
 				:class="ringClass"
 				:style="{ aspectRatio: '5 / 7' }">
 				<span
-					class="text-[calc(10px*var(--ui-fs))] tracking-[0.2em] text-rose-300/60"
+					class="text-[calc(10px*var(--ui-small-fs))] tracking-[0.2em] text-rose-300/60"
 					>ULTRON</span
 				>
 				<span
-					class="text-[calc(12px*var(--ui-fs))] leading-tight font-semibold text-rose-100"
+					class="text-[calc(12px*var(--ui-small-fs))] leading-tight font-semibold text-rose-100"
 					>无人机</span
 				>
 				<span
-					class="text-[calc(11px*var(--ui-fs))] text-rose-200/70">
+					class="text-[calc(11px*var(--ui-small-fs))] text-rose-200/70">
 					⚔ {{ card?.attack ?? 1 }} ♥ {{ card?.hp ?? 1 }}
 				</span>
 			</div>

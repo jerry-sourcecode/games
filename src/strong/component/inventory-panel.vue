@@ -51,8 +51,8 @@ function onUse(item: PanelItem) {
 				class="text-white/35"
 				:class="
 					compact
-						? 'text-[calc(13px*var(--ui-fs))]'
-						: 'text-[calc(13.5px*var(--ui-fs))]'
+						? 'text-[calc(13px*var(--ui-small-fs))]'
+						: 'text-[calc(13.5px*var(--ui-small-fs))]'
 				">
 				{{ count ?? items.length }}/{{ cap ?? "-" }}
 			</span>
@@ -62,8 +62,8 @@ function onUse(item: PanelItem) {
 			class="mt-1 text-white/25"
 			:class="
 				compact
-					? 'text-[calc(13px*var(--ui-fs))]'
-					: 'text-[calc(13.5px*var(--ui-fs))]'
+					? 'text-[calc(13px*var(--ui-small-fs))]'
+					: 'text-[calc(13.5px*var(--ui-small-fs))]'
 			">
 			{{ empty }}
 		</p>
@@ -83,7 +83,7 @@ function onUse(item: PanelItem) {
 						class="text-white/70"
 						:class="
 							compact
-								? 'text-[calc(13px*var(--ui-fs))]'
+								? 'text-[calc(13px*var(--ui-small-fs))]'
 								: 'text-[calc(14px*var(--ui-fs))]'
 						">
 						{{ item.name }}
@@ -92,8 +92,8 @@ function onUse(item: PanelItem) {
 							class="text-white/35"
 							:class="
 								compact
-									? 'text-[calc(12px*var(--ui-fs))]'
-									: 'text-[calc(12.5px*var(--ui-fs))]'
+									? 'text-[calc(12px*var(--ui-small-fs))]'
+									: 'text-[calc(12.5px*var(--ui-small-fs))]'
 							">
 							{{ item.tag }}
 						</span>
@@ -103,15 +103,15 @@ function onUse(item: PanelItem) {
 						class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-white/45 transition-colors hover:border-rose-300/50 hover:text-rose-200"
 						:class="
 							compact
-								? 'text-[calc(12px*var(--ui-fs))]'
-								: 'text-[calc(12.5px*var(--ui-fs))]'
+								? 'text-[calc(12px*var(--ui-small-fs))]'
+								: 'text-[calc(12.5px*var(--ui-small-fs))]'
 						"
 						title="丢弃这个物品"
 						@click.stop="emit('discard', item.key)">
 						丢弃
 					</button>
 				</div>
-				<p class="mt-0.5 text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/35">
+				<p class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/35">
 					{{ item.text }}
 				</p>
 			</li>

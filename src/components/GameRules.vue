@@ -92,7 +92,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 		<button
 			v-if="showRulesButton && !open"
 			type="button"
-			class="press fixed bottom-4 left-4 z-[55] inline-flex cursor-pointer items-center gap-2 rounded-full border border-brass-300/25 bg-ink-900/90 px-3.5 py-2 text-[calc(12.5px*var(--ui-fs))] font-medium text-brass-100/80 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur hover:border-brass-300/60 hover:text-brass-50 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+			class="press fixed bottom-4 left-4 z-[55] inline-flex cursor-pointer items-center gap-2 rounded-full border border-brass-300/25 bg-ink-900/90 px-3.5 py-2 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-brass-100/80 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur hover:border-brass-300/60 hover:text-brass-50 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
 			title="查看规则"
 			@click="show">
 			<svg
@@ -136,7 +136,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 					</div>
 					<button
 						type="button"
-						class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[calc(12px*var(--ui-fs))] text-bone/55 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[calc(12px*var(--ui-small-fs))] text-bone/55 hover:border-line-strong hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						@click="open = false">
 						关闭
 					</button>
@@ -149,7 +149,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						v-for="item in props.pdfs"
 						:key="item.id"
 						type="button"
-						class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						:class="
 							activePdf?.id === item.id
 								? 'border-brass-300 text-brass-200'
@@ -167,7 +167,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						v-for="section in list"
 						:key="section.id"
 						type="button"
-						class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 						:class="
 							activeId === section.id
 								? 'border-brass-300 text-brass-200'
@@ -185,7 +185,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 				<div
 					v-else-if="!hasPdf"
-					class="game-rules-body min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[calc(13px*var(--ui-fs))] leading-7 text-bone/60"
+					class="game-rules-body min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[calc(13px*var(--ui-small-fs))] leading-7 text-bone/60"
 					v-html="html" />
 			</div>
 		</div>
@@ -211,7 +211,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 .game-rules-body :deep(h3) {
 	margin: 1em 0 0.4em;
-	font-size: calc(13.5px * var(--ui-fs));
+	font-size: calc(13.5px * var(--ui-small-fs));
 	font-weight: 600;
 	color: rgb(242 239 231 / 0.85);
 }
@@ -255,7 +255,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 	width: 100%;
 	margin: 0.7em 0;
 	border-collapse: collapse;
-	font-size: calc(11.5px * var(--ui-fs));
+	font-size: calc(11.5px * var(--ui-small-fs));
 }
 
 .game-rules-body :deep(th),

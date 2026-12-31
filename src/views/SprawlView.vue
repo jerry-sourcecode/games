@@ -178,13 +178,13 @@ function backToSetup() {
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 						<div class="flex items-center justify-between gap-2">
-							<p class="text-[calc(12px*var(--ui-fs))] text-white/35">
+							<p class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
 								最近 {{ rows.length }} 局 · 按时间倒序
 							</p>
 							<button
 								v-if="rows.length"
 								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="record.clear()">
 								清空记录
 							</button>
@@ -196,7 +196,7 @@ function backToSetup() {
 							<li v-for="item in rows" :key="item.time" class="flex items-center gap-1">
 								<button
 									type="button"
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 									:class="
 										detailOfRecord(item)
 											? 'cursor-pointer border-white/[0.07] bg-white/[0.02] hover:border-white/25 hover:bg-white/[0.05]'
@@ -210,7 +210,7 @@ function backToSetup() {
 									"
 									@click="review = item">
 									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-fs))] font-semibold"
+										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-small-fs))] font-semibold"
 										:class="
 											item.win
 												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
@@ -233,45 +233,45 @@ function backToSetup() {
 									<span class="ml-auto flex shrink-0 items-center gap-1">
 										<span
 											v-if="item.beachName"
-											class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-sky-100">
+											class="rounded bg-sky-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-sky-100">
 											海滩
 										</span>
 										<span
 											v-if="item.czName"
-											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-amber-100">
+											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-amber-100">
 											工地
 										</span>
 										<span
 											v-if="item.monsterScore !== undefined"
-											class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-rose-100">
+											class="rounded bg-rose-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-rose-100">
 											破坏王
 										</span>
 										<span
 											v-if="item.roadworkScore !== undefined"
-											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-amber-100">
+											class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-amber-100">
 											工程
 										</span>
 										<span
 											v-if="item.poiScore !== undefined"
-											class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-yellow-100">
+											class="rounded bg-yellow-500/25 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-yellow-100">
 											名胜
 										</span>
 										<span
 											v-for="no in item.objectives"
 											:key="no"
-											class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/45 tabular-nums">
+											class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45 tabular-nums">
 											#{{ no }}
 										</span>
 										<span
 											v-if="detailOfRecord(item)"
-											class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-white/45">
+											class="rounded bg-white/[0.06] px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45">
 											复盘
 										</span>
 									</span>
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
 									:class="
 										item.replayV2
 											? 'cursor-pointer border-amber-300/35 bg-amber-300/[0.10] text-amber-200/80 hover:bg-amber-300/20'
@@ -284,7 +284,7 @@ function backToSetup() {
 								</button>
 								<button
 									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 									title="删除回放或这条记录"
 									@click="onDelete(item)">
 									删除
@@ -294,7 +294,7 @@ function backToSetup() {
 
 						<p
 							v-else
-							class="py-7 text-center text-[calc(12.5px*var(--ui-fs))] text-white/25">
+							class="py-7 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 							还没有对局记录，建完一座城市会出现在这里。
 						</p>
 					</div>
@@ -305,7 +305,7 @@ function backToSetup() {
 					<div
 						class="rounded-3xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
 					<h2 class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">开新的一局</h2>
-					<p class="mt-1 text-[calc(12.5px*var(--ui-fs))] leading-6 text-white/40">
+					<p class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-6 text-white/40">
 						两个扩展都是可选的，可以同时开启。<template v-if="resumable">
 							在这里开始新局会覆盖上次的进度。</template>
 					</p>
@@ -319,7 +319,7 @@ function backToSetup() {
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									继续上次进度
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] text-white/35">
 									接着打没拼完的那座城市
 								</span>
 							</span>
@@ -342,14 +342,14 @@ function backToSetup() {
 							@click="pickBeach = !pickBeach">
 							<span
 								v-if="pickBeach"
-								class="absolute top-0 right-0 rounded-bl-xl bg-sky-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#04120c]">
+								class="absolute top-0 right-0 rounded-bl-xl bg-sky-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#04120c]">
 								已选
 							</span>
 							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									海滩扩展
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 									+3 张海滩卡、+1 条海滩计分条件；水岸线会封死城市向外的去路
 								</span>
 							</span>
@@ -367,14 +367,14 @@ function backToSetup() {
 							@click="pickCz = !pickCz">
 							<span
 								v-if="pickCz"
-								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#1a1204]">
 								已选
 							</span>
 							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									施工区域
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 									+3 张工地卡与 1 张任务卡；每个没盖掉的工地都会扣分
 								</span>
 							</span>
@@ -392,14 +392,14 @@ function backToSetup() {
 							@click="pickMonster = !pickMonster">
 							<span
 								v-if="pickMonster"
-								class="absolute top-0 right-0 rounded-bl-xl bg-rose-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a0407]">
+								class="absolute top-0 right-0 rounded-bl-xl bg-rose-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#1a0407]">
 								已选
 							</span>
 							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									破坏王
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 									+1 张破坏王洗进牌库；抽到必须立刻盖住上一张牌，之后不可再被覆盖
 								</span>
 							</span>
@@ -417,14 +417,14 @@ function backToSetup() {
 							@click="pickRoadwork = !pickRoadwork">
 							<span
 								v-if="pickRoadwork"
-								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								class="absolute top-0 right-0 rounded-bl-xl bg-amber-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#1a1204]">
 								已选
 							</span>
 							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									道路工程
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 									开局发 1 张工程订单；所有道路都接上才能打出，不打完扣 1~3 分
 								</span>
 							</span>
@@ -442,14 +442,14 @@ function backToSetup() {
 							@click="pickPoi = !pickPoi">
 							<span
 								v-if="pickPoi"
-								class="absolute top-0 right-0 rounded-bl-xl bg-yellow-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-fs))] font-semibold text-[#1a1204]">
+								class="absolute top-0 right-0 rounded-bl-xl bg-yellow-400 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#1a1204]">
 								已选
 							</span>
 							<span class="block min-w-0 pr-10">
 								<span class="block text-[calc(14px*var(--ui-fs))] font-medium text-white/85">
 									名胜
 								</span>
-								<span class="mt-0.5 block text-[calc(12px*var(--ui-fs))] leading-5 text-white/35">
+								<span class="mt-0.5 block text-[calc(12px*var(--ui-small-fs))] leading-5 text-white/35">
 									用名胜卡取代起始卡；金边街区周围每有一张同型卡 +1（最多 +8）
 								</span>
 							</span>
@@ -457,7 +457,7 @@ function backToSetup() {
 					</div>
 
 					<div class="mt-4 flex items-center justify-between gap-2">
-						<span class="text-[calc(12px*var(--ui-fs))] text-white/30 tabular-nums">
+						<span class="text-[calc(12px*var(--ui-small-fs))] text-white/30 tabular-nums">
 							{{
 								15 +
 								(pickBeach ? 3 : 0) +
@@ -470,13 +470,13 @@ function backToSetup() {
 						<div class="flex items-center gap-2">
 							<button
 								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 hover:text-white"
+								class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 hover:text-white"
 								@click="setupOpen = false">
 								返回游戏主页
 							</button>
 							<button
 								type="button"
-								class="rounded-full bg-emerald-400 px-4 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
+								class="rounded-full bg-emerald-400 px-4 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#04120c] transition-transform hover:-translate-y-0.5"
 								@click="startNew">
 								开始游戏
 							</button>
@@ -531,13 +531,13 @@ function backToSetup() {
 					<div class="flex items-baseline justify-between gap-3">
 						<div class="min-w-0">
 							<h2 class="text-[calc(16px*var(--ui-fs))] font-semibold text-white">本局复盘</h2>
-							<p class="mt-1 text-[calc(12px*var(--ui-fs))] text-white/35">
+							<p class="mt-1 text-[calc(12px*var(--ui-small-fs))] text-white/35">
 								{{ formatTime(review.time) }} · {{ review.cards }}
 								张卡
 							</p>
 						</div>
 						<span
-							class="shrink-0 rounded-full px-2.5 py-1 text-[calc(12px*var(--ui-fs))] font-semibold"
+							class="shrink-0 rounded-full px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] font-semibold"
 							:class="
 								review.win
 									? 'bg-emerald-400/15 text-emerald-200'
@@ -552,7 +552,7 @@ function backToSetup() {
 						<SprawlScoreDetail
 							v-if="reviewDetail"
 							:detail="reviewDetail" />
-						<p v-else class="py-3 text-center text-[calc(12px*var(--ui-fs))] text-white/30">
+						<p v-else class="py-3 text-center text-[calc(12px*var(--ui-small-fs))] text-white/30">
 							这条记录产生于旧版本，没有保存分数明细。
 						</p>
 					</div>
@@ -560,7 +560,7 @@ function backToSetup() {
 					<div class="mt-4 flex justify-end">
 						<button
 							type="button"
-							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 hover:text-white"
+							class="rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 hover:text-white"
 							@click="review = null">
 							关闭
 						</button>

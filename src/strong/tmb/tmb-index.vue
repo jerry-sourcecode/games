@@ -458,7 +458,7 @@ onUnmounted(() => {
 								class="block w-full" />
 							<ZoomBadge @zoom="zoom = bossArt(boss.no)" />
 							<span
-								class="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-amber-200/90 hover:bg-black/85"
+								class="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-200/90 hover:bg-black/85"
 								@click.stop="toggleBossFace(boss.no)">
 								{{
 									bossFace(boss.no) === "a"
@@ -473,7 +473,7 @@ onUnmounted(() => {
 								{{ boss.name }}
 							</p>
 							<p
-								class="text-[calc(13px*var(--ui-fs))] text-white/45">
+								class="text-[calc(13px*var(--ui-small-fs))] text-white/45">
 								生命 {{ boss.life }} / 攻击 {{ boss.damage }} ·
 								{{ boss.type }}
 							</p>
@@ -490,7 +490,7 @@ onUnmounted(() => {
 							有一局未完成的存档
 						</p>
 						<p
-							class="mt-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/45">
+							class="mt-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/45">
 							{{ game.savedInfo.hero }} · 第
 							{{ game.savedInfo.day }} 天
 							{{ formatDateTime(game.savedInfo.at) }}
@@ -530,7 +530,7 @@ onUnmounted(() => {
 							show-tooltip />
 					</div>
 					<p
-						class="mt-1 text-[calc(13px*var(--ui-fs))] text-white/45">
+						class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-white/45">
 						等级 {{ pickLevel }}「{{ LEVEL_NAMES[pickLevel - 1] }}」
 						· 等级越高，遭遇堆里保留的独裁者遭遇越多
 					</p>
@@ -542,7 +542,7 @@ onUnmounted(() => {
 					@click="start">
 					开始游戏
 				</button>
-				<p class="mt-2 text-[calc(13.5px*var(--ui-fs))] text-white/30">
+				<p class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 					<button
 						type="button"
 						class="underline decoration-white/20 underline-offset-2 hover:text-white/60"
@@ -558,7 +558,7 @@ onUnmounted(() => {
 					class="flex flex-wrap items-center gap-2 text-[calc(14.5px*var(--ui-fs))] text-white/50">
 					<span class="text-rose-200">第 {{ game.day }} 天</span>
 					<span
-						class="rounded bg-white/10 px-1.5 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/55"
+						class="rounded bg-white/10 px-1.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/55"
 						:title="`难度等级 ${game.level}：${LEVEL_NAMES[game.level - 1]}`">
 						等级 {{ game.level }}
 					</span>
@@ -612,7 +612,7 @@ onUnmounted(() => {
 						</button>
 						<span
 							v-if="!replayMode"
-							class="text-[calc(13.5px*var(--ui-fs))] text-white/25"
+							class="text-[calc(13.5px*var(--ui-small-fs))] text-white/25"
 							>已自动存档</span
 						>
 						<button
@@ -655,7 +655,7 @@ onUnmounted(() => {
 									备用计划
 								</p>
 								<span
-									class="text-[calc(13px*var(--ui-fs))] text-white/35">
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
 									{{ game.backupCharged }}/{{
 										game.backup.length
 									}}
@@ -666,7 +666,7 @@ onUnmounted(() => {
 									v-for="(slot, index) in game.backup"
 									:key="index"
 									type="button"
-									class="grid h-9 w-9 place-items-center rounded border text-[calc(13px*var(--ui-fs))] font-bold"
+									class="grid h-9 w-9 place-items-center rounded border text-[calc(13px*var(--ui-small-fs))] font-bold"
 									:class="
 										slot.dice.length
 											? 'border-fuchsia-300/70 ring-1 ring-fuchsia-300/40'
@@ -693,7 +693,7 @@ onUnmounted(() => {
 								<button
 									v-if="game.hero.no !== 3"
 									type="button"
-									class="rounded border border-fuchsia-300/40 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-fuchsia-100 disabled:opacity-35"
+									class="rounded border border-fuchsia-300/40 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-fuchsia-100 disabled:opacity-35"
 									:disabled="
 										!game.backupCharged ||
 										!!game.pendingBackupSlot
@@ -704,7 +704,7 @@ onUnmounted(() => {
 								</button>
 								<button
 									type="button"
-									class="rounded border border-amber-300/50 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-amber-100 disabled:opacity-35"
+									class="rounded border border-amber-300/50 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-amber-100 disabled:opacity-35"
 									:disabled="!game.canFlip"
 									@click="game.flipHero()">
 									翻至强化天赋
@@ -715,7 +715,7 @@ onUnmounted(() => {
 								v-if="game.pendingBackupSlot"
 								class="mt-1.5 rounded border border-fuchsia-300/40 bg-fuchsia-400/[0.08] p-1.5">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] text-fuchsia-100/80">
+									class="text-[calc(12.5px*var(--ui-small-fs))] text-fuchsia-100/80">
 									E
 									细胞：选一个骰槽消耗（决定把哪种颜色的普通命中改成暴击）
 								</p>
@@ -724,7 +724,7 @@ onUnmounted(() => {
 										v-for="entry in game.chargedSlots"
 										:key="entry.index"
 										type="button"
-										class="grid h-7 w-7 place-items-center rounded border border-white/25 text-[calc(12.5px*var(--ui-fs))]"
+										class="grid h-7 w-7 place-items-center rounded border border-white/25 text-[calc(12.5px*var(--ui-small-fs))]"
 										:style="{
 											backgroundColor: entry.slot.color
 												? DIE_META[entry.slot.color].bg
@@ -750,7 +750,7 @@ onUnmounted(() => {
 								v-if="game.pendingBackupSword"
 								class="mt-1.5 rounded border border-fuchsia-300/40 bg-fuchsia-400/[0.08] p-1.5">
 								<p
-									class="text-[calc(12.5px*var(--ui-fs))] text-fuchsia-100/80">
+									class="text-[calc(12.5px*var(--ui-small-fs))] text-fuchsia-100/80">
 									长剑：选一颗从已击败敌人身上收回的骰子
 								</p>
 								<div class="mt-1 flex flex-wrap gap-1">
@@ -758,7 +758,7 @@ onUnmounted(() => {
 										v-for="entry in game.swordDice"
 										:key="entry.dieId"
 										type="button"
-										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 hover:border-fuchsia-300/60 hover:text-white"
+										class="rounded border border-white/20 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70 hover:border-fuchsia-300/60 hover:text-white"
 										@click="game.useSword(entry.dieId)">
 										{{ DIE_META[entry.color].label }} ·
 										{{ entry.cardName }}
@@ -887,7 +887,7 @@ onUnmounted(() => {
 								v-if="game.pendingIgnoreTarget"
 								class="rounded-lg border border-fuchsia-400/30 bg-fuchsia-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-fuchsia-100/80">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-fuchsia-100/80">
 									时间跳跃：消耗 1
 									颗备用计划骰，本场交战忽略某名敌人的【特殊】/【后续】
 								</p>
@@ -896,7 +896,7 @@ onUnmounted(() => {
 										v-for="card in game.ignoreTargets"
 										:key="card.uid"
 										type="button"
-										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/70 hover:border-fuchsia-300/60 hover:text-white"
+										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/70 hover:border-fuchsia-300/60 hover:text-white"
 										:title="card.effect ?? ''"
 										@click="
 											game.chooseIgnoreEffect(card.uid)
@@ -905,7 +905,7 @@ onUnmounted(() => {
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/45"
+										class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45"
 										@click="game.skipIgnoreEffect()">
 										不使用
 									</button>
@@ -917,7 +917,7 @@ onUnmounted(() => {
 								v-if="game.pendingRewards.length"
 								class="rounded-lg border border-emerald-400/30 bg-emerald-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-emerald-100/80">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-emerald-100/80">
 									来自
 									{{
 										game.pendingRewards
@@ -933,12 +933,12 @@ onUnmounted(() => {
 									<div
 										class="flex items-start justify-between gap-1">
 										<p
-											class="text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/55">
+											class="text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/55">
 											{{ reward.text }}
 										</p>
 										<button
 											type="button"
-											class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[calc(12px*var(--ui-fs))] text-white/40 hover:border-rose-300/50 hover:text-rose-200"
+											class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-white/40 hover:border-rose-300/50 hover:text-rose-200"
 											@click="
 												game.dropReward(reward.uid)
 											">
@@ -952,7 +952,7 @@ onUnmounted(() => {
 										class="mt-1 flex flex-wrap gap-1.5">
 										<button
 											type="button"
-											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#04120c]"
 											@click="
 												game.gainRewardInstant(
 													reward.uid,
@@ -962,7 +962,7 @@ onUnmounted(() => {
 										</button>
 										<button
 											type="button"
-											class="rounded border border-amber-300/50 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] text-amber-100"
+											class="rounded border border-amber-300/50 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-amber-100"
 											@click="
 												game.steamRobot(reward.uid)
 											">
@@ -974,7 +974,7 @@ onUnmounted(() => {
 										class="mt-1 flex flex-wrap gap-1.5">
 										<button
 											type="button"
-											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#04120c]"
 											@click="
 												game.gainRewardInstant(
 													reward.uid,
@@ -984,7 +984,7 @@ onUnmounted(() => {
 										</button>
 										<button
 											type="button"
-											class="rounded border border-amber-300/50 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] text-amber-100"
+											class="rounded border border-amber-300/50 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-amber-100"
 											@click="
 												game.keepRewardAsItem(
 													reward.uid,
@@ -1000,7 +1000,7 @@ onUnmounted(() => {
 											v-for="option in reward.options"
 											:key="option.key"
 											type="button"
-											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+											class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#04120c]"
 											@click="
 												game.gainRewardStat(
 													reward.uid,
@@ -1021,7 +1021,7 @@ onUnmounted(() => {
 										class="mt-1 flex flex-wrap gap-1.5">
 										<button
 											type="button"
-											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
+											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
 											@click="
 												game.scoutReward(
 													reward.uid,
@@ -1032,7 +1032,7 @@ onUnmounted(() => {
 										</button>
 										<button
 											type="button"
-											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
+											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
 											@click="
 												game.scoutReward(
 													reward.uid,
@@ -1043,7 +1043,7 @@ onUnmounted(() => {
 										</button>
 										<button
 											type="button"
-											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
+											class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/70 hover:border-emerald-300/60 hover:text-white"
 											@click="
 												game.scoutReward(
 													reward.uid,
@@ -1065,7 +1065,7 @@ onUnmounted(() => {
 												)"
 												:key="die.id"
 												type="button"
-												class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-fs))]"
+												class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-small-fs))]"
 												:class="
 													(
 														rewardSel[reward.uid] ??
@@ -1091,7 +1091,7 @@ onUnmounted(() => {
 												v-if="
 													!rewardDice(reward).length
 												"
-												class="text-[calc(12.5px*var(--ui-fs))] text-white/25">
+												class="text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 												{{
 													reward.from === "abolished"
 														? "没有已废除的骰子"
@@ -1101,7 +1101,7 @@ onUnmounted(() => {
 										</div>
 										<button
 											type="button"
-											class="mt-1 rounded bg-emerald-400 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] font-semibold text-[#04120c] disabled:opacity-35"
+											class="mt-1 rounded bg-emerald-400 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] font-semibold text-[#04120c] disabled:opacity-35"
 											:disabled="
 												!(rewardSel[reward.uid] ?? [])
 													.length
@@ -1123,7 +1123,7 @@ onUnmounted(() => {
 								v-if="game.pendingSwap"
 								class="rounded-lg border border-violet-400/40 bg-violet-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-violet-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-violet-100/85">
 									{{ game.enhanced ? "索取" : "抓取" }}：选择
 									1 名敌人与对应牌堆顶部互换（可以不换）
 								</p>
@@ -1132,13 +1132,13 @@ onUnmounted(() => {
 										v-for="card in game.swapCandidates"
 										:key="card.uid"
 										type="button"
-										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/75 hover:border-violet-300/60 hover:text-white"
+										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/75 hover:border-violet-300/60 hover:text-white"
 										@click="game.swapWithPile(card.uid)">
 										{{ card.name }}（{{ card.pt }}Pt）
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/45"
+										class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45"
 										@click="game.skipSwap()">
 										不互换
 									</button>
@@ -1150,7 +1150,7 @@ onUnmounted(() => {
 								v-if="game.oxidizerPicks > 0"
 								class="rounded-lg border border-sky-400/40 bg-sky-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-sky-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-sky-100/85">
 									氧化：选择
 									{{ game.oxidizerPicks }} 项技能（已选
 									{{ game.oxidizerSkills.length }}）
@@ -1160,7 +1160,7 @@ onUnmounted(() => {
 										v-for="skill in game.OXIDIZER_SKILLS"
 										:key="skill.key"
 										type="button"
-										class="rounded border px-2 py-1 text-left text-[calc(13px*var(--ui-fs))] transition-colors"
+										class="rounded border px-2 py-1 text-left text-[calc(13px*var(--ui-small-fs))] transition-colors"
 										:class="
 											game.oxidizerSkills.includes(
 												skill.key,
@@ -1191,7 +1191,7 @@ onUnmounted(() => {
 								v-if="game.pendingItemTarget"
 								class="rounded-lg border border-emerald-300/40 bg-emerald-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-emerald-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-emerald-100/85">
 									<template
 										v-if="
 											game.pendingItemTarget.kind ===
@@ -1255,7 +1255,7 @@ onUnmounted(() => {
 										v-for="card in game.pendingItemCards"
 										:key="card.uid"
 										type="button"
-										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/75 hover:border-emerald-300/60 hover:text-white"
+										class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/75 hover:border-emerald-300/60 hover:text-white"
 										@click="
 											game.resolveItemTarget(card.uid)
 										">
@@ -1278,7 +1278,7 @@ onUnmounted(() => {
 										]"
 										:key="color"
 										type="button"
-										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-fs))]"
+										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-small-fs))]"
 										:style="{
 											backgroundColor:
 												DIE_META[color as DieColor].bg,
@@ -1301,7 +1301,7 @@ onUnmounted(() => {
 										v-for="option in game.transferOptions"
 										:key="`${option.sourceUid}-${option.victimUid}`"
 										type="button"
-										class="rounded border border-white/20 px-2 py-0.5 text-left text-[calc(13px*var(--ui-fs))] text-white/75 hover:border-emerald-300/60 hover:text-white"
+										class="rounded border border-white/20 px-2 py-0.5 text-left text-[calc(13px*var(--ui-small-fs))] text-white/75 hover:border-emerald-300/60 hover:text-white"
 										@click="
 											game.resolveTransfer(
 												option.sourceUid,
@@ -1315,7 +1315,7 @@ onUnmounted(() => {
 									</button>
 									<span
 										v-if="!game.transferOptions.length"
-										class="text-[calc(12.5px*var(--ui-fs))] text-white/25">
+										class="text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 										没有符合条件的组合（需要一名敌人身上的已应用伤害足以击败另一名）
 									</span>
 								</div>
@@ -1324,7 +1324,7 @@ onUnmounted(() => {
 										v-for="die in game.itemBackupDice"
 										:key="die.id"
 										type="button"
-										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-fs))]"
+										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-small-fs))]"
 										:style="{
 											backgroundColor:
 												DIE_META[die.color].bg,
@@ -1334,13 +1334,13 @@ onUnmounted(() => {
 									</button>
 									<span
 										v-if="!game.itemBackupDice.length"
-										class="text-[calc(12.5px*var(--ui-fs))] text-white/25">
+										class="text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
 										没有可用的骰子
 									</span>
 								</div>
 								<button
 									type="button"
-									class="mt-1.5 rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/45"
+									class="mt-1.5 rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45"
 									@click="game.cancelItemTarget()">
 									取消
 								</button>
@@ -1351,26 +1351,26 @@ onUnmounted(() => {
 								v-if="hpLossTop"
 								class="rounded-lg border border-sky-300/40 bg-sky-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-sky-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-sky-100/85">
 									小型盔甲 · {{ hpLossTop.reason }}：还要减少
 									{{ hpLossTop.amount }} 点【生命】
 								</p>
 								<div class="mt-1 flex flex-wrap gap-1.5">
 									<button
 										type="button"
-										class="rounded bg-sky-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#02121c]"
+										class="rounded bg-sky-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#02121c]"
 										@click="game.payHpLoss('hp')">
 										-1【生命】
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75 hover:border-sky-300/60 hover:text-white"
+										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75 hover:border-sky-300/60 hover:text-white"
 										@click="game.payHpLoss('strategy')">
 										-1【策略】
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75 hover:border-sky-300/60 hover:text-white"
+										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75 hover:border-sky-300/60 hover:text-white"
 										@click="game.payHpLoss('recover')">
 										-1【恢复】
 									</button>
@@ -1382,13 +1382,13 @@ onUnmounted(() => {
 								v-if="game.followupOffered"
 								class="flex flex-wrap items-center gap-1.5 rounded-lg border border-amber-300/40 bg-amber-400/[0.08] p-2">
 								<span
-									class="text-[calc(13.5px*var(--ui-fs))] text-amber-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-amber-100/85">
 									后续效果环节：可先打出「海藻飘带」忽略 1
 									名敌人的【后续】
 								</span>
 								<button
 									type="button"
-									class="rounded bg-amber-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1a1200]"
+									class="rounded bg-amber-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#1a1200]"
 									@click="game.skipFollowupItem()">
 									不用物品，继续
 								</button>
@@ -1399,7 +1399,7 @@ onUnmounted(() => {
 								v-if="game.xindeCandidates.length"
 								class="rounded-lg border border-rose-300/40 bg-rose-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-rose-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-rose-100/85">
 									辛德：选择 1 颗骰子把数值 -1，换取任意属性
 									+1
 								</p>
@@ -1408,7 +1408,7 @@ onUnmounted(() => {
 										v-for="die in game.xindeCandidates"
 										:key="die.id"
 										type="button"
-										class="rounded border px-2 py-0.5 text-[calc(13px*var(--ui-fs))]"
+										class="rounded border px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))]"
 										:class="
 											game.xindeDie === die.id
 												? 'border-rose-300 text-white'
@@ -1424,19 +1424,19 @@ onUnmounted(() => {
 									class="mt-1 flex flex-wrap gap-1.5">
 									<button
 										type="button"
-										class="rounded bg-rose-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#1c0208]"
+										class="rounded bg-rose-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#1c0208]"
 										@click="game.xindeGain('hp')">
 										+1【生命】
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 										@click="game.xindeGain('strategy')">
 										+1【策略】
 									</button>
 									<button
 										type="button"
-										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] text-white/75"
+										class="rounded border border-white/25 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] text-white/75"
 										@click="game.xindeGain('recover')">
 										+1【恢复】
 									</button>
@@ -1448,7 +1448,7 @@ onUnmounted(() => {
 								v-if="game.staffColors.length"
 								class="rounded-lg border border-cyan-300/40 bg-cyan-400/[0.08] p-2">
 								<p
-									class="text-[calc(13.5px*var(--ui-fs))] text-cyan-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-cyan-100/85">
 									闪电手杖：消耗骰池 1
 									颗骰子，把该颜色所有未命中改为【普通命中】
 								</p>
@@ -1457,7 +1457,7 @@ onUnmounted(() => {
 										v-for="color in game.staffColors"
 										:key="color"
 										type="button"
-										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-fs))] text-black/80"
+										class="grid h-7 w-7 place-items-center rounded border border-white/20 text-[calc(12.5px*var(--ui-small-fs))] text-black/80"
 										:style="{
 											backgroundColor: DIE_META[color].bg,
 										}"
@@ -1472,24 +1472,24 @@ onUnmounted(() => {
 								v-if="game.pendingFreeScout"
 								class="flex flex-wrap items-center gap-1.5 rounded-lg border border-lime-300/40 bg-lime-400/[0.08] p-2">
 								<span
-									class="text-[calc(13.5px*var(--ui-fs))] text-lime-100/85">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-lime-100/85">
 									山寨乌木制品：选择要侦查的牌堆
 								</span>
 								<button
 									type="button"
-									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#101a02]"
+									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#101a02]"
 									@click="game.freeScout('one')">
 									1Pt
 								</button>
 								<button
 									type="button"
-									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#101a02]"
+									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#101a02]"
 									@click="game.freeScout('five')">
 									5Pt
 								</button>
 								<button
 									type="button"
-									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#101a02]"
+									class="rounded bg-lime-400 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#101a02]"
 									@click="game.freeScout('encounter')">
 									遭遇
 								</button>
@@ -1500,7 +1500,7 @@ onUnmounted(() => {
 								v-if="game.pendingShadow"
 								class="flex flex-wrap items-center gap-1.5 rounded-lg border border-fuchsia-400/30 bg-fuchsia-400/[0.08] p-2">
 								<span
-									class="text-[calc(13.5px*var(--ui-fs))] text-fuchsia-100/80">
+									class="text-[calc(13.5px*var(--ui-small-fs))] text-fuchsia-100/80">
 									影袭者：
 								</span>
 								<button
@@ -1542,13 +1542,13 @@ onUnmounted(() => {
 										}"
 										@click="game.recoverPick(die.id)">
 										<span
-											class="text-[calc(13px*var(--ui-fs))] text-white/80">
+											class="text-[calc(13px*var(--ui-small-fs))] text-white/80">
 											{{ DIE_META[die.color].label }}
 										</span>
 									</button>
 									<span
 										v-if="!game.spent.length"
-										class="text-[calc(13.5px*var(--ui-fs))] text-white/25">
+										class="text-[calc(13.5px*var(--ui-small-fs))] text-white/25">
 										消耗区没有骰子
 									</span>
 								</div>
@@ -1653,7 +1653,7 @@ onUnmounted(() => {
 								v-if="game.pendingDart"
 								class="rounded-lg border border-amber-400/30 bg-amber-400/[0.07] p-2">
 								<p
-									class="text-[calc(13px*var(--ui-fs))] leading-6 text-white/50">
+									class="text-[calc(13px*var(--ui-small-fs))] leading-6 text-white/50">
 									投掷「任意数量」的骰子，总和要大于
 									{{ 6 - game.strategyRate }}（= 6
 									-【策略】）。 成功 +1【策略】，失败
@@ -1694,7 +1694,7 @@ onUnmounted(() => {
 											＋
 										</button>
 										<span
-											class="text-[calc(13px*var(--ui-fs))] text-white/30">
+											class="text-[calc(13px*var(--ui-small-fs))] text-white/30">
 											/ 骰池 {{ game.pool.length }}
 										</span>
 									</div>
@@ -1851,13 +1851,13 @@ onUnmounted(() => {
 							<div class="mt-1.5 flex flex-wrap gap-1.5">
 								<button
 									type="button"
-									class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/60 hover:border-white/40 hover:text-white/90"
+									class="rounded border border-white/20 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/60 hover:border-white/40 hover:text-white/90"
 									@click="game.autoDrawRest()">
 									自动补齐
 								</button>
 								<button
 									type="button"
-									class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-fs))] text-white/45"
+									class="rounded border border-white/15 px-2 py-0.5 text-[calc(13px*var(--ui-small-fs))] text-white/45"
 									@click="game.cancelDraw()">
 									取消
 								</button>
@@ -1980,7 +1980,7 @@ onUnmounted(() => {
 									</span>
 								</div>
 								<div
-									class="mt-2 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-fs))]">
+									class="mt-2 flex flex-wrap items-center gap-1 text-[calc(12.5px*var(--ui-small-fs))]">
 									<span
 										class="rounded bg-white/10 px-1 text-white/45">
 										{{ card.pt }}Pt
@@ -2006,7 +2006,7 @@ onUnmounted(() => {
 							</div>
 							<p
 								v-if="!game.active.length"
-								class="text-[calc(13.5px*var(--ui-fs))] text-white/25">
+								class="text-[calc(13.5px*var(--ui-small-fs))] text-white/25">
 								激活区没有卡牌
 							</p>
 						</div>
@@ -2062,11 +2062,11 @@ onUnmounted(() => {
 												<div
 													class="flex items-center justify-between gap-1">
 													<p
-														class="text-[calc(13px*var(--ui-fs))] text-white/75">
+														class="text-[calc(13px*var(--ui-small-fs))] text-white/75">
 														{{ item.name }}
 													</p>
 													<span
-														class="text-[calc(12.5px*var(--ui-fs))]"
+														class="text-[calc(12.5px*var(--ui-small-fs))]"
 														:class="
 															item.unlocked
 																? 'text-emerald-300'
@@ -2080,7 +2080,7 @@ onUnmounted(() => {
 													</span>
 												</div>
 												<p
-													class="text-[calc(12.5px*var(--ui-fs))] leading-5 text-white/40">
+													class="text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-white/40">
 													{{ item.text }}
 												</p>
 												<div
@@ -2090,7 +2090,7 @@ onUnmounted(() => {
 													"
 													class="mt-1 flex items-center gap-1">
 													<span
-														class="text-[calc(12.5px*var(--ui-fs))] text-white/30"
+														class="text-[calc(12.5px*var(--ui-small-fs))] text-white/30"
 														>缺</span
 													>
 													<span
@@ -2145,7 +2145,7 @@ onUnmounted(() => {
 								</div>
 								<button
 									type="button"
-									class="mt-1 w-full rounded border border-white/15 bg-white/[0.04] px-2 py-1 text-[calc(13px*var(--ui-fs))] text-white/60 hover:border-rose-300/40 hover:text-white/80"
+									class="mt-1 w-full rounded border border-white/15 bg-white/[0.04] px-2 py-1 text-[calc(13px*var(--ui-small-fs))] text-white/60 hover:border-rose-300/40 hover:text-white/80"
 									@click="toggleBossFace(game.dictator.no)">
 									{{
 										bossFace(game.dictator.no) === "a"
@@ -2158,13 +2158,13 @@ onUnmounted(() => {
 									{{ game.dictator.name }}
 								</p>
 								<p
-									class="text-[calc(13px*var(--ui-fs))] text-white/45">
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/45">
 									生命 {{ game.dictator.life }} / 攻击
 									{{ game.dictator.damage }} —
 									{{ game.dictator.type }}
 								</p>
 								<p
-									class="mt-1 text-[calc(13px*var(--ui-fs))] leading-5 text-white/30">
+									class="mt-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/30">
 									最小天数 {{ game.dictator.minDays }} ·
 									已完成遭遇
 									{{ game.dictatorEncounters }}
@@ -2184,7 +2184,7 @@ onUnmounted(() => {
 										...game.log,
 									].reverse()"
 									:key="index"
-									class="text-[calc(13px*var(--ui-fs))] leading-[1.6] text-white/45">
+									class="text-[calc(13px*var(--ui-small-fs))] leading-[1.6] text-white/45">
 									{{ line }}
 								</li>
 							</ul>

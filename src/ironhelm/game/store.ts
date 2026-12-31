@@ -2331,20 +2331,18 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         if (def?.poisonIfDamageAt && taken >= def.poisonIfDamageAt) {
             gainPoison(1, "冰霜怪：寒气入体");
         }
-        // 水晶龙：单次造成 8 点或更多伤害 → 摧毁一件已穿戴的装备（自动选价值最低的）
+        // 水晶龙：单次造成 8 点或更多伤害 → 随机摧毁一件已穿戴的装备
         if (def?.destroyGearAt && taken >= def.destroyGearAt) {
             const worn = gearItems(gear.value);
             if (worn.length) {
-                const victim = worn.reduce((low, item) =>
-                    (item.cost ?? 0) <= (low.cost ?? 0) ? item : low,
-                );
+                const victim = worn[randint(0, worn.length - 1, rng)]!;
                 const slot = (["PH", "OH", "2H", "HD", "BD"] as const).find(
                     (key) => gear.value[key] === victim.id,
                 );
                 if (slot) {
                     gear.value[slot] = null;
                     pushLog(
-                        `${def.name} 的冲击摧毁了你的「${victim.name}」（自动选择价值最低的装备）`,
+                        `${def.name} 的冲击摧毁了你的「${victim.name}」（随机选择）`,
                         "bad",
                     );
                 }

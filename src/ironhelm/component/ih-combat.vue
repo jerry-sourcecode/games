@@ -178,13 +178,13 @@ const stepText = computed(() => {
                     <p class="text-[calc(17px*var(--ui-fs))] font-semibold text-white">
                         {{ props.combat.name }}
                     </p>
-                    <p class="text-[calc(12px*var(--ui-fs))] text-white/35 tabular-nums">
+                    <p class="text-[calc(12px*var(--ui-small-fs))] text-white/35 tabular-nums">
                         第 {{ props.combat.round }} 轮
                     </p>
                 </div>
 
                 <div>
-                    <div class="flex items-center justify-between text-[calc(11.5px*var(--ui-fs))] text-white/40">
+                    <div class="flex items-center justify-between text-[calc(11.5px*var(--ui-small-fs))] text-white/40">
                         <span>生命</span>
                         <span class="tabular-nums">{{ props.combat.life }} / {{ props.combat.maxLife }}</span>
                     </div>
@@ -195,7 +195,7 @@ const stepText = computed(() => {
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-1.5 text-[calc(11.5px*var(--ui-fs))]">
+                <div class="flex flex-wrap gap-1.5 text-[calc(11.5px*var(--ui-small-fs))]">
                     <span class="rounded-md bg-sky-500/12 px-2 py-0.5 text-sky-200/85">伤害 {{ props.combat.damage }}</span>
                     <span class="rounded-md bg-emerald-500/12 px-2 py-0.5 text-emerald-200/85">护甲 {{ props.combat.armor }}</span>
                     <span
@@ -214,10 +214,10 @@ const stepText = computed(() => {
                     <span
                         v-for="(die, index) in props.combat.dice"
                         :key="index"
-                        class="grid h-6 w-6 place-items-center rounded-[5px] bg-white text-[calc(12px*var(--ui-fs))] font-bold text-black tabular-nums">
+                        class="grid h-6 w-6 place-items-center rounded-[5px] bg-white text-[calc(12px*var(--ui-small-fs))] font-bold text-black tabular-nums">
                         {{ die }}
                     </span>
-                    <span class="text-[calc(12px*var(--ui-fs))] text-white/55 tabular-nums">
+                    <span class="text-[calc(12px*var(--ui-small-fs))] text-white/55 tabular-nums">
                         合计 {{ props.combat.total }}
                     </span>
                 </div>
@@ -228,7 +228,7 @@ const stepText = computed(() => {
                     <p
                         v-for="(line, index) in props.combat.lines"
                         :key="index"
-                        class="text-[calc(11px*var(--ui-fs))] leading-4 text-white/40">
+                        class="text-[calc(11px*var(--ui-small-fs))] leading-4 text-white/40">
                         {{ line }}
                     </p>
                 </div>
@@ -236,59 +236,59 @@ const stepText = computed(() => {
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-white/[0.025] px-3 py-2.5">
-            <p class="text-[calc(12px*var(--ui-fs))] text-white/45">{{ stepText }}</p>
+            <p class="text-[calc(12px*var(--ui-small-fs))] text-white/45">{{ stepText }}</p>
             <p
                 v-if="(props.tax ?? 0) > 0"
-                class="mt-1 text-[calc(11.5px*var(--ui-fs))] text-rose-300/85">
+                class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-rose-300/85">
                 巨型蜘蛛的毒牙：你的下一次攻击额外消耗 {{ props.tax }} 点能量
             </p>
 
             <div v-if="props.combat.step === 'initial'" class="mt-2 flex flex-wrap gap-2">
                 <button
                     type="button"
-                    class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     @click="emit('initial')">
                     承受初始攻击
                 </button>
 				<button
 					v-if="props.drainShield"
 					type="button"
-					class="rounded-full border border-teal-300/45 bg-teal-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-teal-100 transition-colors hover:border-teal-200/70 focus-visible:outline-none"
+					class="rounded-full border border-teal-300/45 bg-teal-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-teal-100 transition-colors hover:border-teal-200/70 focus-visible:outline-none"
 					@click="emit('drainShield')">
 					汲取之盾：完全格挡并恢复 3 点生命（每层一次）
 				</button>
 				<button
 					v-if="props.torchKill"
 					type="button"
-					class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
+					class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
 					@click="emit('torchKill')">
 					弃掉火把（或用一次油灯）直接击败它
 				</button>
                 <button
                     v-if="props.sting"
                     type="button"
-                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-100 transition-colors hover:border-amber-200/70 focus-visible:outline-none"
                     @click="emit('sting')">
                     格拉斯戈之刺：先射一箭（每层一次）
                 </button>
                 <button
                     v-if="props.lifeDrain"
                     type="button"
-                    class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
                     @click="emit('lifeDrain')">
                     生命汲取：花 2 能量，1d6 伤害并回血
                 </button>
                 <button
                     v-if="props.blessingAvoid"
                     type="button"
-                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
                     @click="emit('blessingAvoid')">
                     花 1 枚祝福避开这场战斗
                 </button>
                 <button
                     v-if="props.bribe"
                     type="button"
-                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
+                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-amber-100 transition-colors hover:border-amber-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
                     :disabled="!props.bribe.affordable"
                     @click="emit('bribe')">
                     {{ props.bribe.label }}（避免战斗并洗回牌库）
@@ -296,7 +296,7 @@ const stepText = computed(() => {
                 <button
                     v-if="props.canBlock"
                     type="button"
-                    class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+                    class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/70 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
                     @click="emit('block')">
                     格挡（1d6 试挡）
                 </button>
@@ -305,7 +305,7 @@ const stepText = computed(() => {
             <div
                 v-if="props.reroll"
                 class="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-300/[0.07] px-2.5 py-2">
-                <span class="text-[calc(12px*var(--ui-fs))] text-amber-100/85">
+                <span class="text-[calc(12px*var(--ui-small-fs))] text-amber-100/85">
                     <template v-if="props.reroll.full">
                         {{ props.reroll.reasons.join(" + ") }}：可再消耗
                         {{ props.reroll.cost ?? 1 }} 点能量重掷全部
@@ -326,48 +326,48 @@ const stepText = computed(() => {
                 <button
                     v-if="props.reroll.indices.length && !props.reroll.full"
                     type="button"
-                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     @click="emit('reroll', true, false, false, false)">
                     重掷 {{ props.reroll.indices.length }} 颗
                 </button>
                 <button
                     v-if="props.reroll.full"
                     type="button"
-                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     @click="emit('reroll', true, false, false, false)">
                     重掷全部（-{{ props.reroll.cost ?? 1 }} 能量）
                 </button>
                 <button
                     v-if="props.reroll.flip"
                     type="button"
-                    class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
                     @click="emit('reroll', true, true, false, false)">
                     翻面最低骰（1↔6，每层一次）
                 </button>
                 <button
                     v-if="props.reroll.farzad"
                     type="button"
-                    class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
                     @click="emit('reroll', true, false, true, false)">
                     法尔扎德：重掷全部（每层一次）
                 </button>
                 <button
                     v-if="props.reroll.skull"
                     type="button"
-                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
                     @click="emit('reroll', true, false, false, true)">
                     头骨：重掷全部（每层一次）
                 </button>
                 <button
                     v-if="props.reroll.lucky"
                     type="button"
-                    class="rounded-full border border-fuchsia-300/45 bg-fuchsia-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-fuchsia-100 transition-colors hover:border-fuchsia-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-fuchsia-300/45 bg-fuchsia-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-fuchsia-100 transition-colors hover:border-fuchsia-200/70 focus-visible:outline-none"
                     @click="emit('luckySelf')">
                     幸运药水：重掷全部己方骰子（弃牌）
                 </button>
                 <button
                     type="button"
-                    class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none"
+                    class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/30 hover:text-white focus-visible:outline-none"
                     @click="emit('reroll', false, false, false, false)">
                     就这样
                 </button>
@@ -383,7 +383,7 @@ const stepText = computed(() => {
                         v-for="n in 3"
                         :key="n"
                         type="button"
-                        class="rounded-full px-2.5 py-1 text-[calc(12px*var(--ui-fs))] tabular-nums transition-colors focus-visible:outline-none"
+                        class="rounded-full px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] tabular-nums transition-colors focus-visible:outline-none"
                         :class="
                             energyPick === n
                                 ? 'bg-amber-300 font-semibold text-[#14060f]'
@@ -400,7 +400,7 @@ const stepText = computed(() => {
                 <button
                     v-if="props.canFrenzy && canRollDice"
                     type="button"
-                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
                     :class="
                         frenzy
                             ? 'border-rose-400/50 bg-rose-500/15 text-rose-200'
@@ -413,7 +413,7 @@ const stepText = computed(() => {
                 <button
                     v-if="props.belt && canRollDice && energyPick > 0"
                     type="button"
-                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
                     :class="
                         useBelt
                             ? 'border-amber-300/60 bg-amber-300/15 text-amber-200'
@@ -426,7 +426,7 @@ const stepText = computed(() => {
                 <button
                     v-if="props.payLife && canRollDice && energyPick > 0"
                     type="button"
-                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
                     :class="
                         useLife
                             ? 'border-rose-400/60 bg-rose-500/15 text-rose-200'
@@ -439,7 +439,7 @@ const stepText = computed(() => {
                 <button
                     v-if="props.greedy && canRollDice && energyPick > 0"
                     type="button"
-                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
+                    class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-small-fs))] transition-colors focus-visible:outline-none"
                     :class="
                         useGreedy
                             ? 'border-amber-300/60 bg-amber-300/15 text-amber-200'
@@ -452,7 +452,7 @@ const stepText = computed(() => {
                 <button
                     v-if="canRollDice"
                     type="button"
-                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :disabled="maxEnergy < 1"
                     @click="emit('strike', Math.min(energyPick, maxEnergy), frenzy, useBelt, useLife, useGreedy)">
                     {{ props.weapon ? `用${props.weapon}攻击` : "徒手格斗：掷骰攻击" }}
@@ -461,14 +461,14 @@ const stepText = computed(() => {
 				<button
 					v-if="props.rageFist"
 					type="button"
-					class="rounded-full border border-orange-300/45 bg-orange-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-orange-100 transition-colors hover:border-orange-200/70 focus-visible:outline-none"
+					class="rounded-full border border-orange-300/45 bg-orange-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-orange-100 transition-colors hover:border-orange-200/70 focus-visible:outline-none"
 					@click="emit('rageFist')">
 					狂怒拳：消耗 1 点能量打出 3 点伤害（每层一次）
 				</button>
 
 				<button
 					type="button"
-					class="rounded-full px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					class="rounded-full px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :class="
                         canRollDice
                             ? 'border border-white/12 bg-white/5 text-white/55 hover:border-white/25 hover:text-white'
@@ -481,7 +481,7 @@ const stepText = computed(() => {
 
             <p
                 v-if="props.combat.step === 'player' && !canRollDice"
-                class="mt-1.5 text-[calc(11px*var(--ui-fs))] text-white/30">
+                class="mt-1.5 text-[calc(11px*var(--ui-small-fs))] text-white/30">
                 手上没有主手武器，投入能量也没有骰子可掷，只能徒手打 1 点。
             </p>
 
@@ -489,20 +489,20 @@ const stepText = computed(() => {
                 <button
                     v-if="props.extraStrike"
                     type="button"
-                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                    class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     @click="emit('whipAgain')">
                     鞭子：立即再攻击一次
                 </button>
 				<button
 					v-if="props.phaseShift"
 					type="button"
-					class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
+					class="rounded-full border border-sky-300/45 bg-sky-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-sky-100 transition-colors hover:border-sky-200/70 focus-visible:outline-none"
 					@click="emit('phaseShift')">
 					相位移动：消耗 1 点能量闪避这次反击（每层一次）
 				</button>
 				<button
 					type="button"
-					class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					class="rounded-full bg-rose-400 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-semibold text-[#1c0509] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
 					@click="emit('counter')">
 					敌人反击
 				</button>
@@ -514,21 +514,21 @@ const stepText = computed(() => {
                 <button
                     v-if="props.cloakAvoid"
                     type="button"
-                    class="rounded-full border border-indigo-300/45 bg-indigo-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-indigo-100 transition-colors hover:border-indigo-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-indigo-300/45 bg-indigo-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-indigo-100 transition-colors hover:border-indigo-200/70 focus-visible:outline-none"
                     @click="emit('cloakAvoid')">
                     邪教徒斗篷：避开这场战斗（每层一次）
                 </button>
                 <template v-if="props.undeadPotion">
                     <button
                         type="button"
-                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
+                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-100 transition-colors hover:border-violet-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
                         :disabled="!props.undeadKillOk"
                         @click="emit('undeadKill')">
                         亡灵药水：消灭亡灵（基础生命 ≤5）
                     </button>
                     <button
                         type="button"
-                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
+                        class="rounded-full border border-violet-300/45 bg-violet-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-violet-100 transition-colors hover:border-violet-200/70 focus-visible:outline-none"
                         @click="emit('undeadMark')">
                         亡灵药水：敌人弱点变为亡灵
                     </button>
@@ -536,19 +536,19 @@ const stepText = computed(() => {
                 <button
                     v-if="props.magicAcorn"
                     type="button"
-                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
+                    class="rounded-full border border-emerald-300/45 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-100 transition-colors hover:border-emerald-200/70 focus-visible:outline-none"
                     @click="emit('magicAcorn')">
                     魔法橡果：直接击败当前敌人
                 </button>
             </div>
 
             <div v-if="combatItems.length" class="mt-2 flex flex-wrap items-center gap-1.5">
-                <span class="text-[calc(11px*var(--ui-fs))] text-white/25">可用：</span>
+                <span class="text-[calc(11px*var(--ui-small-fs))] text-white/25">可用：</span>
                 <button
                     v-for="item in combatItems"
                     :key="item.id"
                     type="button"
-                    class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(11.5px*var(--ui-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
+                    class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-white/60 transition-colors hover:border-white/25 hover:text-white focus-visible:outline-none"
                     @click="emit('useItem', item.id)">
                     {{ item.name }}
                 </button>
