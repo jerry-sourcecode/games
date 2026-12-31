@@ -68,6 +68,19 @@ function resumeSave() {
 	game.load();
 }
 
+function pad2(value: number) {
+	return String(value).padStart(2, "0");
+}
+
+const savedAtLabel = computed(() => {
+	const ts = game.saveMeta?.savedAt;
+	if (!ts) return "";
+	const d = new Date(ts);
+	return `${d.getMonth() + 1}-${d.getDate()} ${pad2(d.getHours())}:${pad2(
+		d.getMinutes(),
+	)}`;
+});
+
 const replayCollapsed = ref(false);
 const replayCount = computed(() => game.replayFrames.length);
 const replayIndex = computed(() => game.replayIndex);
@@ -1141,6 +1154,29 @@ onBeforeUnmount(() => {
 				</h1>
 			</div>
 
+			<div
+				v-if="game.hasSave()"
+				class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] px-4 py-3">
+				<div class="min-w-0">
+					<p
+						class="text-[calc(14.5px*var(--ui-fs))] font-semibold text-emerald-100/90">
+						发现自动存档
+					</p>
+					<p
+						class="mt-0.5 text-[calc(13px*var(--ui-fs))] text-bone/45">
+						上次对局保存于
+						{{ savedAtLabel }}，可继续未完成的战斗。
+					</p>
+				</div>
+				<button
+					type="button"
+					class="press cursor-pointer rounded-xl bg-emerald-300/90 px-4 py-2 text-[calc(14px*var(--ui-fs))] font-semibold text-[#0b1a12] transition-transform duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+					title="从上次自动存档继续对局"
+					@click="resumeSave">
+					继续游戏
+				</button>
+			</div>
+
 			<!-- 英雄 -->
 			<div>
 				<div class="mb-2 flex items-baseline justify-between">
@@ -1148,7 +1184,7 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						英雄
 						<span
-							class="ml-1 text-[13px] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
 							>{{ heroes.length }} 位可选</span
 						>
 					</h2>
@@ -1185,12 +1221,12 @@ onBeforeUnmount(() => {
 								loading="lazy" />
 							<span
 								v-if="h.hero?.official === false"
-								class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[11px] font-medium text-amber-200">
+								class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] font-medium text-amber-200">
 								民间
 							</span>
 							<span
 								v-if="heroPick === h.setup.heroId"
-								class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[12px] font-medium text-brass-200">
+								class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-brass-200">
 								已选择
 							</span>
 							<MZoomBadge @zoom="openZoom(h.setup.heroId)" />
@@ -1206,7 +1242,7 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						反派
 						<span
-							class="ml-1 text-[13px] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
 							>3 位可选</span
 						>
 					</h2>
@@ -1242,14 +1278,14 @@ onBeforeUnmount(() => {
 								loading="lazy" />
 							<span
 								v-if="villainPick === v.setup.villainId"
-								class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[12px] font-medium text-rose-200">
+								class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-fs))] font-medium text-rose-200">
 								已选择
 							</span>
 							<MZoomBadge @zoom="openZoom(v.setup.villainId)" />
 						</div>
 						<div class="min-w-0 flex-1 pt-0.5">
 							<span
-								class="inline-block rounded-full border px-2 py-0.5 text-[12px] leading-4"
+								class="inline-block rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-fs))] leading-4"
 								:class="v.info.badge">
 								{{ v.info.level }}
 							</span>
@@ -1275,7 +1311,7 @@ onBeforeUnmount(() => {
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						模组遭遇组
 						<span
-							class="ml-1 text-[13px] font-normal text-bone/35"
+							class="ml-1 text-[calc(13px*var(--ui-fs))] font-normal text-bone/35"
 							>5 组可选</span
 						>
 					</h2>
@@ -1365,14 +1401,6 @@ onBeforeUnmount(() => {
 					</p>
 				</div>
 				<div class="flex shrink-0 flex-wrap items-center gap-2">
-					<button
-						v-if="game.hasSave()"
-						type="button"
-						class="continue-btn"
-						title="从上次自动存档继续对局"
-						@click="resumeSave">
-						继续游戏
-					</button>
 					<button
 						type="button"
 						class="start-btn"
@@ -1585,7 +1613,7 @@ onBeforeUnmount(() => {
 										v-else-if="
 											showAttackTargets && guardMinion
 										"
-										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[12px] whitespace-nowrap text-bone/55">
+										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] whitespace-nowrap text-bone/55">
 										被守护
 									</span>
 								</div>
@@ -1697,7 +1725,7 @@ onBeforeUnmount(() => {
 											showThwartTargets &&
 											!game.canThwartMain
 										"
-										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300/40 bg-ink-950/95 px-2 py-0.5 text-[12px] whitespace-nowrap text-amber-200">
+										class="absolute -bottom-2 left-1/2 z-10 -translate-x-1/2 rounded-full border border-amber-300/40 bg-ink-950/95 px-2 py-0.5 text-[calc(12px*var(--ui-fs))] whitespace-nowrap text-amber-200">
 										主线受保护
 									</span>
 								</div>
@@ -1930,7 +1958,7 @@ onBeforeUnmount(() => {
 												@click="onMinionClick(m.uid)" />
 											<span
 												v-if="igniteOf(m.uid) > 0"
-												class="pointer-events-none absolute -top-1.5 -right-1.5 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-1.5 py-0.5 text-[11px] font-semibold text-orange-300 shadow-[0_0_10px_rgba(251,146,60,0.3)]"
+												class="pointer-events-none absolute -top-1.5 -right-1.5 z-10 rounded-full border border-orange-400/60 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] font-semibold text-orange-300 shadow-[0_0_10px_rgba(251,146,60,0.3)]"
 												:title="`点燃标记 ${igniteOf(m.uid)}/${game.igniteCapOf(m.uid)}：反派阶段结束时，受到等量伤害并移除 1 个`">
 												点燃 {{ igniteOf(m.uid) }}
 											</span>
@@ -1939,7 +1967,7 @@ onBeforeUnmount(() => {
 													m.status.includes('tough')
 												"
 												type="button"
-												class="absolute -top-1.5 -left-1.5 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[11px] text-sky-200 transition hover:brightness-125"
+												class="absolute -top-1.5 -left-1.5 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-sky-200 transition hover:brightness-125"
 												:class="
 													isStatusPicked('tough')
 														? 'ring-2 ring-white/50'
@@ -2325,7 +2353,7 @@ onBeforeUnmount(() => {
 					<span class="eyebrow text-brass-300/70">行动日志</span>
 					<button
 						type="button"
-						class="cursor-pointer rounded-full border border-white/12 px-2.5 py-1 text-[13px] text-bone/60"
+						class="cursor-pointer rounded-full border border-white/12 px-2.5 py-1 text-[calc(13px*var(--ui-fs))] text-bone/60"
 						@click="showLog = false">
 						关闭
 					</button>
@@ -3004,29 +3032,6 @@ onBeforeUnmount(() => {
 		filter 0.2s,
 		transform 0.2s;
 	box-shadow: 0 16px 36px -22px rgb(238 208 143 / 0.9);
-}
-.continue-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: 9999px;
-	border: 1px solid rgb(238 208 143 / 0.45);
-	background: rgb(238 208 143 / 0.12);
-	padding: 0.5rem 1.05rem;
-	font-size: calc(13px * var(--ui-fs));
-	font-weight: 600;
-	color: #fbf3dc;
-	white-space: nowrap;
-	cursor: pointer;
-	transition:
-		border-color 0.2s,
-		background 0.2s,
-		transform 0.2s;
-}
-.continue-btn:hover {
-	border-color: rgb(238 208 143 / 0.8);
-	background: rgb(238 208 143 / 0.2);
-	transform: translateY(-1px);
 }
 .start-btn:hover:not(:disabled) {
 	filter: brightness(1.07);

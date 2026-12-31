@@ -4,7 +4,7 @@ import { randint, shuffle } from "@/utils/utils";
 import {
     BOSSES,
     CONSTELLATIONS,
-    ENVIRONMENTS,    FOLLOWERS,
+    ENVIRONMENTS, FOLLOWERS,
     HEROES,
     ITEM_CATALOG,
     ITEMS,
@@ -198,6 +198,8 @@ export interface IronHelmState {
     totalTurns: number;
     gear: GearSlots;
     backpack: string[];
+    /** 腰包（F1）：始终装备，不占装备槽，无法使用/丢弃/出售 */
+    fannyPack?: string | null;
     skills: string[];
     graveyard: string[];
     eyes: number;
@@ -553,7 +555,32 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     }
     const finished = computed(() => phase.value === "over");
     const defeatedEnemies = computed(() => graveyard.value.map((id) => findEnemy(id)!));
-    const allItems = computed(() => [...gearItems(gear.value).map((item) => item.id), ...backpack.value]);
+    /** 腰包（F1）：始终装备，不占任何装备槽 */
+    const fannyPack = ref<string | null>(null);
+    const FANNY_PACK_ID = "f1-item-fanny-pack";
+    /** 默认放入腰包的背包下标：当前负重最大的 3 件物品 */
+    const fannyPackedIndices = computed<number[]>(() => {
+        if (!fannyPack.value) return [];
+        return backpack.value
+            .map((id, index) => ({ id, index, weight: findItem(id)?.weight ?? 0 }))
+            .filter((entry) => entry.weight > 0 && entry.id !== FANNY_PACK_ID)
+            .sort((a, b) => b.weight - a.weight || a.index - b.index)
+            .slice(0, 3)
+            .map((entry) => entry.index);
+    });
+    const fannyPackedIds = computed<Set<string>>(
+        () =>
+            new Set(
+                fannyPackedIndices.value
+                    .map((index) => backpack.value[index])
+                    .filter((id): id is string => Boolean(id)),
+            ),
+    );
+    const allItems = computed(() => [
+        ...gearItems(gear.value).map((item) => item.id),
+        ...backpack.value,
+        ...(fannyPack.value ? [fannyPack.value] : []),
+    ]);
     /** 腰包（F1）：背包里最多 3 张牌不计负重 */
     const freeWeightCount = computed(() =>
         [...new Set(allItems.value)].reduce(
@@ -567,6 +594,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             !item ? 0 : noPotion && item.kind === "potion" ? 0 : item.weight;
         const gearWeight = gearItems(gear.value).reduce((sum, item) => sum + weigh(item), 0);
         const bagWeights = backpack.value.map((id) => weigh(findItem(id)));
+        if (fannyPack.value) {
+            const packed = new Set(fannyPackedIndices.value);
+            return gearWeight + bagWeights.reduce(
+                (sum, value, index) => sum + (packed.has(index) ? 0 : value),
+                0,
+            );
+        }
         let bagWeight = bagWeights.reduce((sum, value) => sum + value, 0);
         const free = freeWeightCount.value;
         if (free > 0 && bagWeight > 0) {
@@ -1065,6 +1099,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         totalTurns.value = 0;
         gear.value = { ...EMPTY_GEAR };
         backpack.value = [];
+        fannyPack.value = null;
         const startSkills = [...(def.skill ? [def.skill] : []), ...(def.extraSkills ?? [])];
         skills.value = startSkills;
         // 倈儒扩展：职业（种族卡翻面）提供生命 / 能量加成与初始口粮、金币，并可带一项初始技能
@@ -1181,6 +1216,11 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     function equip(itemId: string, silent = false) {
         const item = findItem(itemId);
         if (!item) return;
+        if (itemId === FANNY_PACK_ID) {
+            fannyPack.value = itemId;
+            if (!silent) pushLog(`装备 ${item.name}（始终装备，背包里最重的 3 件物品不计负重）`, "good");
+            return;
+        }
         if (item.kind === "potion" || item.slot === "AS") {
             backpack.value.push(itemId);
             if (!silent) pushLog(`收进背包：${item.name}`, "good");
@@ -4162,7 +4202,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
                 break;
             }
             default:
-                applyEffectText(findStory(id)?.choices[index]?.effect ?? "");                break;
+                applyEffectText(findStory(id)?.choices[index]?.effect ?? ""); break;
         }
         checkDeath();
         checkPoison();
@@ -4525,6 +4565,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     function sell(id: string) {
         const current = interact.value;
         if (!current || current.kind !== "merchant") return;
+        if (id === FANNY_PACK_ID) {
+            pushLog("腰包已始终装备，不能出售", "bad");
+            return;
+        }
         if (findItem(id)?.unsellable) {
             pushLog(`「${findItem(id)?.name ?? "物品"}」必须保留，不能出售`, "bad");
             return;
@@ -4576,6 +4620,12 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     function gainItem(id: string) {
         const item = findItem(id);
         if (!item) return;
+        if (id === FANNY_PACK_ID) {
+            fannyPack.value = id;
+            pushLog(`获得 ${item.name}（始终装备，背包里最重的 3 件物品不计负重）`, "good");
+            announceGain(id);
+            return;
+        }
         if (item.kind === "potion" || item.slot === "AS") {
             backpack.value.push(id);
             pushLog(`获得 ${item.name}（放入背包）`, "good");
@@ -4590,6 +4640,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
 
     /** 从背包装备一件物品 */
     function equipFromBag(id: string) {
+        if (id === FANNY_PACK_ID) return;
         const index = backpack.value.indexOf(id);
         const item = findItem(id);
         if (index < 0 || !item || item.slot === "AS" || item.kind === "potion") return;
@@ -4616,6 +4667,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
 
     /** 弃掉背包里的东西（超重时用） */
     function dropItem(id: string) {
+        if (id === FANNY_PACK_ID) {
+            pushLog("腰包已始终装备，不能丢弃", "bad");
+            return;
+        }
         const index = backpack.value.indexOf(id);
         if (index < 0) return;
         if (findItem(id)?.unsellable) {
@@ -4660,8 +4715,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         graveyard.value.splice(0, cost);
         skills.value.push(id);
         pushLog(
-            `用 ${cost} 张敌人卡学会「${skill.name}」（${
-                cost === 3 ? "专长相符" : "跨专长"
+            `用 ${cost} 张敌人卡学会「${skill.name}」（${cost === 3 ? "专长相符" : "跨专长"
             }）：${skill.text}`,
             "good",
         );
@@ -4674,15 +4728,15 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     const usableInCombat = (item: ItemDef) =>
         Boolean(
             item.heal ||
-                item.energyGain ||
-                item.curePoison ||
-                item.discardDamage ||
-                item.avoidFight ||
-                item.avoidUndeadAttack ||
-                item.refillableHeal ||
-                item.witchesBread ||
-                item.holyGrenade ||
-                item.lifeCapsule,
+            item.energyGain ||
+            item.curePoison ||
+            item.discardDamage ||
+            item.avoidFight ||
+            item.avoidUndeadAttack ||
+            item.refillableHeal ||
+            item.witchesBread ||
+            item.holyGrenade ||
+            item.lifeCapsule,
         );
 
     async function useItem(id: string) {
@@ -4749,8 +4803,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             if (item.dodgeEnergy) c.dodgeEnergy = item.dodgeEnergy;
             if (item.dodgeAttackBonus) c.dodgeAttackBonus = item.dodgeAttackBonus;
             pushLog(
-                `${item.name}：每躲过一次攻击，${
-                    item.dodgeEnergy ? `回复 ${item.dodgeEnergy} 点能量` : `攻击 +${item.dodgeAttackBonus} 点伤害`
+                `${item.name}：每躲过一次攻击，${item.dodgeEnergy ? `回复 ${item.dodgeEnergy} 点能量` : `攻击 +${item.dodgeAttackBonus} 点伤害`
                 }`,
                 "good",
             );
@@ -4936,8 +4989,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
                 const element = /frost|寒冰|冰霜/.test(`${item.id} ${item.name}`)
                     ? "冰霜"
                     : /ember|flame|fire|余烬|火焰/.test(`${item.id} ${item.name}`)
-                      ? "火焰"
-                      : null;
+                        ? "火焰"
+                        : null;
                 if (element) {
                     damage = 0;
                     extraNote += `（${targetDef.name} 免疫${element}攻击）`;
@@ -4981,9 +5034,9 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
                 const mortar =
                     item.kind === "potion"
                         ? [...new Set(allItems.value)].reduce(
-                              (sum, itemId) => sum + (findItem(itemId)?.potionHealBonus ?? 0),
-                              0,
-                          )
+                            (sum, itemId) => sum + (findItem(itemId)?.potionHealBonus ?? 0),
+                            0,
+                        )
                         : 0;
                 const bonus =
                     (allItems.value.includes("base-item-circlet") ? 2 : 0) +
@@ -5067,7 +5120,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             return;
         }
         if (item.freeItemWeight) {
-            pushLog(`腰包：背包里最多 ${item.freeItemWeight} 张牌不计负重`, "info");
+            pushLog(
+                `腰包：已始终装备，背包里最重的 ${item.freeItemWeight} 件物品不计负重（无法使用或卸下）`,
+                "info",
+            );
             return;
         }
         if (item.greedyStrike) {
@@ -5176,6 +5232,33 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         extraStrike.value = false;
         combat.value = null;
         pushLog(`花费 1 枚祝福标记避开「${def.name}」，该敌人卡洗回牌库`, "good");
+        if (revealed.value) finishCard(revealed.value.id);
+        else endTurn();
+    }
+
+    /** 宝箱怪等：花费口粮 / 金币贿赂避战，并把敌人卡洗回牌库 */
+    function bribeEnemy() {
+        const c = combat.value;
+        if (!c) return;
+        const def = findEnemy(c.enemyId);
+        const cost = def?.bribe;
+        if (!cost) return;
+        const needRations = cost.rations ?? 0;
+        const needGold = cost.gold ?? 0;
+        if (rations.value < needRations || gold.value < needGold) {
+            pushLog("口粮或金币不足，无法贿赂", "bad");
+            return;
+        }
+        rations.value -= needRations;
+        gold.value -= needGold;
+        enemyDeck.value.push(c.enemyId);
+        extraStrike.value = false;
+        combat.value = null;
+        const paid = [
+            ...(needRations ? [`${needRations} 份口粮`] : []),
+            ...(needGold ? [`${needGold} 枚金币`] : []),
+        ].join("和");
+        pushLog(`花费 ${paid}贿赂「${def!.name}」，避开战斗并将其洗回牌库`, "good");
         if (revealed.value) finishCard(revealed.value.id);
         else endTurn();
     }
@@ -5585,7 +5668,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
     function win() {
         phase.value = "over";
         const score = scoreBreakdown.value;
-        pushLog(`击败 ${combat.value?.name ?? "BOSS"}，退休基金 ${score.total} 分`, "good");
+        pushLog(`击败 ${combat.value?.name ?? "BOSS"}，得分 ${score.total} 分`, "good");
         recordResult(true, score.total);
         clearSave();
     }
@@ -5666,6 +5749,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             totalTurns: totalTurns.value,
             gear: gear.value,
             backpack: backpack.value,
+            fannyPack: fannyPack.value,
             skills: skills.value,
             graveyard: graveyard.value,
             eyes: eyes.value,
@@ -5674,7 +5758,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             potionDeck: potionDeck.value,
             storyDeck: storyDeck.value,
             dungeonDeck: dungeonDeck.value,
-        dungeonDeck2: dungeonDeck2.value,
+            dungeonDeck2: dungeonDeck2.value,
             dungeonDiscard: dungeonDiscard.value,
             drawPair: drawPair.value,
             picked: picked.value,
@@ -5744,13 +5828,13 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             const savedPacks: string[] = Array.isArray(data.expansions)
                 ? data.expansions
                 : data.expansion
-                  ? [data.expansion]
-                  : [];
+                    ? [data.expansion]
+                    : [];
             expansions.value = savedPacks.length
                 ? savedPacks
                 : ownerPack
-                  ? [ownerPack]
-                  : [];
+                    ? [ownerPack]
+                    : [];
             pendingExpansions.value = expansions.value;
             burden.value = data.burden ?? null;
             life.value = data.life;
@@ -5766,7 +5850,10 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             turn.value = data.turn;
             totalTurns.value = data.totalTurns ?? 0;
             gear.value = data.gear ?? { ...EMPTY_GEAR };
-            backpack.value = data.backpack ?? [];
+            backpack.value = ((data.backpack ?? []) as string[]).filter(
+                (id) => id !== FANNY_PACK_ID,
+            );
+            fannyPack.value = data.fannyPack ?? (data.backpack?.includes(FANNY_PACK_ID) ? FANNY_PACK_ID : null);
             skills.value = data.skills ?? [];
             graveyard.value = data.graveyard ?? [];
             eyes.value = data.eyes ?? 0;
@@ -5907,6 +5994,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             totalTurns: totalTurns.value,
             gear: gear.value,
             backpack: backpack.value,
+            fannyPack: fannyPack.value,
             skills: skills.value,
             graveyard: graveyard.value,
             eyes: eyes.value,
@@ -5916,7 +6004,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
             potionDeck: potionDeck.value,
             storyDeck: storyDeck.value,
             dungeonDeck: dungeonDeck.value,
-        dungeonDeck2: dungeonDeck2.value,
+            dungeonDeck2: dungeonDeck2.value,
             dungeonDiscard: dungeonDiscard.value,
             drawPair: drawPair.value,
             picked: picked.value,
@@ -5969,7 +6057,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         turn.value = s.turn;
         totalTurns.value = s.totalTurns;
         gear.value = s.gear;
-        backpack.value = s.backpack;
+        backpack.value = (s.backpack ?? []).filter((id) => id !== FANNY_PACK_ID);
+        fannyPack.value = s.fannyPack ?? (s.backpack?.includes(FANNY_PACK_ID) ? FANNY_PACK_ID : null);
         skills.value = s.skills;
         graveyard.value = s.graveyard;
         eyes.value = s.eyes;
@@ -6051,6 +6140,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         fireSting: "格拉斯戈之刺：先射一箭",
         useLifeDrain: "生命汲取",
         avoidWithBlessing: "花祝福避开战斗",
+        bribeEnemy: "贿赂避开战斗",
         whipAgain: "鞭子：再攻击一次",
         climbAgain: "险峻陡坡：再攀一次",
         stopClimb: "险峻陡坡：收手",
@@ -6309,6 +6399,8 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         totalTurns,
         gear,
         backpack,
+        fannyPack,
+        fannyPackedIds,
         skills,
         graveyard,
         eyes,
@@ -6369,6 +6461,7 @@ export const useIronHelmGame = defineStore("ironHelmGame", () => {
         fireSting: asAction("fireSting", fireSting),
         useLifeDrain: asAction("useLifeDrain", useLifeDrain),
         avoidWithBlessing: asAction("avoidWithBlessing", avoidWithBlessing),
+        bribeEnemy: asAction("bribeEnemy", bribeEnemy),
         whipAgain: asAction("whipAgain", whipAgain),
         climbAgain: asAction("climbAgain", climbAgain),
         stopClimb: asAction("stopClimb", stopClimb),

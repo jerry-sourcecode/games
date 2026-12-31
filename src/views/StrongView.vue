@@ -629,7 +629,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 		<GameRules
 			v-if="started && !replayActive"
 			:title="strongGame.name"
-			:sections="strongGame.gameplaySections"
-			:default-section-id="rulesSection" />
+			:pdfs="strongGame.rulePdfs"
+			:default-pdf-id="rulesSection" />
 	</div>
 </template>

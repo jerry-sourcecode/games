@@ -399,21 +399,14 @@ async function runAiLoop() {
 	}
 }
 
-/* ---------- 新一轮全屏过场动画 ---------- */
-/** 过场停留时长（毫秒），点击任意处可提前跳过 */
-const ROUND_CURTAIN_MS = 1900;
+/* ---------- 新一轮全屏过场动画（点击任意处继续，不自动收起） ---------- */
 const roundCurtain = ref<{
 	id: number;
 	round: number;
 	firstPlayer: "player" | "ai";
 } | null>(null);
-let roundCurtainTimer: ReturnType<typeof setTimeout> | null = null;
 
 function clearRoundCurtain() {
-	if (roundCurtainTimer) {
-		clearTimeout(roundCurtainTimer);
-		roundCurtainTimer = null;
-	}
 	roundCurtain.value = null;
 }
 
@@ -433,16 +426,11 @@ watch(
 			clearRoundCurtain();
 			return;
 		}
-		if (roundCurtainTimer) clearTimeout(roundCurtainTimer);
 		roundCurtain.value = {
 			id: intro.id,
 			round: intro.round,
 			firstPlayer: intro.firstPlayer,
 		};
-		roundCurtainTimer = setTimeout(() => {
-			roundCurtainTimer = null;
-			dismissRoundCurtain();
-		}, ROUND_CURTAIN_MS);
 	},
 	{ immediate: true },
 );
@@ -1593,7 +1581,7 @@ onBeforeUnmount(() => {
 							}}
 						</p>
 					</div>
-					<p class="mint-curtain-hint">点击任意处跳过</p>
+					<p class="mint-curtain-hint">点击任意处继续</p>
 				</div>
 			</Transition>
 		</Teleport>

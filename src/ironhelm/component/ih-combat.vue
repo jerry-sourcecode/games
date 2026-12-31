@@ -16,6 +16,15 @@ const props = defineProps<{
     belt: boolean;
     /** 已装备厄运承负者一类的「以生命代能量」装备 */
     payLife: boolean;
+    /** 技能「徒手格斗」：无需武器也能投能量掷骰，徒手底伤 2 */
+    unarmedCombat?: boolean;
+    /** 宝箱怪等可贿赂避战的费用 */
+    bribe?: {
+        label: string;
+        rations: number;
+        gold: number;
+        affordable: boolean;
+    } | null;
     /** 格拉斯戈之刺：初始伤害前可先射一箭 */
     sting: boolean;
     /** 生命汲取：可花 2 能量造成并回复 1d6 */
@@ -77,6 +86,7 @@ const emit = defineEmits<{
     undeadKill: [];
     undeadMark: [];
     magicAcorn: [];
+    bribe: [];
 }>();
 
 const energyPick = ref(1);
@@ -84,6 +94,11 @@ const frenzy = ref(false);
 const useBelt = ref(false);
 const useLife = ref(false);
 const useGreedy = ref(false);
+/** 有主手武器或学会「徒手格斗」时都能投入能量掷骰 */
+const canRollDice = computed(() => Boolean(props.weapon) || Boolean(props.unarmedCombat));
+const bareFlatDamage = computed(() =>
+    props.unarmedCombat ? 2 : props.weapon === "拳刃" ? 2 : 1,
+);
 
 const lifePct = computed(() =>
     Math.max(0, Math.min(100, Math.round((props.combat.life / props.combat.maxLife) * 100))),
@@ -271,6 +286,14 @@ const stepText = computed(() => {
                     花 1 枚祝福避开这场战斗
                 </button>
                 <button
+                    v-if="props.bribe"
+                    type="button"
+                    class="rounded-full border border-amber-300/45 bg-amber-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-amber-100 transition-colors hover:border-amber-200/70 disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none"
+                    :disabled="!props.bribe.affordable"
+                    @click="emit('bribe')">
+                    {{ props.bribe.label }}（避免战斗并洗回牌库）
+                </button>
+                <button
                     v-if="props.canBlock"
                     type="button"
                     class="rounded-full border border-white/12 bg-white/5 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-white/70 transition-colors hover:border-white/30 hover:text-white focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
@@ -354,7 +377,7 @@ const stepText = computed(() => {
                 v-if="props.combat.step === 'player' && !props.reroll"
                 class="mt-2 flex flex-wrap items-center gap-2">
                 <div
-                    v-if="props.weapon"
+                    v-if="canRollDice"
                     class="flex items-center gap-1 rounded-full border border-white/10 bg-black/30 p-1">
                     <button
                         v-for="n in 3"
@@ -375,7 +398,7 @@ const stepText = computed(() => {
                 </div>
 
                 <button
-                    v-if="props.canFrenzy && props.weapon"
+                    v-if="props.canFrenzy && canRollDice"
                     type="button"
                     class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
                     :class="
@@ -388,7 +411,7 @@ const stepText = computed(() => {
                 </button>
 
                 <button
-                    v-if="props.belt && props.weapon && energyPick > 0"
+                    v-if="props.belt && canRollDice && energyPick > 0"
                     type="button"
                     class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
                     :class="
@@ -401,7 +424,7 @@ const stepText = computed(() => {
                 </button>
 
                 <button
-                    v-if="props.payLife && props.weapon && energyPick > 0"
+                    v-if="props.payLife && canRollDice && energyPick > 0"
                     type="button"
                     class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
                     :class="
@@ -414,7 +437,7 @@ const stepText = computed(() => {
                 </button>
 
                 <button
-                    v-if="props.greedy && props.weapon && energyPick > 0"
+                    v-if="props.greedy && canRollDice && energyPick > 0"
                     type="button"
                     class="rounded-full border px-3 py-1.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:outline-none"
                     :class="
@@ -427,12 +450,12 @@ const stepText = computed(() => {
                 </button>
 
                 <button
-                    v-if="props.weapon"
+                    v-if="canRollDice"
                     type="button"
                     class="rounded-full bg-amber-300 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :disabled="maxEnergy < 1"
                     @click="emit('strike', Math.min(energyPick, maxEnergy), frenzy, useBelt, useLife, useGreedy)">
-                    用{{ props.weapon }}攻击
+                    {{ props.weapon ? `用${props.weapon}攻击` : "徒手格斗：掷骰攻击" }}
                 </button>
 
 				<button
@@ -447,17 +470,17 @@ const stepText = computed(() => {
 					type="button"
 					class="rounded-full px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-semibold transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
                     :class="
-                        props.weapon
+                        canRollDice
                             ? 'border border-white/12 bg-white/5 text-white/55 hover:border-white/25 hover:text-white'
                             : 'bg-amber-300 text-[#14060f]'
                     "
                     @click="emit('strike', 0, false, false, false, false)">
-                    徒手一击（{{ props.weapon === '拳刃' ? '2' : '1' }} 点）
+                    徒手一击（{{ bareFlatDamage }} 点）
                 </button>
             </div>
 
             <p
-                v-if="props.combat.step === 'player' && !props.weapon"
+                v-if="props.combat.step === 'player' && !canRollDice"
                 class="mt-1.5 text-[calc(11px*var(--ui-fs))] text-white/30">
                 手上没有主手武器，投入能量也没有骰子可掷，只能徒手打 1 点。
             </p>

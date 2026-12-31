@@ -280,7 +280,7 @@ const RESULT_META = {
 		<GameRules
 			v-if="started"
 			:title="mintworksGame.name"
-			:markdown="mintworksGame.gameplay" />
+			:pdfs="mintworksGame.rulePdfs" />
 
 		<!-- 旧版行动记录（只读兼容） -->
 		<MintModal

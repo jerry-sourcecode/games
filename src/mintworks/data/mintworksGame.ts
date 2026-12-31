@@ -1,4 +1,3 @@
-import gameplay from "./gameplay.md?raw";
 import type { GameDetail } from "@/types/game";
 
 export const mintworksGame: GameDetail = {
@@ -15,7 +14,15 @@ export const mintworksGame: GameDetail = {
     accent: "#34D399",
     gradient:
         "linear-gradient(160deg, #073b33 0%, #06231f 58%, #05060a 100%)",
-    gameplay,
+    gameplay: "",
+    rulePdfs: [
+        {
+            id: "main",
+            label: "规则书",
+            load: () =>
+                import("@/assets/rules/mintworks-rule").then((m) => m.default),
+        },
+    ],
     author: {
         name: "Justin Blaske",
         role: "《薄荷工厂》原版设计师",

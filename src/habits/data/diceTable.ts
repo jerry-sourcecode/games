@@ -33,18 +33,13 @@ export const diceRolling = ref(false);
 export const diceSettled = ref(false);
 /** 等待玩家关闭骰盘 */
 let closeWaiter: (() => void) | null = null;
-/** 防止玩家一直不关导致回合卡死 */
-const CLOSE_TIMEOUT = 30000;
-
+/** 骰盘不会自动收起，等待玩家点击任意处继续 */
 function waitForClose(): Promise<void> {
 	return new Promise((resolve) => {
-		const finish = () => {
-			clearTimeout(timer);
+		closeWaiter = () => {
 			closeWaiter = null;
 			resolve();
 		};
-		const timer = setTimeout(finish, CLOSE_TIMEOUT);
-		closeWaiter = finish;
 	});
 }
 

@@ -114,7 +114,7 @@ onBeforeUnmount(() => clearHoverCard(props.cardId));
 				:class="ringClass"
 				:style="{ aspectRatio: '5 / 7' }">
 				<span
-					class="text-[10px] tracking-[0.2em] text-rose-300/60"
+					class="text-[calc(10px*var(--ui-fs))] tracking-[0.2em] text-rose-300/60"
 					>ULTRON</span
 				>
 				<span

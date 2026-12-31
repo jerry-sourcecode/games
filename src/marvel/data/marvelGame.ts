@@ -1,4 +1,3 @@
-import gameplay from "./gameplay.md?raw";
 import type { GameDetail } from "@/types/game";
 
 export const marvelGame: GameDetail = {
@@ -14,7 +13,19 @@ export const marvelGame: GameDetail = {
     status: "已上线",
     accent: "#E23636",
     gradient: "linear-gradient(160deg, #3b0d0d 0%, #1c0808 58%, #05060a 100%)",
-    gameplay,
+    gameplay: "",
+    rulePdfs: [
+        {
+            id: "guide",
+            label: "新手指引",
+            load: () => import("@/assets/rules/marvel-new").then((m) => m.default),
+        },
+        {
+            id: "rules",
+            label: "规则详解",
+            load: () => import("@/assets/rules/marvel-rule").then((m) => m.default),
+        },
+    ],
     cta: { label: "开始对局" },
     author: {
         name: "Fantasy Flight Games",

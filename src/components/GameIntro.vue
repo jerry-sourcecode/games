@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from "vue";
+import {
+	computed,
+	onBeforeUnmount,
+	onMounted,
+	ref,
+	useTemplateRef,
+	watch,
+} from "vue";
 import { useRouter } from "vue-router";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import type { GameDetail, GameFact, GameplaySection } from "@/types/game";
+import PdfViewer from "@/components/PdfViewer.vue";
 
 const props = defineProps<{ game: GameDetail }>();
 const emit = defineEmits<{ start: [] }>();
@@ -31,6 +39,26 @@ const facts = computed<GameFact[]>(() => [
 	{ label: "版本", value: props.game.version },
 	{ label: "分类", value: props.game.category },
 ]);
+
+const rulePdfs = computed(() => props.game.rulePdfs ?? []);
+const fullscreenPdfOpen = ref(false);
+const activePdfId = ref(rulePdfs.value[0]?.id ?? "");
+
+function onKeydown(event: KeyboardEvent) {
+	if (event.key === "Escape") fullscreenPdfOpen.value = false;
+}
+onMounted(() => window.addEventListener("keydown", onKeydown));
+onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+const activePdf = computed(
+	() =>
+		rulePdfs.value.find((item) => item.id === activePdfId.value) ??
+		rulePdfs.value[0],
+);
+
+watch(rulePdfs, (list) => {
+	if (!list.some((item) => item.id === activePdfId.value))
+		activePdfId.value = list[0]?.id ?? "";
+});
 
 const gameplaySections = computed<GameplaySection[]>(
 	() => props.game.gameplaySections ?? [],
@@ -218,6 +246,45 @@ const onCoverLeave = () => {
 				role="tabpanel"
 				aria-labelledby="tab-gameplay"
 				class="tab-panel">
+				<template v-if="rulePdfs.length">
+					<div
+						v-if="rulePdfs.length > 1"
+						class="subtabs"
+						role="tablist"
+						aria-label="规则书">
+						<button
+							v-for="item in rulePdfs"
+							:key="item.id"
+							type="button"
+							role="tab"
+							:aria-selected="activePdf?.id === item.id"
+							class="subtab"
+							:class="{ 'is-active': activePdf?.id === item.id }"
+							@click="activePdfId = item.id">
+							<span class="subtab-mark" aria-hidden="true" />
+							{{ item.label }}
+						</button>
+					</div>
+					<div class="mt-4 flex items-center justify-between gap-3">
+						<p class="text-[calc(13px*var(--ui-fs))] text-[var(--mute)]">
+							{{ activePdf?.label }} · 中文规则书
+						</p>
+						<button
+							v-if="activePdf"
+							type="button"
+							class="press cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1.5 text-[calc(12.5px*var(--ui-fs))] text-[var(--soft)] hover:border-line-strong hover:text-[var(--bone)]"
+							@click="fullscreenPdfOpen = true">
+							全屏阅读
+						</button>
+					</div>
+					<PdfViewer
+						v-if="activePdf"
+						:load="activePdf.load"
+						height="66dvh"
+						class="mt-2" />
+				</template>
+
+				<template v-else>
 				<!-- 分组模式：一级分组（基础 / 冒险扩展 / 补充扩展 / 粉丝扩展） -->
 				<div
 					v-if="isGrouped"
@@ -280,6 +347,7 @@ const onCoverLeave = () => {
 				</div>
 
 				<div class="game-prose" v-html="gameplayHtml" />
+				</template>
 			</div>
 
 			<!-- 关于作者 -->
@@ -328,6 +396,49 @@ const onCoverLeave = () => {
 				<slot />
 			</div>
 		</div>
+
+		<Teleport to="body">
+		<div
+			v-if="fullscreenPdfOpen && activePdf"
+			class="fixed inset-0 z-[85] flex h-dvh flex-col bg-ink-900/98 backdrop-blur-md"
+			role="dialog"
+			aria-modal="true"
+			:aria-label="`${game.name} ${activePdf.label}`">
+			<header
+				class="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
+				<div class="flex min-w-0 items-center gap-5">
+					<h2
+						class="font-display truncate text-[calc(17px*var(--ui-fs))] font-semibold text-bone">
+						{{ game.name }} · {{ activePdf.label }}
+					</h2>
+					<div v-if="rulePdfs.length > 1" class="flex shrink-0 gap-4">
+						<button
+							v-for="item in rulePdfs"
+							:key="item.id"
+							type="button"
+							class="press cursor-pointer border-b-2 pb-1 text-[calc(12.5px*var(--ui-fs))]"
+							:class="
+								activePdf?.id === item.id
+									? 'border-brass-300 text-brass-200'
+									: 'border-transparent text-bone/55 hover:text-bone'
+							"
+							@click="activePdfId = item.id">
+							{{ item.label }}
+						</button>
+					</div>
+				</div>
+				<button
+					type="button"
+					class="press shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.03] px-3 py-1 text-[calc(12px*var(--ui-fs))] text-bone/72 hover:border-line-strong hover:text-bone"
+					@click="fullscreenPdfOpen = false">
+					关闭
+				</button>
+			</header>
+			<div class="flex min-h-0 flex-1 flex-col px-4 pb-3">
+				<PdfViewer :load="activePdf.load" />
+			</div>
+		</div>
+		</Teleport>
 	</section>
 </template>
 

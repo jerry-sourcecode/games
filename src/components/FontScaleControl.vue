@@ -25,7 +25,7 @@ const open = ref(false);
 				<button
 					type="button"
 					class="press min-w-11 cursor-pointer text-center text-[calc(11.5px*var(--ui-fs))] font-medium text-brass-200/80 tabular-nums hover:text-brass-100 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-					title="点击恢复 100%"
+					title="点击恢复 120%"
 					@click="fontScale.reset()">
 					{{ fontScale.percent.value }}%
 				</button>

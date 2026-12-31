@@ -162,9 +162,12 @@ watch(
 				class="fixed inset-0 z-[75] grid place-items-center px-3 transition-opacity duration-300"
 				:class="
 					diceRolling
-						? 'opacity-100'
+						? diceSettled
+							? 'cursor-pointer opacity-100'
+							: 'opacity-100'
 						: 'pointer-events-none opacity-0'
-				">
+				"
+				@click="diceSettled && closeDiceTable()">
 				<div class="flex w-[min(92vw,520px)] flex-col items-center gap-3">
 					<div
 						ref="tableRef"
@@ -176,13 +179,11 @@ watch(
 							class="text-[calc(12px*var(--ui-fs))] tracking-[0.22em] text-white/45">
 							投掷中…
 						</p>
-						<button
+						<p
 							v-else
-							type="button"
-							class="rounded-full bg-emerald-400 px-6 py-2 text-[calc(13.5px*var(--ui-fs))] font-semibold text-[#04120c] shadow-lg transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none"
-							@click="closeDiceTable()">
-							关闭骰盘
-						</button>
+							class="text-[calc(12px*var(--ui-fs))] tracking-[0.16em] text-white/45">
+							点击任意处继续
+						</p>
 					</div>
 				</div>
 			</div>

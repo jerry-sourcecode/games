@@ -283,7 +283,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 					</button>
 					<span
 						v-if="game.heroExhausted"
-						class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[11px] whitespace-nowrap text-bone/60">
+						class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-ink-950/95 px-2 py-0.5 text-[calc(11px*var(--ui-fs))] whitespace-nowrap text-bone/60">
 						已横置
 					</span>
 				</div>
@@ -478,14 +478,14 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<span
 							v-if="game.uses[a.cardId] !== undefined"
-							class="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[11.5px] text-brass-200"
+							class="pointer-events-none absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200"
 							title="指示物数量">
 							{{ game.uses[a.cardId] }}
 						</span>
 						<button
 							v-if="a.status.includes('tough')"
 							type="button"
-							class="absolute -top-1.5 -left-1.5 z-10 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[11px] text-sky-200 transition hover:brightness-125"
+							class="absolute -top-1.5 -left-1.5 z-10 cursor-pointer rounded-full border border-sky-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(11px*var(--ui-fs))] text-sky-200 transition hover:brightness-125"
 							:class="
 								isStatusPicked('tough')
 									? 'ring-2 ring-white/50'
@@ -499,7 +499,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</button>
 						<span
 							v-if="a.exhausted"
-							class="pointer-events-none absolute inset-x-1 bottom-1 rounded bg-ink-950/85 py-0.5 text-center text-[11px] text-bone/60">
+							class="pointer-events-none absolute inset-x-1 bottom-1 rounded bg-ink-950/85 py-0.5 text-center text-[calc(11px*var(--ui-fs))] text-bone/60">
 							已横置
 						</span>
 					</div>
@@ -571,7 +571,7 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							@click="emit('select-upgrade', id)" />
 						<span
 							v-if="game.upgradeTargets[id]"
-							class="pointer-events-none absolute -top-1.5 -left-1.5 rounded-full border border-amber-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[10.5px] leading-3 text-amber-200"
+							class="pointer-events-none absolute -top-1.5 -left-1.5 rounded-full border border-amber-300/50 bg-ink-950/95 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] leading-3 text-amber-200"
 							:title="
 								game.upgradeTargets[id] === 'villain'
 									? '已附属反派'
@@ -585,19 +585,19 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 						</span>
 						<span
 							v-if="game.uses[id] !== undefined"
-							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[11.5px] text-brass-200">
+							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200">
 							{{ game.uses[id] }}
 						</span>
 						<span
 							v-if="game.tapped[`u:${id}`]"
-							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[10.5px] text-bone/60">
+							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-fs))] text-bone/60">
 							横置
 						</span>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-center gap-1.5">
 							<span
-								class="shrink-0 rounded-full border border-brass-300/35 bg-brass-300/10 px-1.5 text-[10.5px] leading-4 text-brass-200">
+								class="shrink-0 rounded-full border border-brass-300/35 bg-brass-300/10 px-1.5 text-[calc(10.5px*var(--ui-fs))] leading-4 text-brass-200">
 								升级
 							</span>
 							<span
@@ -638,19 +638,19 @@ function useAllyAbility(uid: string, cardId: string, ability: AbilityDef) {
 							@click="emit('select-support', id)" />
 						<span
 							v-if="game.uses[id] !== undefined"
-							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[11.5px] text-brass-200">
+							class="absolute -top-1.5 -right-1.5 rounded-full border border-brass-300/50 bg-ink-950/95 px-1.5 text-[calc(11.5px*var(--ui-fs))] text-brass-200">
 							{{ game.uses[id] }}
 						</span>
 						<span
 							v-if="game.tapped[`s:${id}`]"
-							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[10.5px] text-bone/60">
+							class="pointer-events-none absolute inset-x-0.5 bottom-0.5 rounded bg-ink-950/85 text-center text-[calc(10.5px*var(--ui-fs))] text-bone/60">
 							横置
 						</span>
 					</div>
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-center gap-1.5">
 							<span
-								class="shrink-0 rounded-full border border-sky-300/35 bg-sky-300/10 px-1.5 text-[10.5px] leading-4 text-sky-200">
+								class="shrink-0 rounded-full border border-sky-300/35 bg-sky-300/10 px-1.5 text-[calc(10.5px*var(--ui-fs))] leading-4 text-sky-200">
 								支援
 							</span>
 							<span

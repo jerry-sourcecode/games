@@ -21,6 +21,7 @@ const props = defineProps<{
     gear: GearSlots;
     skills: string[];
     blessings: number;
+    fannyPack?: ItemDef | null;
 }>();
 
 const emit = defineEmits<{ zoom: [string]; unequip: [keyof GearSlots] }>();
@@ -116,6 +117,14 @@ const stats = computed(() => [
                     class="rounded-md border border-violet-400/25 bg-violet-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-violet-200/80">
                     祝福 ×{{ props.blessings }}
                 </span>
+                <button
+                    v-if="props.fannyPack"
+                    type="button"
+                    class="cursor-pointer rounded-md border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-fs))] text-amber-200/85 transition-colors hover:border-amber-300/60 focus-visible:outline-none"
+                    :title="`${props.fannyPack.name}：始终装备，背包里最重的 3 件物品不计负重`"
+                    @click="emit('zoom', props.fannyPack.id)">
+                    {{ props.fannyPack.name }} · 最重 3 件
+                </button>
             </div>
         </div>
     </div>

@@ -64,7 +64,7 @@ watch(
 					},
 					notice.changes.map((change) => {
 						const delta = change.to - change.from;
-						const better = (delta > 0) === change.goodWhenUp;
+						const better = delta > 0 === change.goodWhenUp;
 						const sign = delta > 0 ? "+" : "";
 						return h(
 							"div",
@@ -87,30 +87,9 @@ watch(
 const showcaseItem = computed(() =>
 	game.showcaseItemId ? findItem(game.showcaseItemId) : null,
 );
-let showcaseTimer: number | null = null;
-function clearShowcaseTimer() {
-	if (showcaseTimer !== null) {
-		window.clearTimeout(showcaseTimer);
-		showcaseTimer = null;
-	}
-}
 function dismissShowcaseNow() {
-	clearShowcaseTimer();
 	game.dismissShowcase();
 }
-watch(
-	() => game.showcaseItemId,
-	(id) => {
-		clearShowcaseTimer();
-		if (!id || props.replayMode) return;
-		// 停一会自动收起；点击可提前关闭并看下一件
-		showcaseTimer = window.setTimeout(() => {
-			showcaseTimer = null;
-			game.dismissShowcase();
-		}, 2100);
-	},
-);
-onBeforeUnmount(clearShowcaseTimer);
 
 /** 移动端战报弹层（桌面端右侧栏常驻显示） */
 const logShow = ref(false);
@@ -209,6 +188,8 @@ type BagEntry = {
 	/** 第一个装备槽（用于卸下） */
 	slot: keyof GearSlots | null;
 	slotLabel: string;
+	/** 该物品是否放入腰包（不计负重） */
+	inFannyPack: boolean;
 	item: ItemDef;
 };
 
@@ -237,6 +218,7 @@ const bagEntries = computed<BagEntry[]>(() => {
 			equipped: false,
 			slot: null,
 			slotLabel: "",
+			inFannyPack: false,
 			item,
 		};
 		groups.set(id, entry);
@@ -253,13 +235,28 @@ const bagEntries = computed<BagEntry[]>(() => {
 		entry.equipped = true;
 		if (!entry.slot) entry.slot = slot;
 	}
+	// 腰包始终装备，不占装备槽，也不在背包列表里重复出现
+	if (game.fannyPack) {
+		const entry = ensure(game.fannyPack);
+		if (entry) {
+			entry.total += 1;
+			entry.equippedCount += 1;
+			entry.equipped = true;
+			entry.slotLabel = "腰包";
+		}
+	}
 	for (const id of game.backpack) {
+		if (id === game.fannyPack) continue;
 		const entry = ensure(id);
 		if (!entry) continue;
 		entry.total += 1;
 		entry.bagCount += 1;
 	}
 	const entries = [...groups.values()];
+	for (const entry of entries) {
+		entry.inFannyPack =
+			entry.bagCount > 0 && game.fannyPackedIds.has(entry.id);
+	}
 	for (const entry of entries) {
 		if (!entry.slot) continue;
 		const slots: string[] = [];
@@ -358,9 +355,11 @@ function openBagMenu(entry: BagEntry) {
 			: window.innerHeight / 2,
 		place: below ? "below" : "above",
 		useLabel:
-			entry.item.slot !== "AS" && entry.item.kind !== "potion"
-				? "装备"
-				: "使用",
+			entry.id === "f1-item-fanny-pack"
+				? "使用"
+				: entry.item.slot !== "AS" && entry.item.kind !== "potion"
+					? "装备"
+					: "使用",
 	};
 }
 
@@ -428,7 +427,6 @@ watch(
 		bagMenu.value = null;
 		zoomId.value = null;
 		logShow.value = false;
-		clearShowcaseTimer();
 		if (active) saveReplayDone.value = false;
 	},
 );
@@ -723,6 +721,22 @@ const canFrenzy = computed(
 		game.skills.includes("base-skill-frenzy") &&
 		game.combat?.step === "player",
 );
+const bribeInfo = computed(() => {
+	const def = game.combat ? findEnemy(game.combat.enemyId) : null;
+	if (!def?.bribe) return null;
+	const rations = def.bribe.rations ?? 0;
+	const gold = def.bribe.gold ?? 0;
+	const parts = [
+		...(rations ? [`${rations} 份口粮`] : []),
+		...(gold ? [`${gold} 枚金币`] : []),
+	];
+	return {
+		label: `用${parts.join("和")}贿赂`,
+		rations,
+		gold,
+		affordable: game.rations >= rations && game.gold >= gold,
+	};
+});
 
 const bossInfo = computed(() => game.bossPreview);
 
@@ -1675,6 +1689,12 @@ function useBagItem(id: string) {
 									) && game.perLevel.ogreBelt < 1
 								"
 								:pay-life="equippedPayLife"
+								:unarmed-combat="
+									game.skills.includes(
+										's1-skill-unarmed-combat',
+									)
+								"
+								:bribe="bribeInfo"
 								:sting="
 									game.combat?.step === 'initial' &&
 									game.allItems.includes(
@@ -1721,6 +1741,7 @@ function useBagItem(id: string) {
 								@undead-mark="game.useUndeadPotion('mark')"
 								@magic-acorn="game.useMagicAcorn()"
 								@lucky-self="game.useLuckySelf()"
+								@bribe="game.bribeEnemy()"
 								@initial="game.enemyInitial()"
 								@block="game.blockInitial()"
 								@strike="
@@ -2466,6 +2487,9 @@ function useBagItem(id: string) {
 						:gear="game.gear"
 						:skills="game.skills"
 						:blessings="game.blessings.length"
+						:fanny-pack="
+							game.fannyPack ? findItem(game.fannyPack) : null
+						"
 						@zoom="zoomId = $event"
 						@unequip="game.unequip" />
 				</section>
@@ -2566,20 +2590,35 @@ function useBagItem(id: string) {
 								:width="172"
 								:clickable="false"
 								:badge="
-									entry.equipped
-										? entry.total > 1
-											? `已装备 ×${entry.total}`
-											: '已装备'
-										: entry.total > 1
-											? `×${entry.total}`
-											: undefined
+									entry.id === 'f1-item-fanny-pack'
+										? '腰包 · 始终装备'
+										: entry.inFannyPack
+											? entry.total > 1
+												? `腰包内 ×${entry.total}`
+												: '腰包内'
+											: entry.equipped
+												? entry.total > 1
+													? `已装备 ×${entry.total}`
+													: '已装备'
+												: entry.total > 1
+													? `×${entry.total}`
+													: undefined
 								"
 								:tone="entry.equipped ? '#fbbf24' : '#f59e0b'"
 								@zoom="zoomId = $event" />
 						</div>
 						<p
 							class="mt-1.5 text-center text-[calc(10.5px*var(--ui-fs))] text-white/30 tabular-nums">
-							<template v-if="entry.equipped">
+							<template v-if="entry.id === 'f1-item-fanny-pack'">
+								始终装备 · 背包最重 3 件不计负重
+							</template>
+							<template v-else-if="entry.inFannyPack">
+								腰包内 · 不计负重<template
+									v-if="entry.bagCount > 1">
+									· 共 {{ entry.bagCount }} 件</template
+								>
+							</template>
+							<template v-else-if="entry.equipped">
 								装备中 · {{ entry.slotLabel }}槽
 								<template v-if="entry.bagCount > 0">
 									· 背包 {{ entry.bagCount }} 件
@@ -2641,7 +2680,10 @@ function useBagItem(id: string) {
 					卸下
 				</button>
 				<button
-					v-if="bagMenu.bagCount > 0"
+					v-if="
+						bagMenu.bagCount > 0 &&
+						bagMenu.id !== 'f1-item-fanny-pack'
+					"
 					type="button"
 					class="w-full rounded-lg px-2 py-1.5 text-[calc(12px*var(--ui-fs))] focus-visible:outline-none"
 					:class="
@@ -2656,7 +2698,10 @@ function useBagItem(id: string) {
 					>
 				</button>
 				<button
-					v-if="bagMenu.bagCount > 0"
+					v-if="
+						bagMenu.bagCount > 0 &&
+						bagMenu.id !== 'f1-item-fanny-pack'
+					"
 					type="button"
 					class="mt-1 w-full rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-fs))] text-white/55 hover:border-rose-400/40 hover:text-rose-200 focus-visible:outline-none"
 					@click="bagAction('drop')">
@@ -2717,7 +2762,9 @@ function useBagItem(id: string) {
 					:key="skill.id"
 					type="button"
 					class="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-left transition-colors hover:border-emerald-300/50 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/10"
-					:disabled="game.graveyard.length < game.skillLearnCost(skill.id)"
+					:disabled="
+						game.graveyard.length < game.skillLearnCost(skill.id)
+					"
 					@click="
 						game.learnSkill(skill.id);
 						learnShow = false;
@@ -2755,9 +2802,15 @@ function useBagItem(id: string) {
 				墓园里的敌人卡还不够 3 张，或者能学的技能已经学完了。
 			</p>
 			<p
-				v-else-if="!game.learnable.some((s) => game.graveyard.length >= game.skillLearnCost(s.id))"
+				v-else-if="
+					!game.learnable.some(
+						(s) =>
+							game.graveyard.length >= game.skillLearnCost(s.id),
+					)
+				"
 				class="text-[calc(12px*var(--ui-fs))] text-white/35">
-				墓园里的敌人卡还不够 5 张，暂时只能学习与专长相符的技能（需要 3 张）。
+				墓园里的敌人卡还不够 5 张，暂时只能学习与专长相符的技能（需要 3
+				张）。
 			</p>
 		</IhModal>
 
@@ -2769,7 +2822,7 @@ function useBagItem(id: string) {
 			:title="game.life > 0 ? '退休' : '倒在地下城'"
 			:subtitle="
 				game.life > 0
-					? '你活着走出了铁盔地牢，退休基金如下。'
+					? '你活着走出了铁盔地牢，得分如下。'
 					: '这一次，地下城留下了你。'
 			">
 			<div class="space-y-2">
@@ -2790,7 +2843,7 @@ function useBagItem(id: string) {
 					class="flex items-center justify-between rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2">
 					<span
 						class="text-[calc(13px*var(--ui-fs))] font-medium text-amber-200"
-						>退休基金</span
+						>得分</span
 					>
 					<span
 						class="text-[calc(18px*var(--ui-fs))] font-semibold text-amber-200 tabular-nums"
@@ -2850,7 +2903,7 @@ function useBagItem(id: string) {
 			<IhLog class="h-[58dvh]" :entries="game.log" />
 		</IhModal>
 
-		<!-- 新获得物品特写：居中大图，自动收起或点击继续 -->
+		<!-- 新获得物品特写：居中大图，点击任意处继续 -->
 		<Teleport to="body">
 			<Transition name="item-showcase">
 				<div

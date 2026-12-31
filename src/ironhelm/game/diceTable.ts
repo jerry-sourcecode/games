@@ -50,22 +50,18 @@ export const diceSettled = ref(false);
 export const lastValues = ref<number[]>([]);
 /** 等待玩家关闭骰盘 */
 let closeWaiter: (() => void) | null = null;
-/** 防止玩家一直不关导致流程卡死 */
-const CLOSE_TIMEOUT = 30000;
 /** 一次投掷最多等多久，避免物理没收敛时把回合卡住 */
 const ROLL_TIMEOUT = 7000;
 /** 收到收起请求（回放切帧 / 退出回放）：仍在抛掷，停稳后不再等按钮直接关闭 */
 let dismissAfterSettle = false;
 
+/** 骰盘不会自动收起，等待玩家点击任意处继续 */
 function waitForClose(): Promise<void> {
     return new Promise((resolve) => {
-        const finish = () => {
-            clearTimeout(timer);
+        closeWaiter = () => {
             closeWaiter = null;
             resolve();
         };
-        const timer = setTimeout(finish, CLOSE_TIMEOUT);
-        closeWaiter = finish;
     });
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
 import { formatDateTime } from "@/utils/utils";
@@ -8,6 +8,13 @@ import {
 	hoverPreviewEnabled,
 	setHoverPreviewEnabled,
 } from "@/utils/hoverPreview";
+import { useFontScale } from "@/utils/fontScale";
+import {
+	showFontScaleButton,
+	setShowFontScaleButton,
+	showRulesButton,
+	setShowRulesButton,
+} from "@/utils/uiPrefs";
 import { useHabitsRecord } from "@/habits/data/gameRecord";
 import { usePalmRecord, type PalmGrade } from "@/palm/data/palmRecord";
 import { useRegicideRecord } from "@/regicide/data/regicideRecord";
@@ -17,6 +24,12 @@ import { useIronHelmRecord } from "@/ironhelm/data/record";
 import { useStrongRecord } from "@/strong/data/strongRecord";
 import { useTmbRecord } from "@/strong/tmb/data/record";
 import { useTgtRecord } from "@/strong/tgt/data/record";
+import { useMarvelRecord } from "@/marvel/data/record";
+import {
+	useResistRecord,
+	type ResistRecord,
+} from "@/resist/data/record";
+import { SCENARIO_BY_ID } from "@/resist/data/scenarios";
 
 const router = useRouter();
 
@@ -29,6 +42,8 @@ const ironStore = useIronHelmRecord();
 const strongStore = useStrongRecord();
 const tmbStore = useTmbRecord();
 const tgtStore = useTgtRecord();
+const marvelStore = useMarvelRecord();
+const resistStore = useResistRecord();
 
 /** 一条可在「我的」里展示的战绩（时间倒序） */
 interface MeRecord {
@@ -39,6 +54,8 @@ interface MeRecord {
 	title: string;
 	detail: string;
 	hasReplay: boolean;
+	/** 回放定位键（缺省用 time）；新增游戏优先传记录 id */
+	replayKey?: string;
 	/** 打开删除确认：可选仅删回放，或删除整条记录 */
 	onDelete: () => Promise<boolean>;
 }
@@ -405,6 +422,108 @@ const ironGame = computed<MeGame>(() => {
 	};
 });
 
+const marvelGame = computed<MeGame>(() => {
+	const rows = [...marvelStore.records]
+		.sort((a, b) => b.time - a.time)
+		.map((item): MeRecord => ({
+			key: `marvel-${item.id}`,
+			time: item.time,
+			win: item.win,
+			title: `${item.win ? "胜利" : "失败"} · ${item.hero} 对阵 ${item.villain}`,
+			detail: `${item.rounds} 回合${item.expert ? " · 专家" : ""}${
+				item.reason ? ` · ${item.reason}` : ""
+			}`,
+			hasReplay: Boolean(item.replay),
+			replayKey: item.id,
+			onDelete: () =>
+				deleteRecordFlow(
+					marvelStore.records,
+					item,
+					"漫威群英传",
+					`${item.hero} 对阵 ${item.villain} · ${formatDateTime(item.time)}`,
+				),
+		}));
+	const wins = rows.filter((item) => item.win).length;
+	const avgRounds = rows.length
+		? Math.round(
+				(marvelStore.records.reduce((sum, item) => sum + item.rounds, 0) /
+					rows.length) *
+					10,
+			) / 10
+		: 0;
+	return {
+		id: "marvel",
+		name: "漫威群英传",
+		route: "/marvel",
+		accent: "#E23636",
+		played: rows.length,
+		wins,
+		judged: rows.length,
+		winRate: rate(wins, rows.length),
+		extra: rows.length ? `平均 ${avgRounds} 回合` : "",
+		records: rows,
+	};
+});
+
+const RESIST_OUTCOME: Record<ResistRecord["outcome"], string> = {
+	epic: "史诗胜利",
+	major: "重大胜利",
+	victory: "胜利",
+	minor: "小胜",
+	draw: "平局",
+	"scenario-win": "达成剧本胜利",
+	defeat: "抵抗失败",
+};
+
+const resistGame = computed<MeGame>(() => {
+	const rows = [...resistStore.records]
+		.sort((a, b) => b.time - a.time)
+		.map((item, index): MeRecord => {
+			const scenario = item.scenarioId
+				? SCENARIO_BY_ID[item.scenarioId]
+				: undefined;
+			return {
+				key: `resist-${item.id}-${index}`,
+				time: item.time,
+				win:
+					item.outcome === "defeat"
+						? false
+						: item.outcome === "draw"
+							? null
+							: true,
+				title: `${RESIST_OUTCOME[item.outcome]}${scenario ? ` · ${scenario.title}` : ""}`,
+				detail: `${item.vp} 胜利点 · ${item.rounds} 轮 · 完成 ${item.solved}/${item.failed + item.solved}${
+					scenario ? ` · ${scenario.code}` : ""
+				}`,
+				hasReplay: Boolean(item.replay),
+				replayKey: item.id,
+				onDelete: () =>
+					deleteRecordFlow(
+						resistStore.records,
+						item,
+						"抵抗！",
+						`${RESIST_OUTCOME[item.outcome]} · ${item.vp} 胜利点 · ${formatDateTime(item.time)}`,
+					),
+			};
+		});
+	const judged = rows.filter((item) => item.win !== null);
+	const wins = judged.filter((item) => item.win).length;
+	return {
+		id: "resist",
+		name: "抵抗！",
+		route: "/resist",
+		accent: "#E0705A",
+		played: rows.length,
+		wins,
+		judged: judged.length,
+		winRate: rate(wins, judged.length),
+		extra: rows.length
+			? `最高 ${Math.max(...resistStore.records.map((item) => item.vp))} 胜利点`
+			: "",
+		records: rows,
+	};
+});
+
 /* 顺序与游戏广场保持一致 */
 const games = computed<MeGame[]>(() => [
 	habitGame.value,
@@ -414,6 +533,8 @@ const games = computed<MeGame[]>(() => [
 	mintGame.value,
 	strongGame.value,
 	ironGame.value,
+	marvelGame.value,
+	resistGame.value,
 ]);
 
 const totalPlayed = computed(() =>
@@ -432,11 +553,40 @@ const overallRate = computed(() => rate(totalWins.value, totalJudged.value));
 
 function openReplay(game: MeGame, record: MeRecord) {
 	if (!record.hasReplay) return;
-	void router.push({ path: game.route, query: { replay: String(record.time) } });
+	void router.push({
+		path: game.route,
+		query: { replay: record.replayKey ?? String(record.time) },
+	});
 }
 
 function openGame(game: MeGame) {
 	void router.push(game.route);
+}
+
+/* ---------- 显示偏好：默认字号 / 全屏 / 全局按钮开关 ---------- */
+const fontScale = useFontScale();
+const isFullscreen = ref(false);
+
+function syncFullscreen() {
+	isFullscreen.value = Boolean(document.fullscreenElement);
+}
+
+onMounted(() => {
+	syncFullscreen();
+	document.addEventListener("fullscreenchange", syncFullscreen);
+});
+onBeforeUnmount(() => {
+	document.removeEventListener("fullscreenchange", syncFullscreen);
+});
+
+async function toggleFullscreen() {
+	try {
+		if (document.fullscreenElement) await document.exitFullscreen();
+		else await document.documentElement.requestFullscreen();
+	} catch {
+		/* 浏览器不支持或拒绝时保持现状 */
+	}
+	syncFullscreen();
 }
 </script>
 
@@ -460,7 +610,7 @@ function openGame(game: MeGame) {
 						class="font-display mt-3 text-[2rem] leading-none font-semibold tracking-[-0.03em] text-bone sm:text-[2.4rem]">
 						我的
 					</h1>
-					<p class="mt-3 text-[13px] leading-6 text-bone/45">
+					<p class="mt-3 text-[calc(13px*var(--ui-fs))] leading-6 text-bone/45">
 						游玩数据统计与各游戏记录；点「回放」可重看那一局，点「删除」可仅清除回放或删掉整条记录。
 					</p>
 				</header>
@@ -491,47 +641,175 @@ function openGame(game: MeGame) {
 						</p>
 						<p
 							v-if="totalJudged !== totalPlayed"
-							class="mt-1.5 text-[11px] text-bone/30">
+							class="mt-1.5 text-[calc(11px*var(--ui-fs))] text-bone/30">
 							按有胜负判定的 {{ totalJudged }} 局计算
 						</p>
 					</div>
 				</section>
 
-				<!-- 显示偏好：悬浮左侧大图预览开关 -->
+				<!-- 显示偏好：默认字号 / 全屏 / 全局按钮开关 -->
 				<section
-					class="surface rise-in mt-5 flex items-center justify-between gap-4 rounded-[22px] px-5 py-4"
+					class="surface rise-in mt-5 divide-y divide-line rounded-[22px] px-5"
 					style="animation-delay: 100ms">
-					<div class="min-w-0">
-						<p
-							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
-							悬浮大图预览
-						</p>
-						<p
-							class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
-							桌面端鼠标悬停在带放大镜的卡图上时，在屏幕左侧显示放大预览；点放大镜仍可全屏查看。
-						</p>
+					<div class="flex items-center justify-between gap-4 py-4">
+						<div class="min-w-0">
+							<p
+								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								默认字号
+							</p>
+							<p
+								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								全站字号基准（默认 120%），点击百分比可恢复 120%。
+							</p>
+						</div>
+						<div
+							class="flex shrink-0 items-center gap-1 rounded-full border border-line bg-white/[0.03] px-2 py-1">
+							<button
+								type="button"
+								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
+								:disabled="fontScale.percent.value <= 85"
+								title="缩小字号"
+								@click="fontScale.decrease()">
+								−
+							</button>
+							<button
+								type="button"
+								class="press min-w-11 cursor-pointer text-center text-[calc(11.5px*var(--ui-fs))] font-medium text-brass-200/80 tabular-nums hover:text-brass-100"
+								title="恢复 100%"
+								@click="fontScale.reset()">
+								{{ fontScale.percent.value }}%
+							</button>
+							<button
+								type="button"
+								class="press grid h-6 w-6 cursor-pointer place-items-center rounded-full text-[calc(13px*var(--ui-fs))] text-bone/60 hover:bg-white/[0.08] hover:text-bone disabled:cursor-not-allowed disabled:opacity-30"
+								:disabled="fontScale.percent.value >= 150"
+								title="放大字号"
+								@click="fontScale.increase()">
+								＋
+							</button>
+						</div>
 					</div>
-					<button
-						type="button"
-						role="switch"
-						:aria-checked="hoverPreviewEnabled"
-						aria-label="悬浮大图预览"
-						class="press relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
-						:class="
-							hoverPreviewEnabled
-								? 'border-brass-300/70 bg-brass-300/85'
-								: 'border-line-strong bg-white/[0.06]'
-						"
-						@click="setHoverPreviewEnabled(!hoverPreviewEnabled)">
-						<span
-							class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-200"
+
+					<div class="flex items-center justify-between gap-4 py-4">
+						<div class="min-w-0">
+							<p
+								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								全屏模式
+							</p>
+							<p
+								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								进入或退出浏览器全屏，进入游戏后继续保持。
+							</p>
+						</div>
+						<button
+							type="button"
+							class="press shrink-0 cursor-pointer rounded-full border border-brass-300/40 bg-brass-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+							@click="toggleFullscreen">
+							{{ isFullscreen ? "退出全屏" : "进入全屏" }}
+						</button>
+					</div>
+
+					<div class="flex items-center justify-between gap-4 py-4">
+						<div class="min-w-0">
+							<p
+								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								悬浮大图预览
+							</p>
+							<p
+								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								桌面端鼠标悬停在带放大镜的卡图上时，在屏幕左侧显示放大预览；点放大镜仍可全屏查看。
+							</p>
+						</div>
+						<button
+							type="button"
+							role="switch"
+							:aria-checked="hoverPreviewEnabled"
+							aria-label="悬浮大图预览"
+							class="press relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
 							:class="
 								hoverPreviewEnabled
-									? 'left-[calc(100%-1.125rem)] bg-[#14110a]'
-									: 'left-1 bg-bone/60'
+									? 'border-brass-300/70 bg-brass-300/85'
+									: 'border-line-strong bg-white/[0.06]'
 							"
-							aria-hidden="true" />
-					</button>
+							@click="setHoverPreviewEnabled(!hoverPreviewEnabled)">
+							<span
+								class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-200"
+								:class="
+									hoverPreviewEnabled
+										? 'left-[calc(100%-1.125rem)] bg-[#14110a]'
+										: 'left-1 bg-bone/60'
+								"
+								aria-hidden="true" />
+						</button>
+					</div>
+
+					<div class="flex items-center justify-between gap-4 py-4">
+						<div class="min-w-0">
+							<p
+								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								全局「字体」调整按钮
+							</p>
+							<p
+								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								展示右下角悬浮的 Aa 字号按钮；关闭后仍可在「我的」调整默认字号。
+							</p>
+						</div>
+						<button
+							type="button"
+							role="switch"
+							:aria-checked="showFontScaleButton"
+							aria-label="全局字体调整按钮"
+							class="press relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+							:class="
+								showFontScaleButton
+									? 'border-brass-300/70 bg-brass-300/85'
+									: 'border-line-strong bg-white/[0.06]'
+							"
+							@click="setShowFontScaleButton(!showFontScaleButton)">
+							<span
+								class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-200"
+								:class="
+									showFontScaleButton
+										? 'left-[calc(100%-1.125rem)] bg-[#14110a]'
+										: 'left-1 bg-bone/60'
+								"
+								aria-hidden="true" />
+						</button>
+					</div>
+
+					<div class="flex items-center justify-between gap-4 py-4">
+						<div class="min-w-0">
+							<p
+								class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/85">
+								展示规则按钮
+							</p>
+							<p
+								class="mt-1 text-[calc(12px*var(--ui-fs))] leading-5 text-bone/40">
+								展示各游戏左下角悬浮的「规则」入口。
+							</p>
+						</div>
+						<button
+							type="button"
+							role="switch"
+							:aria-checked="showRulesButton"
+							aria-label="展示规则按钮"
+							class="press relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+							:class="
+								showRulesButton
+									? 'border-brass-300/70 bg-brass-300/85'
+									: 'border-line-strong bg-white/[0.06]'
+							"
+							@click="setShowRulesButton(!showRulesButton)">
+							<span
+								class="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full transition-all duration-200"
+								:class="
+									showRulesButton
+										? 'left-[calc(100%-1.125rem)] bg-[#14110a]'
+										: 'left-1 bg-bone/60'
+								"
+								aria-hidden="true" />
+						</button>
+					</div>
 				</section>
 
 				<!-- 各游戏战绩 -->
@@ -554,20 +832,20 @@ function openGame(game: MeGame) {
 						<div class="flex items-center justify-between gap-3">
 							<div class="flex min-w-0 items-center gap-2.5">
 								<span
-									class="font-mono text-[10px] tracking-[0.14em] text-bone/25 tabular-nums">
+									class="font-mono text-[calc(10px*var(--ui-fs))] tracking-[0.14em] text-bone/25 tabular-nums">
 									{{ String(gi + 1).padStart(2, "0") }}
 								</span>
 								<span
 									class="h-4 w-px bg-line-strong"
 									aria-hidden="true" />
 								<h2
-									class="font-display truncate text-[17px] font-semibold tracking-[-0.01em] text-bone/95">
+									class="font-display truncate text-[calc(17px*var(--ui-fs))] font-semibold tracking-[-0.01em] text-bone/95">
 									{{ game.name }}
 								</h2>
 							</div>
 							<button
 								type="button"
-								class="press group inline-flex shrink-0 cursor-pointer items-center gap-1 text-[12px] text-bone/45 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+								class="press group inline-flex shrink-0 cursor-pointer items-center gap-1 text-[calc(12px*var(--ui-fs))] text-bone/45 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 								@click="openGame(game)">
 								去游戏
 								<span

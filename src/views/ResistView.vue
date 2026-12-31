@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
@@ -15,6 +16,7 @@ import ResistIndex from "@/resist/resist-index.vue";
 import { deleteRecordFlow } from "@/utils/recordActions";
 
 const started = ref(false);
+const route = useRoute();
 
 const record = useResistRecord();
 const game = useResistGame();
@@ -114,6 +116,25 @@ function openReplay(item: ResistRecord) {
 	if (!game.startReplay(item.replay)) return;
 	started.value = true;
 }
+
+/** 从「我的」带 ?replay=<记录 id> 进入时直接回放那一局 */
+let replayHandled = false;
+watch(
+	() => record.records,
+	(list) => {
+		if (replayHandled) return;
+		const key =
+			typeof route.query.replay === "string" ? route.query.replay : "";
+		if (!key) return;
+		const item = list.find(
+			(row) => row.id === key || String(row.time) === key,
+		);
+		if (!item?.replay) return;
+		replayHandled = true;
+		openReplay(item);
+	},
+	{ immediate: true },
+);
 </script>
 
 <template>
@@ -123,7 +144,9 @@ function openReplay(item: ResistRecord) {
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col"
 			:class="started ? 'max-w-[1720px]' : 'max-w-5xl px-4 py-3 sm:px-5'">
-			<div v-if="!started" class="mb-2 flex items-center">
+			<div
+				class="mb-2 flex items-center justify-start"
+				:class="started ? 'px-4 pt-3 sm:px-5' : ''">
 				<BackHome />
 			</div>
 

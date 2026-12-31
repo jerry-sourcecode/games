@@ -2,16 +2,21 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import type { GameplaySection } from "@/types/game";
+import type { GameplaySection, GameRulePdf } from "@/types/game";
+import { showRulesButton } from "@/utils/uiPrefs";
+import PdfViewer from "@/components/PdfViewer.vue";
 
 const props = defineProps<{
 	title: string;
 	markdown?: string;
 	sections?: GameplaySection[];
 	defaultSectionId?: string;
+	pdfs?: GameRulePdf[];
+	defaultPdfId?: string;
 }>();
 
 const open = ref(false);
+const hasPdf = computed(() => Boolean(props.pdfs?.length));
 
 const list = computed<GameplaySection[]>(() =>
 	props.sections?.length
@@ -33,6 +38,28 @@ function syncActive() {
 syncActive();
 watch(list, syncActive);
 watch(() => props.defaultSectionId, syncActive);
+watch(showRulesButton, (visible) => {
+	if (!visible) open.value = false;
+});
+
+const activePdfId = ref("");
+
+function syncPdfActive() {
+	const pdfs = props.pdfs ?? [];
+	if (pdfs.some((item) => item.id === activePdfId.value)) return;
+	const preferred = props.defaultPdfId;
+	activePdfId.value =
+		(pdfs.some((item) => item.id === preferred) ? preferred : pdfs[0]?.id) ?? "";
+}
+
+syncPdfActive();
+watch(() => props.pdfs, syncPdfActive);
+watch(() => props.defaultPdfId, syncPdfActive);
+
+const activePdf = computed(
+	() =>
+		props.pdfs?.find((item) => item.id === activePdfId.value) ?? props.pdfs?.[0],
+);
 
 const html = computed(() => {
 	const section =
@@ -48,6 +75,7 @@ const html = computed(() => {
 
 function show() {
 	syncActive();
+	syncPdfActive();
 	open.value = true;
 }
 
@@ -62,7 +90,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 <template>
 	<Teleport to="body">
 		<button
-			v-if="!open"
+			v-if="showRulesButton && !open"
 			type="button"
 			class="press fixed bottom-4 left-4 z-[55] inline-flex cursor-pointer items-center gap-2 rounded-full border border-brass-300/25 bg-ink-900/90 px-3.5 py-2 text-[calc(12.5px*var(--ui-fs))] font-medium text-brass-100/80 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.9)] backdrop-blur hover:border-brass-300/60 hover:text-brass-50 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
 			title="查看规则"
@@ -83,17 +111,23 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 		</button>
 
 		<div
-			v-else
-			class="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+			v-if="open"
+			class="fixed inset-0 z-[85] flex bg-black/70 backdrop-blur-sm"
+			:class="hasPdf ? 'flex-col' : 'items-center justify-center p-4'"
 			@click.self="open = false">
 			<div
-				class="flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[22px] border border-line bg-ink-900/97 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)] backdrop-blur-md">
+				class="flex w-full flex-col overflow-hidden border border-line bg-ink-900/97 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.95)] backdrop-blur-md"
+				:class="
+					hasPdf
+						? 'h-dvh max-w-none rounded-none border-0'
+						: 'max-h-[88dvh] max-w-2xl rounded-[22px]'
+				">
 				<header
 					class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-4">
 					<div class="min-w-0">
 						<p
 							class="eyebrow text-brass-300/70">
-							规则速览
+							{{ hasPdf ? "中文规则书" : "规则速览" }}
 						</p>
 						<h2
 							class="font-display mt-1 truncate text-[calc(17px*var(--ui-fs))] font-semibold tracking-[-0.01em] text-bone">
@@ -109,7 +143,25 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</header>
 
 				<div
-					v-if="list.length > 1"
+					v-if="hasPdf && (props.pdfs?.length ?? 0) > 1"
+					class="flex shrink-0 gap-5 overflow-x-auto border-b border-line px-5">
+					<button
+						v-for="item in props.pdfs"
+						:key="item.id"
+						type="button"
+						class="press shrink-0 cursor-pointer border-b-2 pb-2.5 text-[calc(12px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+						:class="
+							activePdf?.id === item.id
+								? 'border-brass-300 text-brass-200'
+								: 'border-transparent text-bone/40 hover:text-bone/70'
+						"
+						@click="activePdfId = item.id">
+						{{ item.label }}
+					</button>
+				</div>
+
+				<div
+					v-else-if="!hasPdf && list.length > 1"
 					class="flex shrink-0 gap-5 overflow-x-auto border-b border-line px-5">
 					<button
 						v-for="section in list"
@@ -127,6 +179,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</div>
 
 				<div
+					v-if="hasPdf && activePdf"
+					class="flex min-h-0 flex-1 flex-col px-4 pb-3">
+					<PdfViewer :load="activePdf.load" />
+				</div>
+				<div
+					v-else-if="!hasPdf"
 					class="game-rules-body min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[calc(13px*var(--ui-fs))] leading-7 text-bone/60"
 					v-html="html" />
 			</div>

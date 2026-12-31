@@ -17,6 +17,14 @@ export interface GameAuthor {
   links?: GameAuthorLink[]
 }
 
+/** 随游戏提供的中文规则书 PDF */
+export interface GameRulePdf {
+  id: string
+  label: string
+  /** 按需加载 PDF 字节的 base64 内容（避免直接请求 .pdf 触发下载插件） */
+  load: () => Promise<string>
+}
+
 /** 玩法说明里的分页（分组 / 扩展包 / 章节） */
 export interface GameplaySection {
   id: string
@@ -54,6 +62,8 @@ export interface GameDetail {
   gameplay: string
   /** 玩法说明分页；有值时「游戏玩法」内再显示一层子 Tab */
   gameplaySections?: GameplaySection[]
+  /** 中文规则书 PDF；有值时玩法说明改为直接渲染 PDF */
+  rulePdfs?: GameRulePdf[]
   /** 原作者信息 */
   author?: GameAuthor
   /** 可选行动按钮；带 `to` 时点击跳转站内路由，否则由父组件监听 `start` */

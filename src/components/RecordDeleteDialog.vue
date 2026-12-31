@@ -81,7 +81,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 .rd-eyebrow {
 	margin: 0;
-	font-size: 12px;
+	font-size: calc(12px * var(--ui-fs));
 	letter-spacing: 0.06em;
 	color: rgb(242 239 231 / 0.45);
 }
@@ -96,7 +96,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 
 .rd-desc {
 	margin: 10px 0 0;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	line-height: 1.6;
 	color: rgb(242 239 231 / 0.6);
 	overflow-wrap: anywhere;
@@ -115,7 +115,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 	border: 0;
 	border-radius: 10px;
 	font: inherit;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	font-weight: 600;
 	cursor: pointer;
 	text-align: center;

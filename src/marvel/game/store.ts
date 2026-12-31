@@ -1768,13 +1768,29 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (m.threat >= m.maxThreat) advanceMainScheme();
     }
 
+    /** 克劳主线密谋「翻开时」：从遭遇牌库弃掉卡牌，直到弃掉 1 个爪牙，将其放置进场与起始玩家交战 */
+    function klawDiscardUntilMinion(label: string) {
+        let guard = 0;
+        while (result.value === null && guard++ < 40) {
+            const cid = drawEncounterCard();
+            if (!cid) break;
+            const card = cardOf(cid);
+            if (card?.kind === "minion") {
+                putMinionIntoPlay(cid);
+                pushLog(`${label}：弃掉【${card.name}】并将其放置进场，与起始玩家交战`, "bad");
+                return;
+            }
+            encounterDiscard.value.push(cid);
+            pushLog(`${label}：从遭遇牌库弃掉【${card?.name ?? cid}】`, "info");
+        }
+    }
+
     function onMainSchemeAdvance() {
         const set = villainCard.value?.set;
         if (set === "ultron") {
             spawnDrone(1);
         } else if (set === "klaw") {
-            const id = takeMinionFromEncounter((cid) => cardOf(cid)?.set === "klaw");
-            if (id) putMinionIntoPlay(id);
+            klawDiscardUntilMinion("秘密会面（2B）翻开时");
         }
     }
 
@@ -6302,6 +6318,8 @@ export const useMarvelGame = defineStore("marvel", () => {
                 putSideSchemeIntoPlay("klaw-side_scheme-defense-network");
                 encounterDeck.value = shuffle(encounterDeck.value, rng);
             }
+            // 主线密谋 1A「地下交易」翻开时：从遭遇牌库弃牌直到弃掉 1 个爪牙，将其放置进场
+            klawDiscardUntilMinion("地下交易翻开时");
         } else if (set === "ultron") {
             pushLog(
                 "场景设置：环境【奥创无人机】在场（正面朝下的无人机为 1 密谋 / 1 攻击 / 1 生命）",
@@ -8862,6 +8880,7 @@ export const useMarvelGame = defineStore("marvel", () => {
         replayIndex,
         lastRecord,
         hasSave,
+        saveMeta,
         load,
         clearSave,
         startReplay,

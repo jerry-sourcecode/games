@@ -273,7 +273,7 @@ const fadeStyle = {
             {{ c.title }}
           </h3>
           <span
-            class="mt-0.5 shrink-0 rounded-md border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[10px] leading-none tracking-[0.12em] text-bone/30 tabular-nums transition-colors duration-300 group-hover:border-[var(--card-border)] group-hover:text-bone/65"
+            class="mt-0.5 shrink-0 rounded-md border border-white/[0.06] bg-white/[0.02] px-1.5 py-0.5 font-mono text-[calc(10px*var(--ui-fs))] leading-none tracking-[0.12em] text-bone/30 tabular-nums transition-colors duration-300 group-hover:border-[var(--card-border)] group-hover:text-bone/65"
           >
             {{ String(i + 1).padStart(2, '0') }}
           </span>

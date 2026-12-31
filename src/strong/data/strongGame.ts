@@ -1,7 +1,3 @@
-import gameplay from "../content/gameplay.md?raw";
-import solar from "../content/solar.md?raw";
-import tmb from "../content/tmb.md?raw";
-import tgt from "../content/tgt.md?raw";
 import type { GameDetail } from "@/types/game";
 
 export const STRONG_ICON_CHART = "/20strong/icon.webp";
@@ -19,12 +15,28 @@ export const strongGame: GameDetail = {
     status: "已上线",
     accent: "#F0B429",
     gradient: "linear-gradient(160deg, #3b2a07 0%, #1a1408 58%, #05060a 100%)",
-    gameplay,
-    gameplaySections: [
-        { id: "general", label: "总则", markdown: gameplay },
-        { id: "solar", label: "太阳哨兵", markdown: solar },
-        { id: "tmb", label: "骸骨险境", markdown: tmb },
-        { id: "tgt", label: "崇高胜利", markdown: tgt },
+    gameplay: "",
+    rulePdfs: [
+        {
+            id: "general",
+            label: "总则",
+            load: () => import("@/assets/rules/strong-base").then((m) => m.default),
+        },
+        {
+            id: "solar",
+            label: "太阳哨兵",
+            load: () => import("@/assets/rules/strong-solar").then((m) => m.default),
+        },
+        {
+            id: "tmb",
+            label: "骸骨险境",
+            load: () => import("@/assets/rules/strong-tmb").then((m) => m.default),
+        },
+        {
+            id: "tgt",
+            label: "崇高胜利",
+            load: () => import("@/assets/rules/strong-tgt").then((m) => m.default),
+        },
     ],
     author: {
         name: "Chip Theory Games",

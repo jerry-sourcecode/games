@@ -359,7 +359,7 @@ const cloudDotClass = computed(() => {
 
 .stage-caption {
 	margin: 0;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	letter-spacing: 0.01em;
 	color: var(--soft);
 	text-align: center;
@@ -378,7 +378,7 @@ const cloudDotClass = computed(() => {
 .stage-note {
 	display: none;
 	margin: 0;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	line-height: 1.6;
 	color: var(--mute);
 	text-align: center;
@@ -419,7 +419,7 @@ const cloudDotClass = computed(() => {
 	align-items: center;
 	gap: 7px;
 	color: var(--soft);
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	text-decoration: none;
 	transition: color 0.2s ease;
 }
@@ -434,7 +434,7 @@ const cloudDotClass = computed(() => {
 	background: none;
 	cursor: pointer;
 	font: inherit;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 }
 
 .dot {
@@ -459,7 +459,7 @@ const cloudDotClass = computed(() => {
 .hero-lead {
 	margin: 22px 0 0;
 	max-width: 34ch;
-	font-size: 17px;
+	font-size: calc(17px * var(--ui-fs));
 	line-height: 1.75;
 	color: var(--soft);
 	text-wrap: balance;
@@ -483,7 +483,7 @@ const cloudDotClass = computed(() => {
 	background: var(--brass);
 	color: #14110a;
 	font: inherit;
-	font-size: 17px;
+	font-size: calc(17px * var(--ui-fs));
 	font-weight: 650;
 	letter-spacing: 0.01em;
 	cursor: pointer;
@@ -510,7 +510,7 @@ const cloudDotClass = computed(() => {
 
 .text-link {
 	color: var(--soft);
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	text-decoration: none;
 	transition: color 0.2s ease;
 }
@@ -540,7 +540,7 @@ const cloudDotClass = computed(() => {
 
 .section-note {
 	margin: 0;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	color: var(--mute);
 }
 
@@ -596,7 +596,7 @@ const cloudDotClass = computed(() => {
 }
 
 .row-sub {
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	line-height: 1.55;
 	color: var(--soft);
 	display: -webkit-box;
@@ -606,7 +606,7 @@ const cloudDotClass = computed(() => {
 }
 
 .row-tags {
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	line-height: 1.5;
 	color: var(--mute);
 }
@@ -623,7 +623,7 @@ const cloudDotClass = computed(() => {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
-	font-size: 14px;
+	font-size: calc(14px * var(--ui-fs));
 	white-space: nowrap;
 	color: var(--soft);
 }
@@ -728,7 +728,7 @@ const cloudDotClass = computed(() => {
 	}
 
 	.stage-caption {
-		font-size: 14px;
+		font-size: calc(14px * var(--ui-fs));
 	}
 
 	.stage-note {
