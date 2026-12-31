@@ -25,15 +25,15 @@ const emit = defineEmits<{ zoom: [] }>();
 </script>
 
 <template>
-	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+	<div class="bo-panel p-3">
 		<div
 			v-hover-preview="image"
-			class="relative mx-auto w-full max-w-[200px] overflow-hidden rounded-lg border border-white/10 lg:max-w-none">
+			class="relative mx-auto w-full max-w-[200px] overflow-hidden rounded-lg border border-amber-300/25 shadow-[0_12px_30px_-16px_rgba(0,0,0,0.95)] lg:max-w-none">
 			<img :src="image" alt="" class="block w-full" />
 			<ZoomBadge @zoom="emit('zoom')" />
 		</div>
 		<p
-			class="mt-2 font-semibold"
+			class="mt-2 font-serif font-bold tracking-wide text-[#f5c96a]"
 			:class="
 				compact
 					? 'text-[calc(15px*var(--ui-fs))]'

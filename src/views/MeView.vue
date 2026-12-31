@@ -2,6 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import RecordArchive, {
+	type ArchiveDeck,
+	type ArchiveRow,
+} from "@/components/RecordArchive.vue";
 import { formatDateTime } from "@/utils/utils";
 import { deleteRecordFlow } from "@/utils/recordActions";
 import {
@@ -56,6 +60,12 @@ interface MeRecord {
 	hasReplay: boolean;
 	/** 回放定位键（缺省用 time）；新增游戏优先传记录 id */
 	replayKey?: string;
+	/** 战绩档案结构化字段 */
+	group?: string;
+	opponent?: string;
+	metric?: number | null;
+	extraMetric?: number | null;
+	rank?: number;
 	/** 打开删除确认：可选仅删回放，或删除整条记录 */
 	onDelete: () => Promise<boolean>;
 }
@@ -117,6 +127,19 @@ const habitGame = computed<MeGame>(() => {
 								.join(" · ")}`
 						: ""
 				}`,
+				group:
+					item.result === "win"
+						? "胜利"
+						: item.result === "lose"
+							? "失败"
+							: "平局",
+				opponent: item.skills?.length
+					? item.skills
+							.map((skill) => `${skill.name} ${"I".repeat(skill.level)}`)
+							.join(" · ")
+					: "未选择技能",
+				metric: item.round,
+				extraMetric: item.skills?.length ?? 0,
 				hasReplay: false,
 				onDelete: () =>
 					deleteRecordFlow(
@@ -152,6 +175,10 @@ const palmGame = computed<MeGame>(() => {
 			win: null,
 			title: `${item.score} 分 · 评价 ${item.grade}`,
 			detail: `${item.turns} 回合 · 升级 ${item.upgrades} 次`,
+			group: `评价 ${item.grade}`,
+			opponent: `${item.turns} 回合`,
+			metric: item.score,
+			extraMetric: item.upgrades,
 			hasReplay: Boolean(item.replayV2 || item.replay),
 			onDelete: () =>
 				deleteRecordFlow(
@@ -208,6 +235,19 @@ const regicideGame = computed<MeGame>(() => {
 			detail: `击败 ${item.defeated}/12 · ${item.turns} 回合${
 				item.converted ? ` · 感化 ${item.converted}` : ""
 			}`,
+			group:
+				item.result === "won"
+					? `胜利 · ${
+							item.grade === "gold"
+								? "金牌"
+								: item.grade === "silver"
+									? "银牌"
+									: "铜牌"
+						}`
+					: "失败",
+			opponent: item.boss,
+			metric: item.defeated,
+			extraMetric: item.turns,
 			hasReplay: Boolean(item.replayV2 || item.log?.length),
 			onDelete: () =>
 				deleteRecordFlow(
@@ -245,6 +285,10 @@ const sprawlGame = computed<MeGame>(() => {
 			detail: `${item.cards} 张卡${
 				item.beachName ? ` · 海滩` : ""
 			}${item.czName ? ` · 施工区域` : ""}${item.monsterDetail ? " · 破坏王" : ""}`,
+			group: item.win ? "达成目标" : "未达标",
+			opponent: `${item.total} / ${item.target} 分`,
+			metric: item.total,
+			extraMetric: item.cards,
 			hasReplay: Boolean(item.replayV2),
 			onDelete: () =>
 				deleteRecordFlow(
@@ -286,6 +330,10 @@ const mintGame = computed<MeGame>(() => {
 						: "平局"
 			} · ${item.playerScore} : ${item.aiScore}`,
 			detail: `${item.aiName} · ${item.rounds} 轮 · 建筑 ${item.playerBuildings} : ${item.aiBuildings}`,
+			group: item.aiName,
+			opponent: `${item.playerScore} : ${item.aiScore}`,
+			metric: item.playerScore,
+			extraMetric: item.playerBuildings,
 			hasReplay: Boolean(item.replayV2 || item.log?.length),
 			onDelete: () =>
 				deleteRecordFlow(
@@ -321,6 +369,11 @@ const strongGame = computed<MeGame>(() => {
 		detail: `太阳哨兵 · ${item.rounds} 轮 · 击败 ${item.kills}${
 			item.level ? ` · 等级 ${item.level}` : ""
 		}${item.task ? ` · 任务：${item.task}` : ""}`,
+		group: item.hero,
+		opponent: item.boss,
+		metric: item.rounds,
+		extraMetric: item.kills,
+		rank: item.level,
 		hasReplay: Boolean(item.replayV2),
 		onDelete: () =>
 			deleteRecordFlow(
@@ -338,6 +391,11 @@ const strongGame = computed<MeGame>(() => {
 		detail: `骸骨险境 · ${item.days} 天 · 击败 ${item.kills} · 独裁者遭遇 ${item.dictatorEncounters}${
 			item.level ? ` · 等级 ${item.level}` : ""
 		}`,
+		group: item.hero,
+		opponent: item.dictator,
+		metric: item.days,
+		extraMetric: item.kills,
+		rank: item.level,
 		hasReplay: Boolean(item.replayV2),
 		onDelete: () =>
 			deleteRecordFlow(
@@ -355,6 +413,11 @@ const strongGame = computed<MeGame>(() => {
 		detail: `崇高胜利 · ${item.rounds} 轮 · 击败 ${item.kills} · 竞争者 ${item.primus}/3${
 			item.rank ? ` · Rank ${item.rank}` : ""
 		}`,
+		group: item.hero,
+		opponent: item.scion,
+		metric: item.rounds,
+		extraMetric: item.kills,
+		rank: item.rank,
 		hasReplay: Boolean(item.replayV2),
 		onDelete: () =>
 			deleteRecordFlow(
@@ -396,6 +459,11 @@ const ironGame = computed<MeGame>(() => {
 			win: item.win,
 			title: `${item.win ? "胜利" : "失败"} · ${item.hero} 对阵 ${item.boss}`,
 			detail: `等级 ${item.level} · ${item.turns} 回合 · ${item.score} 分`,
+			group: item.hero,
+			opponent: item.boss,
+			metric: item.score,
+			extraMetric: item.kills,
+			rank: item.level,
 			hasReplay: Boolean(item.replayV2),
 			onDelete: () =>
 				deleteRecordFlow(
@@ -433,6 +501,10 @@ const marvelGame = computed<MeGame>(() => {
 			detail: `${item.rounds} 回合${item.expert ? " · 专家" : ""}${
 				item.reason ? ` · ${item.reason}` : ""
 			}`,
+			group: item.hero,
+			opponent: item.villain,
+			metric: item.rounds,
+			extraMetric: null,
 			hasReplay: Boolean(item.replay),
 			replayKey: item.id,
 			onDelete: () =>
@@ -495,6 +567,10 @@ const resistGame = computed<MeGame>(() => {
 				detail: `${item.vp} 胜利点 · ${item.rounds} 轮 · 完成 ${item.solved}/${item.failed + item.solved}${
 					scenario ? ` · ${scenario.code}` : ""
 				}`,
+				group: scenario ? scenario.title : "标准对局",
+				opponent: RESIST_OUTCOME[item.outcome],
+				metric: item.vp,
+				extraMetric: item.solved,
 				hasReplay: Boolean(item.replay),
 				replayKey: item.id,
 				onDelete: () =>
@@ -550,6 +626,38 @@ const totalWins = computed(() =>
 	),
 );
 const overallRate = computed(() => rate(totalWins.value, totalJudged.value));
+
+const ME_DECKS = computed<ArchiveDeck[]>(() =>
+	games.value.map((g) => ({ key: g.id, name: g.name })),
+);
+const archiveRows = computed<ArchiveRow[]>(() =>
+	games.value.flatMap((game) =>
+		game.records.map((item) => ({
+			key: `${game.id}-${item.key}`,
+			time: item.time,
+			deck: game.id,
+			hero: item.group ?? item.title,
+			opponent: item.opponent ?? item.detail,
+			win: item.win,
+			metric: item.metric ?? null,
+			extraMetric: item.extraMetric ?? null,
+			rank: item.rank,
+			detail: `${item.title} · ${item.detail}`,
+			hasReplay: item.hasReplay,
+			onReplay: () => openReplay(game, item),
+			onDelete: () => item.onDelete(),
+		})),
+	),
+);
+const archiveKpi4 = (items: ArchiveRow[]) =>
+	String(items.reduce((sum, r) => sum + (r.extraMetric ?? 0), 0));
+const archiveContext = (deckKey: string) =>
+	games.value.find((g) => g.id === deckKey)?.extra ?? "";
+
+function openGameById(id: string) {
+	const game = games.value.find((g) => g.id === id);
+	if (game) openGame(game);
+}
 
 function openReplay(game: MeGame, record: MeRecord) {
 	if (!record.hasReplay) return;
@@ -812,147 +920,23 @@ async function toggleFullscreen() {
 					</div>
 				</section>
 
-				<!-- 各游戏战绩 -->
-				<section class="mt-5 grid gap-4 lg:grid-cols-2">
-					<article
-						v-for="(game, gi) in games"
-						:key="game.id"
-						class="surface rise-in relative flex min-w-0 flex-col overflow-hidden rounded-[22px] p-5"
-						:style="{
-							animationDelay: `${120 + gi * 55}ms`,
-						}">
-						<!-- 顶部游戏强调线 -->
-						<span
-							class="pointer-events-none absolute inset-x-0 top-0 h-px"
-							:style="{
-								background: `linear-gradient(90deg, ${game.accent}cc, ${game.accent}22 45%, transparent 80%)`,
-							}"
-							aria-hidden="true" />
-
-						<div class="flex items-center justify-between gap-3">
-							<div class="flex min-w-0 items-center gap-2.5">
-								<span
-									class="font-mono text-[calc(10px*var(--ui-small-fs))] tracking-[0.14em] text-bone/25 tabular-nums">
-									{{ String(gi + 1).padStart(2, "0") }}
-								</span>
-								<span
-									class="h-4 w-px bg-line-strong"
-									aria-hidden="true" />
-								<h2
-									class="font-display truncate text-[calc(17px*var(--ui-fs))] font-semibold tracking-[-0.01em] text-bone/95">
-									{{ game.name }}
-								</h2>
-							</div>
-							<button
-								type="button"
-								class="press group inline-flex shrink-0 cursor-pointer items-center gap-1 text-[calc(12px*var(--ui-small-fs))] text-bone/45 hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-								@click="openGame(game)">
-								去游戏
-								<span
-									aria-hidden="true"
-									class="transition-transform duration-300 group-hover:translate-x-0.5">
-									→
-								</span>
-							</button>
-						</div>
-
-						<div
-							class="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[calc(12px*var(--ui-small-fs))]">
-							<span class="text-bone/70 tabular-nums">
-								{{ game.played }} 局
-							</span>
-							<span
-								v-if="game.winRate !== null"
-								class="inline-flex items-center gap-1.5 text-emerald-200/85 tabular-nums">
-								<span
-									class="h-1 w-1 rounded-full bg-emerald-300"
-									aria-hidden="true" />
-								胜 {{ game.wins }} · 胜率 {{ game.winRate }}%
-							</span>
-							<span
-								v-else-if="game.played"
-								class="inline-flex items-center gap-1.5 text-sky-200/80">
-								<span
-									class="h-1 w-1 rounded-full bg-sky-300"
-									aria-hidden="true" />
-								计分游戏
-							</span>
-							<span
-								v-if="game.extra"
-								class="text-[calc(11.5px*var(--ui-small-fs))] text-bone/35 tabular-nums">
-								{{ game.extra }}
-							</span>
-						</div>
-
-						<ul
-							v-if="game.records.length"
-							class="mt-4 flex max-h-72 flex-col overflow-y-auto pr-1">
-							<li
-								v-for="item in game.records"
-								:key="item.key"
-								class="flex items-center gap-2.5 border-t border-line py-2.5 first:border-t-0 first:pt-1">
-								<span
-									class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(10.5px*var(--ui-small-fs))] font-semibold"
-									:class="
-										item.win === true
-											? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
-											: item.win === false
-												? 'border-rose-400/30 bg-rose-500/10 text-rose-200'
-												: 'border-line bg-white/[0.04] text-bone/45'
-									">
-									{{
-										item.win === true
-											? "胜"
-											: item.win === false
-												? "负"
-												: "记"
-									}}
-								</span>
-								<div class="min-w-0 flex-1">
-									<p
-										class="truncate text-[calc(12.5px*var(--ui-small-fs))] text-bone/80">
-										{{ item.title }}
-									</p>
-									<p
-										class="mt-0.5 truncate text-[calc(11px*var(--ui-small-fs))] text-bone/30">
-										{{ formatDateTime(item.time) }} ·
-										{{ item.detail }}
-									</p>
-								</div>
-								<button
-									v-if="item.hasReplay"
-									type="button"
-									class="press shrink-0 cursor-pointer rounded-full border px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									:style="{
-										color: game.accent,
-										borderColor: `${game.accent}55`,
-										backgroundColor: `${game.accent}14`,
-									}"
-									title="逐步回放这一局"
-									@click="openReplay(game, item)">
-									回放
-								</button>
-								<span
-									v-else
-									class="shrink-0 rounded-full border border-line px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-bone/20"
-									title="这局没有留下回放">
-									无回放
-								</span>
-								<button
-									type="button"
-									class="press shrink-0 cursor-pointer rounded-full border border-line px-2 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-bone/35 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									title="删除回放或这条记录"
-									@click="item.onDelete()">
-									删除
-								</button>
-							</li>
-						</ul>
-						<p
-							v-else
-							class="mt-4 rounded-xl border border-dashed border-line px-3 py-5 text-center text-[calc(12px*var(--ui-small-fs))] text-bone/25">
-							还没有对局记录
-						</p>
-					</article>
+				<!-- 全站战绩档案 -->
+				<section class="rise-in mt-5">
+					<RecordArchive
+						:rows="archiveRows"
+						:decks="ME_DECKS"
+						title="全站战绩档案"
+						note="按游戏汇总所有对局；点「去游戏」进入对应游戏，点「回放」重看那一局"
+						:context-note="archiveContext"
+						kpi4-label="累计击败 / 得分"
+						:kpi4="archiveKpi4"
+						group-label="英雄 / 维度"
+						hero-label="英雄 / 维度"
+						opponent-label="对手 / 结果"
+						metric-label="主要指标"
+						extra-label="击败 / 副指标"
+						action-label="去游戏"
+						:on-action="openGameById" />
 				</section>
 			</main>
 		</div>

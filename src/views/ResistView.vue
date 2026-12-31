@@ -14,6 +14,7 @@ import { useResistGame } from "@/resist/game/store";
 import type { Outcome } from "@/resist/game/types";
 import ResistIndex from "@/resist/resist-index.vue";
 import { deleteRecordFlow } from "@/utils/recordActions";
+import RecordArchive, { type ArchiveRow } from "@/components/RecordArchive.vue";
 
 const started = ref(false);
 const route = useRoute();
@@ -23,6 +24,34 @@ const game = useResistGame();
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
+
+const archiveRows = computed<ArchiveRow[]>(() =>
+	rows.value.map((item) => ({
+		key: `resist-${item.id}-${item.time}`,
+		time: item.time,
+		deck: MODE_META[item.mode] ?? item.mode,
+		hero: item.scenarioId
+			? SCENARIO_BY_ID[item.scenarioId]?.title ?? "剧本对局"
+			: "标准对局",
+		opponent: `${OUTCOME_META[item.outcome].text} · ${item.vp} 分`,
+		win:
+			item.outcome === "defeat"
+				? false
+				: item.outcome === "draw"
+					? null
+					: true,
+		metric: item.vp,
+		extraMetric: item.solved,
+		detail: `${OUTCOME_META[item.outcome].text} · ${item.vp} 胜利点 · ${item.solved}/${
+			item.totalMissions ?? 10
+		} 任务 · ${item.rounds} 回合${item.note ? ` · ${item.note}` : ""}`,
+		hasReplay: Boolean(item.replay),
+		onReplay: () => openReplay(item),
+		onDelete: () => onDelete(item),
+	})),
+);
+const archiveKpi4 = (items: ArchiveRow[]) =>
+	String(items.reduce((m, r) => Math.max(m, r.metric ?? 0), 0));
 
 const OUTCOME_META: Record<Outcome, { short: string; text: string; cls: string }> = {
 	epic: {
@@ -153,95 +182,19 @@ watch(
 
 			<main class="flex-1">
 				<GameIntro v-show="!started" :game="resistGame" @start="start">
-					<div class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
-						<div class="flex items-center justify-between gap-2">
-							<p class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
-								最近 {{ rows.length }} 局 · 按时间倒序
-							</p>
-							<button
-								v-if="rows.length"
-								type="button"
-								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-								@click="record.clear()">
-								清空记录
-							</button>
-						</div>
-
-						<ul
-							v-if="rows.length"
-							class="mt-2 flex max-h-[300px] flex-col gap-1 overflow-y-auto pr-1">
-							<li
-								v-for="item in rows"
-								:key="item.id"
-								class="flex items-center gap-1">
-								<div
-									class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))]"
-									:title="`${item.label}${item.note ? `\n${item.note}` : ''}`">
-									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11px*var(--ui-small-fs))] font-semibold"
-										:class="OUTCOME_META[item.outcome].cls">
-										{{ OUTCOME_META[item.outcome].short }}
-									</span>
-									<span class="shrink-0 text-white/35 tabular-nums">
-										{{ formatTime(item.time) }}
-									</span>
-									<span class="shrink-0 font-medium text-white/75">
-										{{ OUTCOME_META[item.outcome].text }}
-									</span>
-									<span
-										v-if="item.scenarioId"
-										class="shrink-0 rounded-md border border-[#f1a66a]/35 bg-[#f1a66a]/10 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-[#ffd9b8]/85"
-										:title="scenarioTitle(item)">
-										{{ scenarioCode(item) }}
-									</span>
-									<span class="shrink-0 text-[#ffd9b8]/80 tabular-nums">
-										{{ item.vp }} 分
-									</span>
-									<span class="shrink-0 text-white/40 tabular-nums">
-										{{ item.solved }}/{{ item.totalMissions ?? 10 }} 任务
-									</span>
-									<span
-										v-if="item.failed"
-										class="shrink-0 text-rose-200/70 tabular-nums">
-										失败 {{ item.failed }}/2
-									</span>
-									<span
-										v-if="item.civilians"
-										class="shrink-0 text-rose-200/60 tabular-nums">
-										平民 {{ item.civilians }}/5
-									</span>
-									<span class="shrink-0 text-white/30 tabular-nums">
-										{{ item.rounds }} 回合
-									</span>
-									<span
-										class="ml-auto shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] text-white/40">
-										{{ MODE_META[item.mode] ?? item.mode }}
-									</span>
-								</div>
-								<button
-									v-if="item.replay"
-									type="button"
-									class="shrink-0 cursor-pointer rounded-lg border border-[#f1a66a]/40 bg-[#f1a66a]/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-[#ffe3c8] transition-colors hover:border-[#f1a66a]/70 hover:bg-[#f1a66a]/20 focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/60 focus-visible:outline-none"
-									title="查看这局的逐帧回放"
-									@click="openReplay(item)">
-									回放
-								</button>
-								<button
-									type="button"
-									class="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									title="删除这条记录"
-									@click="onDelete(item)">
-									删除
-								</button>
-							</li>
-						</ul>
-
-						<p
-							v-else
-							class="py-7 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
-							还没有对局记录，打完一局会出现在这里。
-						</p>
-					</div>
+					<RecordArchive
+						:rows="archiveRows"
+						title="战绩档案"
+						note="按模式与剧本汇总抵抗！对局，支持逐步回放"
+						kpi4-label="最高胜利点"
+						:kpi4="archiveKpi4"
+						group-label="剧本"
+						hero-label="剧本"
+						opponent-label="结果"
+						metric-label="胜利点"
+						extra-label="完成任务"
+						show-clear
+						:on-clear="() => record.clear()" />
 				</GameIntro>
 
 				<section v-show="started" class="relative">

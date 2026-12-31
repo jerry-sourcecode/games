@@ -11,6 +11,10 @@ import type { MarvelRecord } from "@/marvel/game/snapshot";
 import { useMarvelGame } from "@/marvel/game/store";
 import MarvelIndex from "@/marvel/marvel-index.vue";
 import { deleteRecordFlow } from "@/utils/recordActions";
+import RecordArchive, {
+	type ArchiveRow,
+	type ArchiveDeck,
+} from "@/components/RecordArchive.vue";
 
 const started = ref(false);
 const route = useRoute();
@@ -28,6 +32,38 @@ const recordRows = computed(() =>
 		modularName: MODULAR_NAME[item.modular] ?? item.modular,
 	})),
 );
+
+const MARVEL_DECKS: ArchiveDeck[] = [
+	{ key: "标准模式", name: "标准模式" },
+	{ key: "专家模式", name: "专家模式" },
+];
+const archiveRows = computed<ArchiveRow[]>(() =>
+	recordRows.value.map((item) => ({
+		key: `marvel-${item.id}`,
+		time: item.time,
+		deck: item.expert ? "专家模式" : "标准模式",
+		hero: item.hero,
+		opponent: item.villain,
+		win: item.win,
+		metric: item.rounds,
+		extraMetric: null,
+		detail: `${item.hero} vs ${item.villain} · ${item.modularName}${
+			item.expert ? " · 专家" : ""
+		}${item.reason ? ` · ${item.reason}` : ""}`,
+		hasReplay: Boolean(item.replay),
+		onReplay: () => openReplay(item),
+		onDelete: () => onDelete(item),
+	})),
+);
+const archiveKpi4 = (items: ArchiveRow[]) => {
+	if (!items.length) return "0";
+	return String(
+		Math.round(
+			(items.reduce((sum, r) => sum + (r.metric ?? 0), 0) / items.length) *
+				10,
+		) / 10,
+	);
+};
 
 function pad2(value: number) {
 	return String(value).padStart(2, "0");
@@ -102,95 +138,19 @@ watch(
 
 			<main class="flex-1">
 				<GameIntro v-show="!started" :game="marvelGame" @start="start">
-					<div
-						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
-						<div class="flex items-center justify-between gap-2">
-							<p
-								class="text-[calc(13px*var(--ui-small-fs))] text-bone/35">
-								最近 {{ recordRows.length }} 局
-							</p>
-							<button
-								v-if="recordRows.length"
-								type="button"
-								class="cursor-pointer rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13px*var(--ui-small-fs))] text-bone/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-								@click="record.clear()">
-								清空记录
-							</button>
-						</div>
-
-						<ul
-							v-if="recordRows.length"
-							class="mt-2.5 flex max-h-[320px] flex-col gap-1.5 overflow-y-auto pr-1">
-							<li
-								v-for="item in recordRows"
-								:key="item.id"
-								class="flex items-center gap-1.5">
-								<div
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(14px*var(--ui-fs))]">
-									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(12.5px*var(--ui-small-fs))] font-semibold"
-										:class="
-											item.win
-												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
-												: 'border-rose-400/30 bg-rose-500/10 text-rose-200'
-										">
-										{{ item.win ? "胜" : "负" }}
-									</span>
-									<span
-										class="shrink-0 text-bone/35 tabular-nums">
-										{{ formatTime(item.time) }}
-									</span>
-									<span class="min-w-0 truncate text-bone/70">
-										{{ item.hero }}
-										<span class="mx-1 text-bone/30"
-											>vs</span
-										>
-										{{ item.villain }}
-									</span>
-									<span
-										class="hidden shrink-0 text-bone/30 sm:inline">
-										第 {{ item.rounds }} 回合
-									</span>
-									<span
-										v-if="item.modularName"
-										class="hidden shrink-0 text-bone/30 md:inline">
-										{{ item.modularName
-										}}{{ item.expert ? " · 专家" : "" }}
-									</span>
-								</div>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									:class="
-										item.replay
-											? 'cursor-pointer border-brass-300/40 bg-brass-300/[0.10] text-brass-100 hover:bg-brass-300/20'
-											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-bone/25'
-									"
-									:disabled="!item.replay"
-									:title="
-										item.replay
-											? '逐步回放这一局'
-											: '结算时未保存回放'
-									"
-									@click="openReplay(item)">
-									回放
-								</button>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									title="删除回放或这条记录"
-									@click="onDelete(item)">
-									删除
-								</button>
-							</li>
-						</ul>
-
-						<p
-							v-else
-							class="py-7 text-center text-[calc(14px*var(--ui-fs))] text-bone/25">
-							还没有对局记录，打完一局会出现在这里（结算时可保存回放）。
-						</p>
-					</div>
+					<RecordArchive
+						:rows="archiveRows"
+						:decks="MARVEL_DECKS"
+						title="战绩档案"
+						note="按模式与英雄汇总漫威群英传对局，支持逐步回放"
+						kpi4-label="平均回合"
+						:kpi4="archiveKpi4"
+						group-label="英雄"
+						hero-label="英雄"
+						opponent-label="反派"
+						metric-label="回合"
+						show-clear
+						:on-clear="() => record.clear()" />
 				</GameIntro>
 
 				<section

@@ -187,6 +187,8 @@ export interface HeroHooks {
     onFormChange?: (ctx: ExpansionCtx, to: PlayerForm) => void;
     /** 打出事件之后（如惊奇女士「变形基因」回收事件） */
     onEventPlayed?: (ctx: ExpansionCtx, cardId: string) => void;
+    /** 打出任意玩家牌之后（如黑寡妇「任务准备」、卡魔拉「计策/精准」） */
+    onCardPlayed?: (ctx: ExpansionCtx, cardId: string) => void;
     /** 打出盟友之后（如史蒂夫·罗杰斯首个盟友费用 -1） */
     onAllyPlayed?: (ctx: ExpansionCtx, cardId: string) => void;
     /** 每轮开始 */
@@ -203,12 +205,20 @@ export interface ScenarioHooks {
     onSetup?: (ctx: ExpansionCtx) => void;
     /** 反派阶段开始时（如延时指示物结算） */
     onVillainPhaseStart?: (ctx: ExpansionCtx) => void;
+    /** 反派将要激活（攻击 / 密谋）：返回 true 表示本次激活已被强制打断替代 */
+    onVillainActivate?: (ctx: ExpansionCtx, isAttack: boolean) => boolean;
+    /** 反派将要承受伤害：返回实际仍需承受的伤害数 */
+    onVillainWouldTakeDamage?: (ctx: ExpansionCtx, amount: number) => number;
     /** 反派阶段翻开遭遇牌后 */
     onVillainPhaseAfterReveal?: (ctx: ExpansionCtx) => void;
     /** 主线密谋推进到下一阶段后 */
     onMainSchemeAdvance?: (ctx: ExpansionCtx) => void;
     /** 环境卡牌进场时 */
     onEnvironmentEnter?: (ctx: ExpansionCtx, cardId: string) => void;
+    /** 玩家变换身份后 */
+    onFormChange?: (ctx: ExpansionCtx, toHero: boolean) => void;
+    /** 支线密谋被击败后 */
+    onSideSchemeDefeated?: (ctx: ExpansionCtx, cardId: string) => void;
     /** 反派阶段被击败后 */
     onVillainDefeated?: (ctx: ExpansionCtx) => void;
     /** 剧本胜利判定覆盖（返回 true 表示满足特殊胜利条件） */

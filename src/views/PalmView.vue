@@ -17,8 +17,7 @@ import {
 	type PalmRecord,
 	type PalmReplayStep,
 } from "@/palm/data/palmRecord";
-import { NDataTable } from "naive-ui";
-import type { DataTableColumns } from "naive-ui";
+import RecordArchive, { type ArchiveRow } from "@/components/RecordArchive.vue";
 import { formatDateTime } from "@/utils/utils";
 import { deleteRecordFlow } from "@/utils/recordActions";
 
@@ -36,6 +35,32 @@ function beginGame() {
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...palmRecord.records].reverse());
+
+const archiveRows = computed<ArchiveRow[]>(() =>
+	rows.value.map((item) => ({
+		key: `palm-${item.time}`,
+		time: item.time,
+		deck: "棕榈岛",
+		hero: `评价 ${item.grade}`,
+		opponent: `${item.turns} 回合`,
+		win: null,
+		metric: item.score,
+		extraMetric: item.upgrades,
+		detail: `${item.score} 分 · 评价 ${item.grade} · ${item.turns} 回合 · 升级 ${item.upgrades} 次`,
+		hasReplay: Boolean(item.replayV2),
+		onReplay: () => openReplay(item),
+		onDelete: () => onDelete(item),
+	})),
+);
+const archiveKpi4 = (items: ArchiveRow[]) => {
+	if (!items.length) return "0";
+	return String(
+		Math.round(
+			(items.reduce((sum, r) => sum + (r.metric ?? 0), 0) / items.length) *
+				10,
+		) / 10,
+	);
+};
 
 /* ---------- 回放 ---------- */
 
@@ -119,160 +144,6 @@ function toggleStep(index: number) {
 	replayOpen.value = replayOpen.value === index ? null : index;
 }
 
-const GRADE_TONE: Record<
-	PalmGrade,
-	{ color: string; bg: string; border: string }
-> = {
-	S: {
-		color: "#fbbf24",
-		bg: "rgba(251,191,36,0.12)",
-		border: "rgba(251,191,36,0.35)",
-	},
-	A: {
-		color: "#a78bfa",
-		bg: "rgba(167,139,250,0.12)",
-		border: "rgba(167,139,250,0.35)",
-	},
-	B: {
-		color: "#38bdf8",
-		bg: "rgba(56,189,248,0.12)",
-		border: "rgba(56,189,248,0.35)",
-	},
-	C: {
-		color: "#94a3b8",
-		bg: "rgba(148,163,184,0.12)",
-		border: "rgba(148,163,184,0.32)",
-	},
-	D: {
-		color: "#64748b",
-		bg: "transparent",
-		border: "rgba(100,116,139,0.3)",
-	},
-	"—": {
-		color: "#64748b",
-		bg: "transparent",
-		border: "rgba(100,116,139,0.3)",
-	},
-};
-
-const columns: DataTableColumns<PalmRecord> = [
-	{
-		title: "时间",
-		key: "time",
-		render: (row) => h("p", null, formatDateTime(row.time)),
-	},
-	{
-		title: "得分",
-		key: "score",
-		render: (row) =>
-			h(
-				"span",
-				{ style: { fontWeight: 600, color: "#e2e8f0" } },
-				String(row.score),
-			),
-	},
-	{
-		title: "升级次数",
-		key: "upgrades",
-		render: (row) => h("span", null, String(row.upgrades)),
-	},
-	{
-		title: "评价",
-		key: "grade",
-		render: (row) => {
-			const tone = GRADE_TONE[row.grade] ?? GRADE_TONE["—"];
-			return h(
-				"div",
-				{
-					style: {
-						display: "inline-flex",
-						alignItems: "center",
-						padding: "2px 12px",
-						borderRadius: "6px",
-						fontSize: "13px",
-						fontWeight: 600,
-						color: tone.color,
-						backgroundColor: tone.bg,
-						border: `1px solid ${tone.border}`,
-					},
-				},
-				row.grade,
-			);
-		},
-	},
-	{
-		title: "回放",
-		key: "replay",
-		render: (row) => {
-			const hasV2 = Boolean(row.replayV2);
-			const hasOld = Boolean(row.replay?.length);
-			const color = hasV2 ? "#bae6fd" : "#94a3b8";
-			return h(
-				"button",
-				{
-					type: "button",
-					disabled: !hasV2 && !hasOld,
-					title: hasV2
-						? "逐步回放这一局"
-						: hasOld
-							? "查看旧版文字复盘（只读）"
-							: "这局没有留下回放",
-					onClick: () => {
-						if (hasV2) openReplay(row);
-						else if (hasOld) openOldReplay(row);
-					},
-					style: {
-						padding: "2px 10px",
-						borderRadius: "6px",
-						fontSize: "12px",
-						cursor:
-							hasV2 || hasOld ? "pointer" : "not-allowed",
-						opacity: hasV2 || hasOld ? 1 : 0.35,
-						color,
-						backgroundColor: hasV2
-							? "rgba(56,189,248,0.12)"
-							: hasOld
-								? "rgba(148,163,184,0.08)"
-								: "transparent",
-						border: `1px solid ${
-							hasV2
-								? "rgba(56,189,248,0.35)"
-								: "rgba(148,163,184,0.25)"
-						}`,
-					},
-				},
-				hasV2
-					? "回放"
-					: hasOld
-						? `旧复盘 · ${row.replay!.length} 步`
-						: "无",
-			);
-		},
-	},
-	{
-		title: "操作",
-		key: "delete",
-		render: (row) =>
-			h(
-				"button",
-				{
-					type: "button",
-					title: "删除回放或这条记录",
-					onClick: () => onDelete(row),
-					style: {
-						padding: "2px 10px",
-						borderRadius: "6px",
-						fontSize: "12px",
-						cursor: "pointer",
-						color: "rgba(242,239,231,0.55)",
-						backgroundColor: "rgba(242,239,231,0.05)",
-						border: "1px solid rgba(242,239,231,0.14)",
-					},
-				},
-				"删除",
-			),
-	},
-];
 </script>
 
 <template>
@@ -290,20 +161,17 @@ const columns: DataTableColumns<PalmRecord> = [
 					v-show="!started"
 					:game="palmGame"
 					@start="beginGame">
-					<div
-						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
-						<NDataTable
-							:columns="columns"
-							:data="rows"
-							size="small">
-							<template #empty>
-								<p
-									class="py-6 text-center text-[calc(13px*var(--ui-small-fs))] text-white/35">
-									暂无对局记录，完成一局后会出现在这里。
-								</p>
-							</template>
-						</NDataTable>
-					</div>
+					<RecordArchive
+						:rows="archiveRows"
+						title="战绩档案"
+						note="按评价汇总棕榈岛对局，支持逐步回放"
+						kpi4-label="平均得分"
+						:kpi4="archiveKpi4"
+						group-label="评价"
+						hero-label="评价"
+						opponent-label="回合"
+						metric-label="得分"
+						extra-label="升级次数" />
 				</GameIntro>
 
 				<section

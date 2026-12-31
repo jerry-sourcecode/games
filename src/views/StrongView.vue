@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
-import { NDataTable } from "naive-ui";
+import RecordArchive, {
+	type ArchiveRow,
+	type ArchiveDeck,
+} from "@/components/RecordArchive.vue";
 import StrongIndex from "@/strong/strong-index.vue";
 import TmbIndex from "@/strong/tmb/tmb-index.vue";
 import TgtIndex from "@/strong/tgt/tgt-index.vue";
@@ -16,8 +19,8 @@ import { useStrongGame } from "@/strong/game/store";
 import { useTmbGame } from "@/strong/tmb/game/store";
 import { useTgtGame } from "@/strong/tgt/game/store";
 import { useCloudSave } from "@/cloud/store";
-import { formatDateTime } from "@/utils/utils";
 import { deleteRecordFlow } from "@/utils/recordActions";
+import { formatDateTime } from "@/utils/utils";
 
 const started = ref(false);
 /** 进入游戏后先选模组：solar = 太阳哨兵，tmb = 骸骨险境，tgt = 崇高胜利 */
@@ -174,6 +177,7 @@ interface CombinedRecord {
 	kills: number;
 	win: boolean;
 	extra: string;
+	rank?: number;
 	replayV2?: unknown;
 }
 
@@ -184,6 +188,7 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 			time: item.time,
 			module: "太阳哨兵",
 			moduleKey: "solar" as const,
+			rank: item.level,
 			replayV2: item.replayV2,
 			hero: item.hero,
 			boss: item.boss,
@@ -202,6 +207,7 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 			time: item.time,
 			module: "骸骨险境",
 			moduleKey: "tmb" as const,
+			rank: item.level,
 			replayV2: item.replayV2,
 			hero: item.hero,
 			boss: item.dictator,
@@ -215,6 +221,7 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 			time: item.time,
 			module: "崇高胜利",
 			moduleKey: "tgt" as const,
+			rank: item.rank,
 			replayV2: item.replayV2,
 			hero: item.hero,
 			boss: item.scion,
@@ -226,6 +233,32 @@ const combinedRecords = computed<CombinedRecord[]>(() => {
 	];
 	return rows.sort((a, b) => b.time - a.time);
 });
+
+const STRONG_DECKS: ArchiveDeck[] = [
+	{ key: "太阳哨兵", name: "太阳哨兵", levelName: "太阳士兵" },
+	{ key: "骸骨险境", name: "骸骨险境", levelName: "骸骨险境" },
+	{ key: "崇高胜利", name: "崇高胜利", levelName: "天选之子" },
+];
+const strongContext = (deck: string) =>
+	deck === "骸骨险境" ? "当前难度：1: 骸骨险境" : `当前难度：1: ${STRONG_DECKS.find((d) => d.key === deck)?.levelName ?? ""}`;
+
+const archiveRows = computed<ArchiveRow[]>(() =>
+	combinedRecords.value.map((row) => ({
+		key: row.key,
+		time: row.time,
+		deck: row.module,
+		hero: row.hero,
+		opponent: row.boss,
+		win: row.win,
+		metric: row.length,
+		extraMetric: row.kills,
+		detail: row.extra,
+		rank: row.rank,
+		hasReplay: Boolean(row.replayV2),
+		onReplay: () => openReplay(row.moduleKey, row),
+		onDelete: () => onDelete(row),
+	})),
+);
 
 function onDelete(row: CombinedRecord) {
 	const list =
@@ -250,149 +283,6 @@ function backToHome() {
 	playing.value = false;
 	started.value = false;
 }
-
-const recordColumns = [
-	{
-		title: "时间",
-		key: "time",
-		render(row: CombinedRecord) {
-			return h("p", null, formatDateTime(row.time));
-		},
-	},
-	{
-		title: "模组",
-		key: "module",
-		render(row: CombinedRecord) {
-			const accent =
-				row.module === "骸骨险境"
-					? {
-							color: "#e4a0b0",
-							bg: "rgba(244, 63, 94, 0.12)",
-							border: "rgba(244, 63, 94, 0.32)",
-						}
-					: row.module === "崇高胜利"
-						? {
-								color: "#8fd5c0",
-								bg: "rgba(45, 212, 191, 0.12)",
-								border: "rgba(45, 212, 191, 0.32)",
-							}
-						: {
-								color: "#f0c670",
-								bg: "rgba(240, 180, 41, 0.12)",
-								border: "rgba(240, 180, 41, 0.32)",
-							};
-			return h(
-				"span",
-				{
-					style: {
-						display: "inline-flex",
-						alignItems: "center",
-						padding: "2px 9px",
-						borderRadius: "999px",
-						fontSize: "12px",
-						color: accent.color,
-						backgroundColor: accent.bg,
-						border: `1px solid ${accent.border}`,
-					},
-				},
-				row.module,
-			);
-		},
-	},
-	{ title: "英雄", key: "hero" },
-	{ title: "头目", key: "boss" },
-	{ title: "轮数", key: "length" },
-	{ title: "击败", key: "kills" },
-	{ title: "备注", key: "extra" },
-	{
-		title: "结果",
-		key: "win",
-		render(row: CombinedRecord) {
-			const win = row.win;
-			return h(
-				"div",
-				{
-					style: {
-						display: "inline-flex",
-						alignItems: "center",
-						padding: "3px 12px",
-						borderRadius: "6px",
-						fontSize: "14px",
-						color: win ? "#34d399" : "#f87171",
-						backgroundColor: win
-							? "rgba(52, 211, 153, 0.1)"
-							: "rgba(248, 113, 113, 0.1)",
-						border: `1px solid ${
-							win
-								? "rgba(52, 211, 153, 0.3)"
-								: "rgba(248, 113, 113, 0.3)"
-						}`,
-					},
-				},
-				h("span", win ? "胜利" : "失败"),
-			);
-		},
-	},
-	{
-		title: "回放",
-		key: "replay",
-		render(row: CombinedRecord) {
-			const canReplay = Boolean(row.replayV2);
-			return h(
-				"button",
-				{
-					type: "button",
-					disabled: !canReplay,
-					class: "press",
-					title: canReplay ? "逐步回放这一局" : "这局没有留下回放",
-					onClick: () => {
-						if (canReplay) void openReplay(row.moduleKey, row);
-					},
-					style: {
-						padding: "2px 10px",
-						borderRadius: "6px",
-						fontSize: "12px",
-						cursor: canReplay ? "pointer" : "not-allowed",
-						opacity: canReplay ? 1 : 0.35,
-						color: "#eed08f",
-						backgroundColor: canReplay
-							? "rgba(220, 181, 107, 0.12)"
-							: "rgba(148, 163, 184, 0.06)",
-						border: canReplay
-							? "1px solid rgba(220, 181, 107, 0.34)"
-							: "1px solid rgba(148, 163, 184, 0.15)",
-					},
-				},
-				"回放",
-			);
-		},
-	},
-	{
-		title: "操作",
-		key: "delete",
-		render(row: CombinedRecord) {
-			return h(
-				"button",
-				{
-					type: "button",
-					class: "press",
-					title: "删除回放或这条记录",
-					onClick: () => onDelete(row),
-					style: {
-						padding: "2px 10px",
-						borderRadius: "6px",
-						fontSize: "12px",
-						cursor: "pointer",
-						color: "rgba(242,239,231,0.55)",
-						backgroundColor: "rgba(242,239,231,0.05)",
-						border: "1px solid rgba(242,239,231,0.14)",
-					},
-				},
-				"删除",
-			);
-		},
-	},
-];
 
 // 进游戏前先拉一次云存档，记录列表才是最新的
 void cloud.ready();
@@ -433,15 +323,14 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 					v-if="!started"
 					:game="strongGame"
 					@start="started = true">
-					<p
-						v-if="!combinedRecords.length"
-						class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
-						还没有战绩。两个模组的对局记录都会汇总在这里。
-					</p>
-					<NDataTable
-						v-else
-						:columns="recordColumns"
-						:data="combinedRecords" />
+					<RecordArchive
+						:rows="archiveRows"
+						:decks="STRONG_DECKS"
+						title="第一季战绩档案"
+						note="按牌组汇总出征记录，支持逐帧回放与删除"
+						:context-note="strongContext"
+						metric-label="轮数 / 天数"
+						extra-label="击败敌人" />
 				</GameIntro>
 
 				<section v-else-if="!moduleId" class="relative">

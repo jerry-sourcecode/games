@@ -126,8 +126,15 @@ export interface MarvelSnapshot {
   specialDiscard?: string[];
   /** 布鲁诺·卡雷利收起的牌（旧存档可能没有该字段） */
   brunoStored?: string[];
-  /** 鹰眼箭袋附属的箭矢事件（旧存档可能没有该字段） */
-  quiverArrows?: string[];
+    /** 鹰眼箭袋附属的箭矢事件（旧存档可能没有该字段） */
+    quiverArrows?: string[];
+    /** 三形态英雄当前英雄形态：hero / tiny / giant（旧存档可能没有该字段） */
+    heroForm?: "hero" | "tiny" | "giant";
+    /** 奇异博士咒术牌库 / 弃牌堆（旧存档可能没有该字段） */
+    invocationDeck?: string[];
+    invocationDiscard?: string[];
+    /** 星爵面前正面朝下的遭遇卡牌数（旧存档可能没有该字段） */
+    faceDownEncounters?: number;
 }
 
 /** 翻开确认弹层的牌类型：遭遇牌 / 敌人的增效牌 / 绿巨人弃掉的牌库顶 */

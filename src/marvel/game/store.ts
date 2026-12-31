@@ -281,6 +281,13 @@ export const useMarvelGame = defineStore("marvel", () => {
     const heroId = ref("");
     const alterEgoId = ref("");
     const isHero = ref(false);
+    /** 三形态英雄（蚁人 / 黄蜂女）当前英雄形态 */
+    const heroForm = ref<"hero" | "tiny" | "giant">("hero");
+    /** 奇异博士咒术牌库与弃牌堆 */
+    const invocationDeck = ref<string[]>([]);
+    const invocationDiscard = ref<string[]>([]);
+    /** 星爵面前正面朝下的遭遇卡牌数 */
+    const faceDownEncounters = ref(0);
     const hp = ref(0);
     const status = ref<StatusKind[]>([]);
     const heroExhausted = ref(false);
@@ -313,6 +320,8 @@ export const useMarvelGame = defineStore("marvel", () => {
     const aerialTurn = ref(false);
     /** 本张牌支付时使用的资源类型（用于 ifPaidEnergy / ifPaidMental / ifPaidPhysical） */
     const lastPaid = ref<ResourceType[]>([]);
+    /** 本次打出牌实际支付的费用（用于超额支付类效果） */
+    const lastPaidValue = ref(0);
 
     /* ---------------------------------------------------------- 状态：反派 */
 
@@ -605,7 +614,30 @@ export const useMarvelGame = defineStore("marvel", () => {
         return total;
     }
 
-    const heroCard = computed(() => (heroId.value ? cardOf(heroId.value) : null));
+    /** 临时能力加成（如「最高速度」「变大！」） */
+    function buffFlag(prefix: string): number {
+        let n = 0;
+        for (const [k, v] of Object.entries(flags.value)) {
+            if (v && k.startsWith(prefix)) n += Number(k.slice(prefix.length)) || 0;
+        }
+        return n;
+    }
+
+    /** 三形态英雄（微小 / 巨大两张英雄身份卡） */
+    const THREE_FORM_HEROES: Record<string, { tiny: string; giant: string }> = {
+        "ant-hero-ant-man": { tiny: "ant-hero-ant-man", giant: "ant-hero-ant-man-2" },
+        "wsp-hero-wasp": { tiny: "wsp-hero-wasp", giant: "wsp-hero-wasp-2" },
+    };
+    const heroFormSpec = computed(() =>
+        heroId.value ? THREE_FORM_HEROES[heroId.value] ?? null : null,
+    );
+    const heroCard = computed(() => {
+        const forms = heroFormSpec.value;
+        if (forms) {
+            return cardOf(heroForm.value === "giant" ? forms.giant : forms.tiny);
+        }
+        return heroId.value ? cardOf(heroId.value) : null;
+    });
     const alterEgoCard = computed(() =>
         alterEgoId.value ? cardOf(alterEgoId.value) : null,
     );
@@ -615,28 +647,30 @@ export const useMarvelGame = defineStore("marvel", () => {
     const formName = computed(() => formCard.value?.name ?? "");
     const heroSet = computed(() => heroCard.value?.set ?? "");
 
-    /** 是否拥有「空中」特性：宇宙飞行升级，或火箭铁靴本环节赋予 */
+    /** 是否拥有「空中」特性：宇宙飞行升级、姆乔尔尼尔，或火箭铁靴本环节赋予 */
     const hasAerial = computed(
         () =>
             isHero.value &&
-            (upgrades.value.includes(COSMIC_FLIGHT) || aerialTurn.value),
+            (upgrades.value.includes(COSMIC_FLIGHT) ||
+                upgrades.value.includes(EX.MJOLNIR) ||
+                aerialTurn.value),
     );
 
     const maxHp = computed(() => (heroCard.value?.hp ?? 10) + bonusOf("hp"));
     const attackStat = computed(() => {
-        let a = (heroCard.value?.attack ?? 0) + bonusOf("attack");
+        let a = (heroCard.value?.attack ?? 0) + bonusOf("attack") + buffFlag("buffAttack");
         if (flags.value.avengersAssemble) a += 1;
         if (flags.value.toMeMyXMen) a += 1;
         return a;
     });
     const thwartStat = computed(() => {
-        let t = (heroCard.value?.thwart ?? 0) + bonusOf("thwart");
+        let t = (heroCard.value?.thwart ?? 0) + bonusOf("thwart") + buffFlag("buffThwart");
         if (flags.value.avengersAssemble) t += 1;
         if (flags.value.toMeMyXMen) t += 1;
         return t;
     });
     const defenseStat = computed(() => {
-        let d = (heroCard.value?.defense ?? 0) + bonusOf("defense");
+        let d = (heroCard.value?.defense ?? 0) + bonusOf("defense") + buffFlag("buffDefense");
         if (flags.value.toMeMyXMen) d += 1;
         // 惊奇队长的头盔：拥有空中特性时再 +1（共 +2）
         if (
@@ -647,7 +681,12 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
         return d;
     });
-    const recoverStat = computed(() => alterEgoCard.value?.recover ?? 0);
+    const recoverStat = computed(
+        () =>
+            (alterEgoCard.value?.recover ?? 0) +
+            (supports.value.includes("hulk-support-banners-laboratory") ? 2 : 0) +
+            (upgrades.value.includes("msm-upgrade-down-time") ? 2 : 0),
+    );
     const techUpgrades = computed(
         () =>
             upgrades.value.filter((id) => {
@@ -659,7 +698,10 @@ export const useMarvelGame = defineStore("marvel", () => {
     /** 当前身份的手牌上限（钢铁侠：每个科技升级 +1，最多 7） */
     const handSize = computed(() => {
         const card = formCard.value;
-        const base = card?.handSize ?? 5;
+        const base =
+            (card?.handSize ?? 5) +
+            (supports.value.includes("thor-support-asgard") ? 1 : 0) +
+            buffFlag("bonusHandSize");
         if (isHero.value && heroId.value === IRON_MAN_HERO) {
             return Math.min(7, base + techUpgrades.value);
         }
@@ -960,8 +1002,15 @@ export const useMarvelGame = defineStore("marvel", () => {
     /** 展示用费用（含下一张牌减免） */
     function cardCost(id: string): number {
         const base = cardOf(id)?.cost ?? 0;
+        // X 费用牌：至少支付 1 点，最多支付当前可用资源
+        if (base === -1) {
+            return Math.max(1, resourcesAvailableFor(id) - cardValueFor(id, id));
+        }
         const extra = hasHeroPack()?.costDiscount?.(expansionCtx(), id) ?? 0;
-        return Math.max(0, base - discount.value - extra - towerDiscountFor(id));
+        const hercules =
+            id === "thor-ally-hercules" ? Math.min(minions.value.length, base) : 0;
+        const toll = flags.value.nextEventCost3 && cardOf(id)?.kind === "event" ? 3 : 0;
+        return Math.max(0, base + toll - discount.value - extra - hercules - towerDiscountFor(id));
     }
 
     function removeOneFromHand(id: string) {
@@ -1163,11 +1212,82 @@ export const useMarvelGame = defineStore("marvel", () => {
         return true;
     }
 
+    /** 按目标 key（"villain" 或爪牙 uid）施加状态 */
+    function addEnemyStatusByKey(key: string, kind: StatusKind): boolean {
+        if (key === "villain") return addVillainStatus(kind);
+        const m = minions.value.find((x) => x.uid === key);
+        return m ? addMinionStatus(m, kind) : false;
+    }
+
     /* ---------------------------------------------------------- 伤害 / 治疗 */
 
     /** 英雄承受伤害（攻击伤害会询问是否打出倒翻筋斗；宇宙飞行会询问是否弃掉防止 3 点） */
-    function heroTakesDamage(amount: number, opts?: { attack?: boolean }): number {
+    function heroTakesDamage(amount: number, opts?: { attack?: boolean; attacker?: string }): number {
         if (amount <= 0 || result.value !== null) return 0;
+        // "坏男孩"：反派攻击伤害 → 弃掉防止全部伤害、变换身份并抽 2 张
+        if (
+            opts?.attack &&
+            isHero.value &&
+            supports.value.includes("stld-support-bad-boy") &&
+            askInterrupt({
+                eyebrow: "打断",
+                title: "是否打出【\"坏男孩\"】？",
+                hint: `你将承受反派攻击造成的 ${amount} 点伤害。弃掉【"坏男孩"】可防止全部伤害，变换到第二身份并抽 2 张牌。`,
+                cardId: "stld-support-bad-boy",
+                actionLabel: "弃掉并防止全部伤害",
+                actionDetail: "变换身份 + 抽 2 张牌",
+            })
+        ) {
+            supports.value = supports.value.filter((id) => id !== "stld-support-bad-boy");
+            discard.value.push("stld-support-bad-boy");
+            pushLog("\"坏男孩\"：防止本次全部伤害", "good");
+            doFlip();
+            drawCards(2);
+            return 0;
+        }
+        // 仿声鸟（鹰眼）：反派攻击你时，花费 1 资源并将仿声鸟返回手牌 → 防止全部伤害
+        const mockingbird = allies.value.find((a) => a.cardId === "hawkeye-ally-mockingbird");
+        if (
+            opts?.attack &&
+            mockingbird &&
+            canAutoPay(1) &&
+            askInterrupt({
+                eyebrow: "打断",
+                title: "是否打出【仿声鸟】？",
+                hint: `反派攻击将造成 ${amount} 点伤害。花费 1 个资源并将仿声鸟返回手牌 → 防止本次攻击的所有伤害。`,
+                cardId: "hawkeye-ally-mockingbird",
+                actionLabel: "返回仿声鸟并防止全部伤害",
+                actionDetail: "点选 1 张手牌支付",
+            })
+        ) {
+            const pool = hand.value.filter((cid) => resourceTypesOf(cid).length > 0);
+            if (pool.length) {
+                const key = gateTarget({
+                    eyebrow: "支付费用",
+                    title: "为【仿声鸟】点选 1 张资源牌支付",
+                    hint: "点选要弃掉支付的手牌。",
+                    options: pool.map((cid) => ({
+                        key: cid,
+                        kind: "main" as const,
+                        label: cardOf(cid)?.name ?? cid,
+                        detail: iconsText(resourceTypesOf(cid)),
+                        cardId: cid,
+                    })),
+                });
+                const idx = hand.value.indexOf(key);
+                if (idx >= 0) {
+                    const [cid] = hand.value.splice(idx, 1);
+                    if (cid) discard.value.push(cid);
+                }
+                const ai = allies.value.findIndex((a) => a.uid === mockingbird.uid);
+                if (ai >= 0) {
+                    const [gone] = allies.value.splice(ai, 1);
+                    if (gone) hand.value.push(gone.cardId);
+                }
+                pushLog("仿声鸟：返回手牌，防止本次攻击的所有伤害", "good");
+                return 0;
+            }
+        }
         if (
             opts?.attack &&
             askInterruptCard(
@@ -1182,6 +1302,25 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
         askDamageInterruptCards();
         let left = amount;
+        // 防御姿态：英雄身份打断，弃掉 → 防止 3 点伤害
+        if (
+            isHero.value &&
+            upgrades.value.includes("bkw-upgrade-defensive-stance") &&
+            askInterrupt({
+                eyebrow: "打断",
+                title: "是否弃掉【防御姿态】？",
+                hint: `你将承受 ${left} 点伤害。弃掉【防御姿态】可防止其中 3 点伤害。`,
+                cardId: "bkw-upgrade-defensive-stance",
+                actionLabel: "弃掉并防止 3 点伤害",
+                skipLabel: "不弃掉",
+            })
+        ) {
+            upgrades.value = upgrades.value.filter((id) => id !== "bkw-upgrade-defensive-stance");
+            discard.value.push("bkw-upgrade-defensive-stance");
+            delete tapped.value["u:bkw-upgrade-defensive-stance"];
+            left = Math.max(0, left - 3);
+            pushLog(`防御姿态：弃掉并防止 3 点伤害（剩余 ${left}）`, "good");
+        }
         if (
             isHero.value &&
             upgrades.value.includes(COSMIC_FLIGHT) &&
@@ -1215,7 +1354,34 @@ export const useMarvelGame = defineStore("marvel", () => {
             drawCards(1);
             pushLog(`腾挪余地：防止 3 点伤害（剩余 ${left}），抽 1 张牌`, "good");
         }
-        if (left <= 0) return 0;
+        if (flags.value.sideStep) {
+            flags.value.sideStep = false;
+            left = Math.max(0, left - 3);
+            pushLog(`侧步闪避：防止 3 点伤害（剩余 ${left}）`, "good");
+        }
+        if (flags.value.crosscounterGuard) {
+            flags.value.crosscounterGuard = false;
+            left = Math.max(0, left - 3);
+            pushLog(`交叉反击：防止 3 点伤害（剩余 ${left}）`, "good");
+        }
+        if (flags.value.magicShieldGuard) {
+            flags.value.magicShieldGuard = false;
+            left = Math.max(0, left - 3);
+            pushLog(`魔法护盾：防止 3 点伤害（剩余 ${left}）`, "good");
+        }
+        if (flags.value.warningArmed) {
+            delete flags.value.warningArmed;
+            left = Math.max(0, left - 1);
+            pushLog("警告：防止 1 点伤害", "good");
+        }
+        if (left <= 0) {
+            if (flags.value.strangeNoDamageReady) {
+                delete flags.value.strangeNoDamageReady;
+                heroExhausted.value = false;
+                pushLog("绝命防御：未承受伤害，重整英雄", "good");
+            }
+            return 0;
+        }
         if (isHero.value && upgrades.value.includes(EX.CAP_HELMET) && hp.value - left <= 0) {
             removeCardFromPlay(EX.CAP_HELMET, true);
             discard.value.push(EX.CAP_HELMET);
@@ -1232,6 +1398,39 @@ export const useMarvelGame = defineStore("marvel", () => {
             return 0;
         }
         const dealt = before - res.hp;
+        if (dealt > 0) {
+            uses.value.damageTakenThisRound = (uses.value.damageTakenThisRound ?? 0) + dealt;
+            if (
+                opts?.attack &&
+                askPrepInterrupt(
+                    "heroDamaged",
+                    `你承受了 ${dealt} 点攻击伤害，可弃掉【反击】对攻击者造成等量伤害`,
+                )
+            ) {
+                const k =
+                    opts.attacker && enemyExists(opts.attacker)
+                        ? opts.attacker
+                        : askEnemyTarget(`反击：造成 ${dealt} 点伤害`, `伤害 ${dealt}`);
+                if (k) damageTargetPierce(k, dealt);
+            }
+            if (
+                opts?.attack &&
+                opts.attacker &&
+                enemyExists(opts.attacker) &&
+                upgrades.value.includes("hlk-upgrade-electrostatic-armor") &&
+                askInterrupt({
+                    eyebrow: "响应",
+                    title: "是否发动【静电护甲】？",
+                    hint: "你防御了一次攻击，可对进行攻击的角色造成 1 点伤害。",
+                    cardId: "hlk-upgrade-electrostatic-armor",
+                    actionLabel: "对攻击者造成 1 点伤害",
+                    skipLabel: "不发动",
+                })
+            ) {
+                damageTargetPierce(opts.attacker, 1);
+                pushLog("静电护甲：对攻击者造成 1 点伤害", "good");
+            }
+        }
         if (dealt > 0 && boostCtx.value) boostCtx.value.heroDamaged += dealt;
         pushLog(`英雄受到 ${dealt} 点伤害（剩余 ${hp.value}/${maxHp.value}）`, "bad");
         checkEnd();
@@ -1249,6 +1448,18 @@ export const useMarvelGame = defineStore("marvel", () => {
             delete tapped.value[`u:${cardId}`];
             if (!keepUses) delete uses.value[cardId];
             if (hp.value > maxHp.value) hp.value = maxHp.value;
+            if (cardId === "thor-upgrade-under-surveillance" && currentMain.value) {
+                currentMain.value.maxThreat = Math.max(1, currentMain.value.maxThreat - 4);
+                pushLog("监视管制：被附属密谋的目标威胁值 -4", "info");
+            }
+            if (cardId === "gam-upgrade-comms-implant") {
+                const a = allies.value.find((x) => x.uid === upgradeTargets.value[cardId]);
+                if (a) {
+                    a.thwartBonus = Math.max(0, (a.thwartBonus ?? 0) - 1);
+                    a.maxHp = Math.max(1, a.maxHp - 1);
+                    a.hp = Math.min(a.hp, a.maxHp);
+                }
+            }
         }
         if (upgradeTargets.value[cardId] !== undefined) {
             const copy = { ...upgradeTargets.value };
@@ -1291,6 +1502,35 @@ export const useMarvelGame = defineStore("marvel", () => {
         discard.value.push(ally.cardId);
         delete uses.value[ally.cardId];
         pushLog(`盟友【${cardOf(ally.cardId)?.name}】被击败`, "bad");
+        // 快速反应：盟友被击败后，弃掉备战卡牌 → 从弃牌堆放置 1 个盟友进场并承受 1 点伤害
+        if (
+            askPrepInterrupt(
+                "allyDefeated",
+                "可弃掉【快速反应】从弃牌堆将 1 个盟友放置进场，并对其造成 1 点伤害",
+            )
+        ) {
+            const opts = [...new Set(discard.value)].filter(
+                (id) => cardOf(id)?.kind === "ally",
+            );
+            if (opts.length) {
+                const k = gateTarget({
+                    eyebrow: "快速反应",
+                    title: "选择从弃牌堆放置进场的盟友",
+                    options: opts.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: cardOf(id)?.name ?? id,
+                        cardId: id,
+                    })),
+                });
+                const di = discard.value.indexOf(k);
+                if (di >= 0) discard.value.splice(di, 1);
+                enterAlly(k, false);
+                const fresh = allies.value[allies.value.length - 1];
+                if (fresh) damageAlly(fresh, 1, "快速反应");
+                pushLog(`快速反应：【${cardOf(k)?.name ?? k}】进场并承受 1 点伤害`, "good");
+            }
+        }
         // 红匕首：被击败时，你可以支付 2 个不同类型资源 → 对 1 个敌人造成 2 点伤害并回到手牌
         if (
             ally.cardId === "ms-marvel-ally-red-dagger" &&
@@ -1337,7 +1577,9 @@ export const useMarvelGame = defineStore("marvel", () => {
     function enterAlly(cardId: string, exhausted = true) {
         const card = cardOf(cardId);
         if (!card) return;
-        const hpMax = card.hp ?? 1;
+        const hpMax =
+            (card.hp ?? 1) +
+            (supports.value.includes("trors-support-team-training") ? 1 : 0);
         const tough = TOUGH_ALLIES.has(cardId) || card.text.includes("坚韧");
         const ally: CharacterState = {
             cardId,
@@ -1456,7 +1698,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             spawnDrone(1);
         }
         // 九头蛇士兵：击败时发放 1 张遭遇牌
-        if (minion.cardId === HYDRA_SOLDIER && result.value === null) {
+        if (minion.cardId.endsWith("minion-hydra-soldier") && result.value === null) {
             pushLog("九头蛇士兵：发放 1 张遭遇卡", "bad");
             revealEncounterCard();
         }
@@ -1609,7 +1851,15 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (amount <= 0 || result.value !== null) return;
         const v = villainCard.value;
         if (!v) return;
-        let left = amount;
+        if (
+            scenarioId.value === "red-skull" &&
+            sideSchemes.value.some((s) => s.cardId === "red-skull-side-scheme-the-red-house")
+        ) {
+            pushLog("红宫：红骷髅无法承受伤害，先化解【红宫】", "bad");
+            return;
+        }
+        let left = hasScenarioHook()?.onVillainWouldTakeDamage?.(expansionCtx(), amount) ?? amount;
+        if (left <= 0) return;
         if (
             armorPool.value > 0 &&
             attachments.value.includes(SUIT_ATTACHMENT)
@@ -1737,6 +1987,11 @@ export const useMarvelGame = defineStore("marvel", () => {
         const m = currentMain.value;
         if (!m || result.value !== null || amount <= 0) return;
         let n = amount;
+        // 反情报活动：弃掉备战卡牌，防止主线密谋下 3 点威胁
+        if (askPrepInterrupt("threatToMain", `主线密谋将放置 ${n} 点威胁，可弃掉【反情报活动】防止其中 3 点`)) {
+            n = Math.max(0, n - 3);
+            pushLog("反情报活动：防止 3 点威胁", "good");
+        }
         // 珍妮佛·沃尔特斯：每轮防止 1 点威胁（第二身份；询问是否发动）
         if (
             askJennifer(
@@ -1802,7 +2057,11 @@ export const useMarvelGame = defineStore("marvel", () => {
             pushLog(`主线密谋【${card?.name}】推进到下一阶段`, "bad");
             mainSchemeIndex.value += 1;
             const next = currentMain.value;
-            if (next) next.threat = 0;
+            if (next) {
+                next.threat = 0;
+                if (upgrades.value.includes("thor-upgrade-under-surveillance"))
+                    next.maxThreat += 4;
+            }
             onMainSchemeAdvance();
             hasScenarioHook()?.onMainSchemeAdvance?.(expansionCtx());
         } else {
@@ -1814,6 +2073,29 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
     }
 
+    /** 从遭遇牌库顶弃牌直到满足 pred，返回找到的卡牌 id（已从弃牌堆取出） */
+    function millEncounterUntil(
+        pred: (id: string) => boolean,
+        label: string,
+    ): string | null {
+        let found: string | null = null;
+        while (encounterDeck.value.length) {
+            const id = encounterDeck.value.shift()!;
+            encounterDiscard.value.push(id);
+            if (pred(id)) {
+                found = id;
+                break;
+            }
+        }
+        if (found) {
+            const di = encounterDiscard.value.lastIndexOf(found);
+            if (di >= 0) encounterDiscard.value.splice(di, 1);
+        } else {
+            pushLog(`${label}：遭遇牌库中没有符合条件的卡牌`, "info");
+        }
+        return found;
+    }
+
     function defeatSideScheme(uid: string) {
         const idx = sideSchemes.value.findIndex((s) => s.uid === uid);
         if (idx < 0) return;
@@ -1821,6 +2103,74 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (!scheme) return;
         encounterDiscard.value.push(scheme.cardId);
         pushLog(`支线密谋【${cardOf(scheme.cardId)?.name}】被化解`, "good");
+        // 跟踪：被附属密谋被击败时，对 1 个敌人造成 4 点伤害
+        if (upgradeTargets.value["cap-upgrade-followed"] === uid && result.value === null) {
+            const k = askEnemyTarget("跟踪：对 1 个敌人造成 4 点伤害", "伤害 4");
+            if (k) {
+                pushLog(`跟踪：对【${targetNameByKey(k)}】造成 4 点伤害`, "good");
+                damageTargetPierce(k, 4);
+            }
+        }
+        // 时间传送门：强制打断，不弃掉，改为洗入遭遇牌库
+        if (scheme.cardId === "temporal-side-scheme-time-portal") {
+            const di = encounterDiscard.value.lastIndexOf(scheme.cardId);
+            if (di >= 0) encounterDiscard.value.splice(di, 1);
+            encounterDeck.value.push(scheme.cardId);
+            shuffleEncounterDeck();
+            pushLog("时间传送门：不弃掉，洗入遭遇牌库", "bad");
+        }
+        // 错时者联盟：将遭遇弃牌堆中每张时空卡牌洗入遭遇牌库
+        if (scheme.cardId === "anachronauts-side-scheme-the-anachronauts") {
+            let count = 0;
+            encounterDiscard.value = encounterDiscard.value.filter((id) => {
+                if ((cardOf(id)?.text ?? "").includes("时空")) {
+                    encounterDeck.value.push(id);
+                    count += 1;
+                    return false;
+                }
+                return true;
+            });
+            shuffleEncounterDeck();
+            pushLog(`错时者联盟：将 ${count} 张时空卡牌洗入遭遇牌库`, "info");
+        }
+        // 世纪光球：从遭遇牌库顶弃牌直到弃掉 1 个爪牙并放置进场
+        if (scheme.cardId === "mot-side-scheme-light-of-centuries-sphere" && result.value === null) {
+            const minionId = millEncounterUntil(
+                (id) => cardOf(id)?.kind === "minion",
+                "世纪光球",
+            );
+            if (minionId) {
+                pushLog(`世纪光球：从遭遇牌库找到【${cardOf(minionId)?.name ?? minionId}】并放置进场`, "bad");
+                putMinionIntoPlay(minionId);
+            }
+        }
+        // 电力抽取：弃遭遇牌库 2 张，按增效图标数由玩家点选弃掉资源牌
+        if (scheme.cardId === "power-drain-side-scheme-power-drain" && result.value === null) {
+            const milled = millCards(2);
+            const boosts = milled.reduce((n, id) => n + boostValueOf(id), 0);
+            pushLog(`电力抽取：弃遭遇牌库 2 张（增效图标 ${boosts} 个）`, "bad");
+            for (let i = 0; i < boosts && result.value === null; i += 1) {
+                const pool = hand.value.filter((id) => resourceTypesOf(id).length > 0);
+                if (!pool.length) break;
+                const key = gateTarget({
+                    eyebrow: "电力抽取",
+                    title: "选择要弃掉的资源牌",
+                    hint: `每个增效图标需弃掉 1 张印刷有资源图标的手牌（第 ${i + 1}/${boosts} 张）。`,
+                    options: pool.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: cardOf(id)?.name ?? id,
+                        detail: iconsText(resourceTypesOf(id)),
+                        cardId: id,
+                    })),
+                });
+                const hi = hand.value.indexOf(key);
+                if (hi >= 0) {
+                    const [cid] = hand.value.splice(hi, 1);
+                    if (cid) discard.value.push(cid);
+                }
+            }
+        }
         // 公路抢劫：扣下的手牌归还
         if (scheme.stashed?.length) {
             for (const c of scheme.stashed) hand.value.push(c);
@@ -1833,6 +2183,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             pushLog("不死者克劳被击败：克劳失去 10 点生命值", "good");
             checkEnd();
         }
+        hasScenarioHook()?.onSideSchemeDefeated?.(expansionCtx(), scheme.cardId);
     }
 
     /* ---------------------------------------------------------- 遭遇区 */
@@ -1892,6 +2243,18 @@ export const useMarvelGame = defineStore("marvel", () => {
             upgrades: [],
         };
         minions.value = [...minions.value, minion];
+        if (
+            askPrepInterrupt(
+                "minionEnter",
+                `爪牙【${card.name}】进场，可弃掉【寡妇之噬】对其造成 2 点伤害并击晕`,
+            )
+        ) {
+            damageMinion(minion, 2);
+            if (minions.value.some((x) => x.uid === minion.uid)) {
+                addMinionStatus(minion, "stunned");
+            }
+            pushLog(`寡妇之噬：对【${card.name}】造成 2 点伤害并击晕`, "good");
+        }
 
         // 等待目标的基因强化 / 生物机械升级
         for (const [att, target] of Object.entries(attachTarget.value)) {
@@ -1913,6 +2276,12 @@ export const useMarvelGame = defineStore("marvel", () => {
             `爪牙【${card.name}】进场（${card.attack ?? 0} 攻击 / ${minion.hp} 生命 / ${card.scheme ?? 0} 密谋）`,
             "bad",
         );
+
+        // 模仿大师的训练营地：爪牙进场时获得 1 张不屈状态卡牌
+        if (sideSchemes.value.some((s) => s.cardId === "taskmaster-side-scheme-taskmasters-training-camp")) {
+            addMinionStatus(minion, "tough");
+            pushLog(`模仿大师的训练营地：【${card.name}】获得不屈`, "bad");
+        }
 
         const reveal = MINION_REVEAL_EFFECTS[cardId];
         if (reveal?.length) applyEffects(reveal);
@@ -1970,6 +2339,27 @@ export const useMarvelGame = defineStore("marvel", () => {
         ) {
             pushLog(`【${card.name}】迅击：立即攻击你`, "bad");
             minionStrike(minion, "迅击");
+        }
+        // 埋伏以待：英雄身份响应（攻击）：1 个爪牙与你交战后，弃掉 → 对该爪牙造成 3 点伤害
+        if (
+            isHero.value &&
+            upgrades.value.includes("wsp-upgrade-lie-in-wait") &&
+            minions.value.some((m) => m.uid === minion.uid) &&
+            result.value === null &&
+            askInterrupt({
+                eyebrow: "响应",
+                title: "是否弃掉【埋伏以待】？",
+                hint: `【${card.name}】与你交战。弃掉【埋伏以待】→ 对该爪牙造成 3 点伤害。`,
+                cardId: "wsp-upgrade-lie-in-wait",
+                actionLabel: "弃掉并造成 3 点伤害",
+                skipLabel: "不弃掉",
+            })
+        ) {
+            upgrades.value = upgrades.value.filter((id) => id !== "wsp-upgrade-lie-in-wait");
+            discard.value.push("wsp-upgrade-lie-in-wait");
+            delete tapped.value["u:wsp-upgrade-lie-in-wait"];
+            pushLog("埋伏以待：弃掉", "info");
+            damageMinion(minion, 3, "wsp-upgrade-lie-in-wait");
         }
         checkEnd();
     }
@@ -2097,6 +2487,63 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (card.text.includes("加速图标")) {
             pushLog(`【${card.name}】在场时，反派环节开始时主线密谋 +1 威胁`, "bad");
         }
+        const justEntered = sideSchemes.value[sideSchemes.value.length - 1];
+        // 一团乱麻：每有一个被击晕的友方角色，在此放置额外 2 点威胁
+        if (cardId === "a-mess-of-things-side-scheme-a-mess-of-things" && justEntered) {
+            const stunned =
+                (isHero.value && status.value.includes("stunned") ? 1 : 0) +
+                allies.value.filter((a) => a.status.includes("stunned")).length;
+            if (stunned > 0) {
+                addThreatToSide(justEntered, stunned * 2, card.name);
+                pushLog(`一团乱麻：${stunned} 个被击晕的友方角色，额外放置 ${stunned * 2} 点威胁`, "bad");
+            }
+        }
+        // 横加干预：每位玩家必须选择：花费资源，或在此放置 2 点威胁（单人适配）
+        if (cardId === "running-interference-side-scheme-running-interference" && justEntered) {
+            const pool = hand.value.filter((id) => resourceTypesOf(id).length > 0);
+            const choice = gateTarget({
+                eyebrow: "翻开时",
+                title: "横加干预：选择一项",
+                hint: "花费 1 个资源，或在此支线密谋上放置 2 点威胁。",
+                options: [
+                    {
+                        key: "pay",
+                        kind: "main",
+                        label: "花费 1 个资源",
+                        detail: pool.length ? "点选 1 张手牌支付" : "手牌中没有可用资源",
+                    },
+                    {
+                        key: "threat",
+                        kind: "main",
+                        label: "在此放置 2 点威胁",
+                        detail: `威胁 ${justEntered.threat} → ${justEntered.threat + 2}`,
+                    },
+                ],
+            });
+            if (choice === "pay" && pool.length) {
+                const key = gateTarget({
+                    eyebrow: "支付费用",
+                    title: "横加干预：点选 1 张资源牌支付",
+                    hint: "点选要弃掉支付的手牌。",
+                    options: pool.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: cardOf(id)?.name ?? id,
+                        detail: iconsText(resourceTypesOf(id)),
+                        cardId: id,
+                    })),
+                });
+                const hi = hand.value.indexOf(key);
+                if (hi >= 0) {
+                    const [cid] = hand.value.splice(hi, 1);
+                    if (cid) discard.value.push(cid);
+                }
+                pushLog("横加干预：花费 1 个资源", "good");
+            } else {
+                addThreatToSide(justEntered, 2, card.name);
+                pushLog("横加干预：放置 2 点威胁", "bad");
+            }
+        }
     }
 
     function attachCard(cardId: string) {
@@ -2104,6 +2551,25 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (!card) return;
         attachments.value = [...attachments.value, cardId];
         pushLog(`附属【${card.name}】进入反派区域`, "bad");
+        if (cardId === "piledriver-attachment-held-hostage") {
+            villainMaxHp.value += 3;
+            villainHp.value += 3;
+            pushLog("嘲讽吸引：打桩机得到 +3 生命值", "bad");
+        }
+        if (cardId === "thunderball-attachment-held-hostage") {
+            const k = askSideSchemeUid(
+                "选择【扣押人质】附属的支线密谋",
+                "附属扣押人质",
+                "附属",
+            );
+            if (k) {
+                attachTarget.value = { ...attachTarget.value, [cardId]: k };
+                pushLog(
+                    `扣押人质：附属到【${cardOf(sideSchemes.value.find((s) => s.uid === k)?.cardId ?? "")?.name ?? "支线密谋"}】`,
+                    "bad",
+                );
+            }
+        }
         if (cardId === SUIT_ATTACHMENT) {
             armorPool.value = 5;
             pushLog("犀牛人装甲可吸收 5 点伤害", "info");
@@ -2236,12 +2702,51 @@ export const useMarvelGame = defineStore("marvel", () => {
             );
             bySurge = false;
 
+            const warpReality =
+                isHero.value &&
+                askInterruptCard(
+                    "scw-event-warp-reality",
+                    1,
+                    `翻开遭遇牌【${card.name}】。打出【扭曲现实】取消其所有效果并弃掉，再从遭遇牌库顶弃掉等同其增效图标数（${boostValueOf(id)}）的卡牌。`,
+                    "取消效果并弃掉，再弃等同增效数的牌",
+                    "打断（翻牌）",
+                );
+            if (warpReality) {
+                encounterDiscard.value.push(id);
+                const extra = boostValueOf(id);
+                for (let k = 0; k < extra; k += 1) {
+                    const top = drawEncounterCard();
+                    if (top) encounterDiscard.value.push(top);
+                }
+                pushLog(
+                    `扭曲现实：取消【${card.name}】并弃掉，再弃遭遇牌库顶 ${extra} 张牌`,
+                    "good",
+                );
+                chain += 1;
+                again = result.value === null;
+                if (again && chain < 8) pushLog("扭曲现实：从遭遇牌库翻开另一张卡牌", "info");
+                continue;
+            }
+
             if (askBlackWidow(card.name)) {
                 encounterDiscard.value.push(id);
                 pushLog(`黑寡妇：取消【${card.name}】并将其弃掉`, "good");
                 chain += 1;
                 again = result.value === null;
                 if (again && chain < 8) pushLog("黑寡妇：从遭遇牌库翻开另一张卡牌", "info");
+                continue;
+            }
+
+            const prepEncounter = askPrepInterrupt(
+                card.kind === "treachery" ? "treacheryReveal" : "encounterReveal",
+                `即将结算【${card.name}】。可弃掉备战卡牌取消其效果并弃掉该牌，随后翻开另一张遭遇牌。`,
+            );
+            if (prepEncounter) {
+                encounterDiscard.value.push(id);
+                pushLog(`备战响应：取消【${card.name}】并弃掉`, "good");
+                chain += 1;
+                again = result.value === null;
+                if (again && chain < 8) pushLog("备战响应：从遭遇牌库翻开另一张卡牌", "info");
                 continue;
             }
 
@@ -2292,6 +2797,32 @@ export const useMarvelGame = defineStore("marvel", () => {
                     }
                     continue;
                 }
+                if (
+                    isHero.value &&
+                    flags.value.orderAndChaos &&
+                    askInterrupt({
+                        eyebrow: "打断",
+                        title: "是否打出【混沌与秩序】？",
+                        hint: `取消【${card.name}】的“翻开时”效果，随后对反派造成 2 点伤害。`,
+                        cardId: "qsv-event-order-and-chaos",
+                        actionLabel: "取消并对反派造成 2 点伤害",
+                        skipLabel: "不打出",
+                    })
+                ) {
+                    flags.value.orderAndChaos = false;
+                    removeOneFromHand("qsv-event-order-and-chaos");
+                    discard.value.push("qsv-event-order-and-chaos");
+                    pushLog(`混沌与秩序：取消【${card.name}】的“翻开时”效果`, "good");
+                    encounterDiscard.value.push(id);
+                    damageVillain(2);
+                    if (surge) {
+                        chain += 1;
+                        again = result.value === null;
+                        bySurge = true;
+                        if (again) pushLog("涌动：再翻开 1 张遭遇牌", "bad");
+                    }
+                    continue;
+                }
                 const tSurge = resolveTreachery(id);
                 encounterDiscard.value.push(id);
                 surge = surge || tSurge;
@@ -2309,11 +2840,25 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
 
             if (result.value !== null) break;
+            if (surge && askPrepInterrupt("surge", "即将结算涌动关键词，可弃掉【谍报活动】抽取 2 张牌")) {
+                drawCards(2);
+                pushLog("谍报活动：因涌动抽 2 张牌", "good");
+            }
             if (surge) {
                 chain += 1;
                 again = result.value === null;
                 bySurge = true;
                 if (again) pushLog("涌动：再翻开 1 张遭遇牌", "bad");
+            }
+            if (
+                attachments.value.includes("running-interference-attachment-media-coverage") &&
+                result.value === null &&
+                chain < 8
+            ) {
+                chain += 1;
+                again = true;
+                bySurge = false;
+                pushLog("媒体报道：翻开的“翻开时”异能结算额外 1 次，再翻开 1 张遭遇牌", "bad");
             }
         }
     }
@@ -2388,7 +2933,7 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (result.value !== null) return false;
         if (!(id in REACTIVE_EVENTS)) return false;
         if (!hand.value.includes(id)) return false;
-        if (cost > 0 && !canAutoPay(cost, undefined, id, id)) return false;
+        if (cost > 0) return askPlayInterruptPaid(id, cost, hint);
         const name = cardOf(id)?.name ?? id;
         const yes = askInterrupt({
             eyebrow,
@@ -2553,23 +3098,78 @@ export const useMarvelGame = defineStore("marvel", () => {
 
     /** 翻 1 张遭遇牌作为增效牌：弃掉、写日志、结算其 ★增效（牌库空 = 0） */
     function drawBoostCard(owner: string): number {
+        let chaosSwap = false;
+        if (
+            heroCard.value?.set === "scw" &&
+            isHero.value &&
+            !flags.value.scwChaosUsed &&
+            result.value === null
+        ) {
+            const yes = askInterrupt({
+                eyebrow: "打断",
+                title: "是否发动【控制混沌】？",
+                hint: "弃掉遭遇牌库顶 1 张卡牌，改用该牌的增效图标数统计（每轮 1 次）。",
+                cardId: "scw-hero-scarlet-witch",
+                actionLabel: "发动【控制混沌】",
+                skipLabel: "不发动",
+            });
+            if (yes) {
+                flags.value.scwChaosUsed = true;
+                chaosSwap = true;
+                pushLog("控制混沌：弃掉遭遇牌库顶 1 张牌统计增效", "good");
+            }
+        }
         const id = drawEncounterCard();
         if (!id) {
             pushLog(`${owner}：遭遇牌库已空，无法翻开增效牌`, "info");
             return 0;
         }
         const card = cardOf(id);
-        const b = boostValueOf(id);
+        let b = boostValueOf(id);
         // 增效牌与遭遇牌一样：先放大展示（写明引发者），玩家确认后再弃掉并结算 ★增效
         gateRevealPause(id, "boost", owner);
+        const firstHit =
+            isHero.value &&
+            askInterruptCard(
+                "gam-event-first-hit",
+                1,
+                `翻开的增效牌【${card?.name ?? id}】有 ${b} 个增效图标。打出【先手打击】取消所有增效图标，每取消 1 个对反派造成 1 点伤害。`,
+                `取消 ${b} 个增效图标，对反派造成 ${b} 点伤害`,
+                "打断（防御）",
+            );
+        if (firstHit) {
+            if (b > 0) {
+                damageTargetPierce("villain", b);
+                pushLog(`先手打击：取消 ${b} 个增效图标，对反派造成 ${b} 点伤害`, "good");
+            } else {
+                pushLog("先手打击：取消增效图标（0 个）", "good");
+            }
+        }
+        const prepBoost = firstHit
+            ? null
+            : askPrepInterrupt(
+                "boostReveal",
+                `翻开的增效牌【${card?.name ?? id}】有 ${b} 个增效图标，可弃掉备战卡牌取消其所有增效异能。`,
+            );
         encounterDiscard.value.push(id);
         pushLog(
-            `增效牌：${owner} 翻开【${card?.name ?? id}】` +
+            `增效牌：${owner} ${chaosSwap ? "（控制混沌）弃掉" : "翻开"}【${card?.name ?? id}】` +
             (b > 0 ? `（增效 +${b}）` : "（无增效图标 +0）"),
             b > 0 ? "bad" : "info",
         );
+        if (prepBoost) {
+            if (prepBoost === "black-widow-upgrade-attacrobatics") {
+                damageTargetPierce("villain", b);
+                pushLog(`${cardOf(prepBoost)?.name ?? prepBoost}：取消 ${b} 个增效图标，对反派造成 ${b} 点伤害`, "good");
+            } else {
+                pushLog(`${cardOf(prepBoost)?.name ?? prepBoost}：取消本增效牌所有增效图标`, "good");
+            }
+            b = 0;
+        } else if (firstHit) {
+            b = 0;
+        }
         const ctx = boostCtx.value;
-        if (ctx) {
+        if (ctx && !prepBoost && !firstHit) {
             if (BOOST_DELAYED_IDS.has(id)) ctx.delayed.push(id);
             resolveBoostOnFlip(id);
         }
@@ -2669,6 +3269,77 @@ export const useMarvelGame = defineStore("marvel", () => {
                 }
                 break;
             }
+            /* ---- 补零模组增效 ---- */
+            case "a-mess-of-things-treachery-tail-sweep":
+                if (addHeroStatus("stunned")) note("你被击晕");
+                break;
+            case "anachronauts-minion-apocryphus": {
+                const opts: TargetOption[] = [];
+                if (isHero.value) {
+                    opts.push({
+                        key: "hero",
+                        kind: "hero" as const,
+                        label: formName.value,
+                        cardId: heroId.value,
+                    });
+                }
+                for (const a of allies.value) {
+                    opts.push({
+                        key: a.uid,
+                        kind: "ally" as const,
+                        label: `盟友【${cardOf(a.cardId)?.name ?? "盟友"}】`,
+                        cardId: a.cardId,
+                    });
+                }
+                if (opts.length) {
+                    const k = gateTarget({
+                        eyebrow: "增效",
+                        title: "次经：横置 1 个你控制的角色",
+                        hint: "点选要横置的角色。",
+                        options: opts,
+                    });
+                    if (k === "hero") heroExhausted.value = true;
+                    else {
+                        const a = allies.value.find((x) => x.uid === k);
+                        if (a) a.exhausted = true;
+                    }
+                }
+                if (boostCtx.value) boostCtx.value.extra += 1;
+                note("横置 1 个你控制的角色，并给予本敌人另一张增效卡牌");
+                break;
+            }
+            case "anachronauts-minion-wildrun": {
+                const dropped = discardRandom(1);
+                note(
+                    dropped.length
+                        ? `随机弃掉手牌【${dropped.map((x) => cardOf(x)?.name ?? x).join("、")}】`
+                        : "没有手牌可弃",
+                    dropped.length ? "bad" : "info",
+                );
+                if (boostCtx.value) boostCtx.value.extra += 1;
+                note("给予本敌人另一张增效卡牌");
+                break;
+            }
+            case "power-drain-treachery-electromagnetic-pulse":
+            case "power-drain-treachery-lightning-bolt":
+            case "power-drain-treachery-shock-therapy": {
+                const milled = millCards(3);
+                note(`弃掉遭遇牌库 ${milled.length} 张卡牌`);
+                break;
+            }
+            case "wrecker-minion-escaped-convict": {
+                const sorted = [...sideSchemes.value].sort((a, b) => a.threat - b.threat);
+                const low = sorted[0];
+                if (low) {
+                    addThreatToSide(low, 1, "出逃四犯（增效）");
+                    note(`将当前指示物移到支线密谋【${cardOf(low.cardId)?.name}】`);
+                }
+                if (isHero.value && result.value === null) {
+                    note("当前反派额外攻击你一次（不获得增效卡牌）");
+                    villainStrikes("出逃四犯（增效）");
+                }
+                break;
+            }
             default:
                 break;
         }
@@ -2738,6 +3409,47 @@ export const useMarvelGame = defineStore("marvel", () => {
                     }
                     break;
                 }
+                case "zola-treachery-technological-enhancements":
+                    addTestCounter(1, "增效·技术强化");
+                    break;
+                case "zola-minion-berserk-mutate":
+                    if (minions.value.some((m) => m.cardId === "zola-minion-berserk-mutate")) {
+                        addTestCounter(1, "增效·狂暴变异体");
+                    }
+                    break;
+                case "hydra-assault-minion-hydra-flame-soldier":
+                    if (ctx.kind === "minionAttack" && ctx.undefended && supports.value.length) {
+                        const key = gateTarget({
+                            eyebrow: "增效",
+                            title: "九头蛇喷火士兵（增效）：弃掉 1 个你控制的支援",
+                            hint: "无人防御的攻击中结算了本增效牌，点选 1 个支援弃掉。",
+                            options: supports.value.map((id) => ({
+                                key: id,
+                                kind: "main" as const,
+                                label: `支援【${cardOf(id)?.name ?? id}】`,
+                                cardId: id,
+                            })),
+                        });
+                        const si = supports.value.indexOf(key);
+                        if (si >= 0) {
+                            const [cid] = supports.value.splice(si, 1);
+                            if (cid) {
+                                discard.value.push(cid);
+                                delete tapped.value[`s:${cid}`];
+                                delete uses.value[cid];
+                                pushLog(`增效·九头蛇喷火士兵：弃掉支援【${cardOf(cid)?.name}】`, "bad");
+                            }
+                        }
+                    }
+                    break;
+                case "risky-business-treachery-all-in-a-days-work":
+                case "risky-business-minion-hired-gun":
+                case "risky-business-minion-private-security-specialist":
+                case "risky-business-side-scheme-oscorp-manufacturing":
+                case "risky-business-side-scheme-payoff":
+                    if (scenarioState.value.villainForm === "norman") adjustNotoriety(1);
+                    else adjustMadness(-1);
+                    break;
                 default:
                     break;
             }
@@ -2806,7 +3518,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             if (boostCtx.value) boostCtx.value.undefended = true;
             const dmg = applyAtomicReduction("villain", villainAttackDamage() + attackBonus);
             pushLog(`${label}：${v.name} 攻击你（${dmg} 点）`, "bad");
-            const dealt = heroTakesDamage(dmg, { attack: true });
+            const dealt = heroTakesDamage(dmg, { attack: true, attacker: "villain" });
             if (
                 dealt > 0 &&
                 attachments.value.includes("klaw-attachment-sonic-converter")
@@ -2822,8 +3534,36 @@ export const useMarvelGame = defineStore("marvel", () => {
         });
     }
 
-    function afterVillainAttack(dealt: number, heroWasAttacked: boolean) {
+    function afterVillainAttack(dealt: number, heroWasAttacked: boolean, overflow = 0) {
         if (result.value !== null) return;
+        // 推土机的头盔：推土机攻击你后，本次攻击每造成 1 点伤害，弃掉牌库顶 1 张卡牌
+        if (attachments.value.includes("bulldozer-attachment-bulldozers-helmet") && dealt > 0) {
+            millCards(dealt);
+            pushLog(`推土机的头盔：弃掉牌库顶 ${dealt} 张卡牌`, "bad");
+        }
+        // 锁链铁球（破坏球）：破坏球攻击后，主线密谋 +1 威胁
+        if (attachments.value.includes("thunderball-attachment-ball-and-chain")) {
+            addThreatToMain(1, "锁链铁球");
+            pushLog("锁链铁球：破坏球攻击后，主线密谋 +1 威胁", "bad");
+        }
+        // 辐射激增：破坏球造成伤害的超出部分作为威胁放到对应支线密谋，攻击后弃掉
+        if (attachments.value.includes("thunderball-attachment-radioactive-buildup")) {
+            const hostage = attachTarget.value["thunderball-attachment-held-hostage"];
+            const target =
+                sideSchemes.value.find((s) => s.uid === hostage) ?? sideSchemes.value[0];
+            if (overflow > 0 && target) {
+                addThreatToSide(target, overflow, "辐射激增");
+                pushLog(
+                    `辐射激增：溢伤 ${overflow} 点转为【${cardOf(target.cardId)?.name}】上的威胁`,
+                    "bad",
+                );
+            }
+            attachments.value = attachments.value.filter(
+                (id) => id !== "thunderball-attachment-radioactive-buildup",
+            );
+            encounterDiscard.value.push("thunderball-attachment-radioactive-buildup");
+            pushLog("辐射激增：破坏球攻击后弃掉", "info");
+        }
         if (boostCtx.value?.undefended && scenarioId.value === "absorbing-man") {
             const heavy = delayCount() >= 5;
             for (const env of [...environments.value]) {
@@ -2920,17 +3660,79 @@ export const useMarvelGame = defineStore("marvel", () => {
         ) {
             atk += 1;
         }
+        if (minion.cardId === "mot-minion-kang-master-of-time") atk += obligations.value.length;
         return atk;
     }
 
     function minionSchemeOf(minion: CharacterState): number {
-        return cardOf(minion.cardId)?.scheme ?? 0;
+        const base = cardOf(minion.cardId)?.scheme ?? 0;
+        return minion.cardId === "mot-minion-kang-master-of-time"
+            ? base + obligations.value.length
+            : base;
     }
 
     /** 爪牙攻击后 / 密谋后的强制响应 */
-    function afterMinionAttack(minion: CharacterState, kind: "attack" | "scheme") {
+    function afterMinionAttack(
+        minion: CharacterState,
+        kind: "attack" | "scheme",
+        dealtToHero = 0,
+    ) {
         if (result.value !== null) return;
         switch (minion.cardId) {
+            case "running-interference-minion-tombstone": {
+                if (kind === "attack" && dealtToHero > 0) {
+                    const pool = hand.value.filter((id) =>
+                        ["physical", "energy"].some((t) => resourceTypesOf(id).includes(t as ResourceType)),
+                    );
+                    if (pool.length) {
+                        const key = gateTarget({
+                            eyebrow: "强制响应",
+                            title: "墓石：弃掉 1 个物理或能量资源",
+                            hint: "点选 1 张印刷有 [物理] 或 [能量] 资源的手牌弃掉。",
+                            options: pool.map((id) => ({
+                                key: id,
+                                kind: "main" as const,
+                                label: cardOf(id)?.name ?? id,
+                                detail: iconsText(resourceTypesOf(id)),
+                                cardId: id,
+                            })),
+                        });
+                        const hi = hand.value.indexOf(key);
+                        if (hi >= 0) {
+                            const [cid] = hand.value.splice(hi, 1);
+                            if (cid) discard.value.push(cid);
+                        }
+                        pushLog("墓石：弃掉 1 个物理或能量资源", "bad");
+                    }
+                }
+                break;
+            }
+            case "hydra-assault-minion-hydra-flame-soldier": {
+                if (kind === "attack" && boostCtx.value?.undefended && supports.value.length) {
+                    const key = gateTarget({
+                        eyebrow: "强制响应",
+                        title: "九头蛇喷火士兵：弃掉 1 个你控制的支援",
+                        hint: "无人防御的攻击后，点选 1 个支援弃掉。",
+                        options: supports.value.map((id) => ({
+                            key: id,
+                            kind: "main" as const,
+                            label: `支援【${cardOf(id)?.name ?? id}】`,
+                            cardId: id,
+                        })),
+                    });
+                    const si = supports.value.indexOf(key);
+                    if (si >= 0) {
+                        const [cid] = supports.value.splice(si, 1);
+                        if (cid) {
+                            discard.value.push(cid);
+                            delete tapped.value[`s:${cid}`];
+                            delete uses.value[cid];
+                            pushLog(`九头蛇喷火士兵：弃掉支援【${cardOf(cid)?.name}】`, "bad");
+                        }
+                    }
+                }
+                break;
+            }
             case "masters-of-evil-minion-radioactive-man":
                 if (kind === "attack") {
                     discardRandom(1);
@@ -2993,6 +3795,17 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (choice === "hero") askDefenseInterruptCards(`【${name}】${label}`);
         if (result.value !== null) return;
         if (!minions.value.some((m) => m.uid === minion.uid)) return;
+        // 奇塔瑞士兵：强制打断，弃遭遇牌库顶 1 张 → 承受等同其增效图标数的间接伤害
+        if (minion.cardId === "temporal-minion-chitauri-soldier") {
+            const top = drawEncounterCard();
+            if (top) {
+                encounterDiscard.value.push(top);
+                const b = boostValueOf(top);
+                pushLog(`奇塔瑞士兵：弃掉遭遇牌库顶【${cardOf(top)?.name ?? top}】（增效 ${b}）`, "bad");
+                if (b > 0) heroTakesDamage(b);
+            }
+            if (result.value !== null) return;
+        }
         // 爪牙攻击翻开 1 张增效牌并结算 ★增效
         withBoost("minionAttack", `【${name}】${label}`, () => {
             const boost = drawBoosts(`【${name}】${label}`, 1);
@@ -3037,11 +3850,25 @@ export const useMarvelGame = defineStore("marvel", () => {
             boostCtx.value.undefended = resolved === "none";
         }
         const withBoostNote = boost > 0 ? `，含增效 +${boost}` : "";
+        // 霸王龙：攻击获得穿刺（造成伤害前弃掉目标所有的不屈状态卡牌）
+        if (minion.cardId === "temporal-minion-tyrannosaurus-rex") {
+            if (resolved === "hero" || resolved === "none") {
+                status.value = status.value.filter((s) => s !== "tough");
+            } else if (targetAlly) {
+                targetAlly.status = targetAlly.status.filter((s) => s !== "tough");
+            }
+            pushLog("霸王龙：穿刺，目标的不屈被弃掉", "bad");
+        }
 
         if (resolved === "hero") {
             heroExhausted.value = true;
-            const defense = defenseStat.value + (flags.value.expertDefense ? 3 : 0);
+            const defense =
+                defenseStat.value +
+                (flags.value.expertDefense ? 3 : 0) +
+                (flags.value.qsvNeverBackDown ? 2 : 0);
             flags.value.expertDefense = false;
+            const neverBackDown = flags.value.qsvNeverBackDown;
+            flags.value.qsvNeverBackDown = false;
             const reduced = applyAtomicReduction(
                 minion.uid,
                 Math.max(0, damage - defense),
@@ -3054,7 +3881,12 @@ export const useMarvelGame = defineStore("marvel", () => {
                 `${formName.value} 防御：抵消 ${damage - reduced} 点伤害`,
                 "info",
             );
-            heroTakesDamage(reduced, { attack: true });
+            const dealt = heroTakesDamage(reduced, { attack: true, attacker: minion.uid });
+            if (neverBackDown && dealt === 0 && result.value === null) {
+                addMinionStatus(minion, "stunned");
+                pushLog("永不退缩：本次防御未受伤，击晕攻击者", "good");
+            }
+            tryQuicksilverSuperSpeed();
             if (result.value !== null) return;
             heroRetaliate(minion);
             if (result.value !== null) return;
@@ -3068,7 +3900,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
             if (result.value !== null) return;
             triggerFlameEnergy(minion.uid);
-            afterMinionAttack(minion, "attack");
+            afterMinionAttack(minion, "attack", dealt);
             checkEnd();
             return;
         }
@@ -3083,7 +3915,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             );
             damageAlly(ally, damage, "防御并承受", minion.uid);
             if (result.value !== null) return;
-            afterMinionAttack(minion, "attack");
+            afterMinionAttack(minion, "attack", 0);
             checkEnd();
             return;
         }
@@ -3095,12 +3927,12 @@ export const useMarvelGame = defineStore("marvel", () => {
             `【${name}】${label}（${dmg} 点${withBoostNote}）`,
             "bad",
         );
-        heroTakesDamage(dmg, { attack: true });
+        const dealt = heroTakesDamage(dmg, { attack: true, attacker: minion.uid });
         if (result.value !== null) return;
         heroRetaliate(minion);
         if (result.value !== null) return;
         triggerFlameEnergy(minion.uid);
-        afterMinionAttack(minion, "attack");
+        afterMinionAttack(minion, "attack", dealt);
         checkEnd();
     }
 
@@ -3864,6 +4696,51 @@ export const useMarvelGame = defineStore("marvel", () => {
         });
     }
 
+    /** 玩家点选 1 个在场盟友（返回 uid），可按 traits 过滤 */
+    function askAllyTarget(
+        hint: string,
+        title = "选择盟友",
+        label = "选择",
+        trait?: string,
+    ): string | null {
+        const options: TargetOption[] = allies.value
+            .filter((a) => !trait || (cardOf(a.cardId)?.traits ?? []).includes(trait))
+            .map((a) => ({
+                key: a.uid,
+                kind: "ally" as const,
+                label: `盟友【${cardOf(a.cardId)?.name ?? "盟友"}】`,
+                detail: `生命 ${a.hp}/${a.maxHp}`,
+                cardId: a.cardId,
+            }));
+        if (!options.length) return null;
+        return gateTarget({
+            title,
+            hint,
+            options,
+            presentation: "board",
+            actionLabel: label,
+        });
+    }
+
+    /** 玩家点选 1 个在场支线密谋（返回 uid） */
+    function askSideSchemeUid(hint: string, title: string, label = "选择"): string | null {
+        const options: TargetOption[] = sideSchemes.value.map((s) => ({
+            key: s.uid,
+            kind: "side" as const,
+            label: `支线密谋【${cardOf(s.cardId)?.name ?? "支线密谋"}】`,
+            detail: `威胁 ${s.threat}/${s.maxThreat}`,
+            cardId: s.cardId,
+        }));
+        if (!options.length) return null;
+        return gateTarget({
+            title,
+            hint,
+            options,
+            presentation: "board",
+            actionLabel: label,
+        });
+    }
+
     function askSchemeTarget(
         hint: string,
         sideOnly = false,
@@ -4057,6 +4934,19 @@ export const useMarvelGame = defineStore("marvel", () => {
         encounterDeck.value = shuffle(encounterDeck.value, rng);
     }
 
+    /** 黑寡妇「准备 / 备战」特性牌 */
+    function isPreparationCard(id: string): boolean {
+        const c = cardOf(id);
+        if (!c) return false;
+        const traits = c.traits ?? [];
+        return (
+            traits.includes("准备") ||
+            traits.includes("备战") ||
+            c.text.includes("备战") ||
+            c.text.includes("准备")
+        );
+    }
+
     const HERO_HOOKS: Record<string, HeroHooks> = {
         "captain-america": {
             onSetup() {
@@ -4106,6 +4996,166 @@ export const useMarvelGame = defineStore("marvel", () => {
             },
         },
         hawkeye: {},
+        thor: {},
+        hulk: {},
+        quicksilver: {
+            onRoundStart() {
+                flags.value.qsvSuperSpeed = false;
+            },
+        },
+        "black-widow": {
+            onRoundStart() {
+                flags.value.bwTaskReady = false;
+                flags.value.bwWidowMaker = false;
+            },
+            costDiscount(_ctx, cardId) {
+                if (cardId !== "black-widow-ally-winter-soldier") return 0;
+                const n = [...upgrades.value, ...supports.value].filter(isPreparationCard).length;
+                return Math.min(cardOf(cardId)?.cost ?? 0, n);
+            },
+            onCardPlayed(_ctx, cardId) {
+                if (
+                    !isHero.value &&
+                    isPreparationCard(cardId) &&
+                    !flags.value.bwTaskReady
+                ) {
+                    flags.value.bwTaskReady = true;
+                    drawCards(1);
+                    pushLog("任务准备：打出备战卡牌，抽 1 张牌", "good");
+                }
+            },
+        },
+        gam: {
+            onRoundStart() {
+                flags.value.gamoraFirstCard = true;
+                flags.value.gamoraAttackUsed = false;
+                flags.value.gamoraThwartUsed = false;
+            },
+            onCardPlayed(_ctx, cardId) {
+                const c = cardOf(cardId);
+                if (c?.kind !== "event" || !isHero.value) return;
+                const isAtk = (c.traits ?? []).includes("攻击");
+                const isThw = (c.traits ?? []).includes("化解");
+                if (isAtk && !flags.value.gamoraAttackUsed) {
+                    flags.value.gamoraAttackUsed = true;
+                    const key = askSchemeTarget("计策：移除 1 个密谋上的 1 点威胁", false, "计策：选择密谋", "移除 1 点");
+                    if (key) {
+                        removeThreatByKey(key, 1);
+                        pushLog("计策：移除 1 点威胁", "good");
+                    }
+                }
+                if (isThw && !flags.value.gamoraThwartUsed) {
+                    flags.value.gamoraThwartUsed = true;
+                    const key = askEnemyTarget("精准：对 1 个敌人造成 1 点伤害", "伤害 1");
+                    if (key) {
+                        damageTargetPierce(key, 1);
+                        pushLog("精准：造成 1 点伤害", "good");
+                    }
+                }
+            },
+        },
+        scw: {
+            onRoundStart() {
+                flags.value.scwChaosUsed = false;
+            },
+        },
+        /* ---- 第四批：蚁人（三形态） ---- */
+        ant: {
+            onFormChange(_ctx, to) {
+                if (to === "alter") {
+                    const key = askHealTargetFor("self");
+                    if (key) healTargetByKey(key, 1);
+                    pushLog("该放松了：治疗 1 点伤害", "good");
+                } else if (to === "tiny") {
+                    const key = askSchemeTarget(
+                        "不起眼的小虫子：移除 1 个密谋上的 1 点威胁",
+                        false,
+                        "不起眼的小虫子：选择密谋",
+                        "移除 1 点",
+                    );
+                    if (key) {
+                        removeThreatByKey(key, 1);
+                        pushLog("不起眼的小虫子：移除 1 点威胁", "good");
+                    }
+                } else if (to === "giant") {
+                    const key = askEnemyTarget("大麻烦：对 1 个敌人造成 1 点伤害", "伤害 1");
+                    if (key) {
+                        damageTargetByKey(key, 1);
+                        pushLog("大麻烦：造成 1 点伤害", "good");
+                    }
+                }
+            },
+        },
+        /* ---- 第四批：黄蜂女（三形态） ---- */
+        wsp: {
+            onRoundStart() {
+                flags.value.wspLabUsed = false;
+                flags.value.wspGiantBonus = false;
+            },
+        },
+        /* ---- 第四批：奇异博士（咒术牌库） ---- */
+        "doctor-strange": {
+            onSetup() {
+                invocationDeck.value = shuffle(
+                    ALL_CARDS.filter(
+                        (c) => c.official && c.set === "doctor-strange-invocation-deck",
+                    ).map((c) => c.id),
+                    rng,
+                );
+                invocationDiscard.value = [];
+                pushLog("剧本设置：创建咒术牌库（5 张）", "info");
+            },
+            onRoundStart() {
+                flags.value.strangeTalentUsed = false;
+            },
+        },
+        /* ---- 第四批：蜘蛛女（双风格） ---- */
+        "spider-woman": {
+            onRoundStart() {
+                for (const k of Object.keys(flags.value)) {
+                    if (k.startsWith("swStyle:")) delete flags.value[k];
+                }
+                flags.value.swBuffActive = false;
+            },
+            onCardPlayed(_ctx, cardId) {
+                const c = cardOf(cardId);
+                if (!c || !isHero.value) return;
+                const style = c.aspect;
+                if (!style || !["aggression", "protection", "justice", "leadership"].includes(style)) return;
+                const flagKey = `swStyle:${style}`;
+                if (flags.value[flagKey]) return;
+                flags.value[flagKey] = true;
+                flags.value.buffAttack1 = true;
+                flags.value.buffThwart1 = true;
+                flags.value.buffDefense1 = true;
+                flags.value.swBuffActive = true;
+                pushLog(`超常敏捷（${style}）：本轮 +1 攻击 / +1 化解 / +1 防御`, "good");
+            },
+        },
+        /* ---- 第四批：星爵（正面朝下遭遇牌 / 护卫队） ---- */
+        stld: {
+            onSetup() {
+                const idx = deck.value.findIndex((id) => id === "stld-upgrade-element-gun");
+                if (idx >= 0) {
+                    const [id] = deck.value.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    pushLog("游戏准备：查找【元素枪】加入手牌", "good");
+                } else {
+                    const di = discard.value.indexOf("stld-upgrade-element-gun");
+                    if (di >= 0) {
+                        discard.value.splice(di, 1);
+                        hand.value.push("stld-upgrade-element-gun");
+                    }
+                }
+                shufflePlayerDeck();
+            },
+            onRoundStart() {
+                flags.value.stldRuseUsed = false;
+            },
+            onAllyPlayed() {
+                // 星爵身份能力：控制的每个盟友获得护卫队特性（由 isGuardian 统一判定）
+            },
+        },
     };
 
     function weaponBonus(): { attack: number; scheme: number } {
@@ -4205,7 +5255,373 @@ export const useMarvelGame = defineStore("marvel", () => {
                 if (trait) pushLog(`吸收人获得「${trait}」特性`, "bad");
             },
         },
+        taskmaster: {
+            onSetup() {
+                const captured = ALL_CARDS.filter(
+                    (c) => c.official && c.set === "taskmaster" && c.kind === "ally",
+                ).map((c) => c.id);
+                scenarioState.value = {
+                    villainStage: 1,
+                    capturedAllies: captured.join("|"),
+                };
+                const idx = encounterDeck.value.indexOf(
+                    "hydra-patrol-side-scheme-hydra-patrol",
+                );
+                if (idx >= 0) {
+                    encounterDeck.value.splice(idx, 1);
+                    putSideSchemeIntoPlay("hydra-patrol-side-scheme-hydra-patrol");
+                    shuffleEncounterDeck();
+                }
+                pushLog(
+                    `剧本设置：${captured.length} 张俘虏盟友置于场外，【九头蛇巡逻队】放置进场`,
+                    "info",
+                );
+            },
+            onFormChange(_ctx, toHero) {
+                if (!toHero) return;
+                const id = encounterDeck.value.shift();
+                if (!id) return;
+                encounterDiscard.value.push(id);
+                const boost = cardOf(id)?.boost ?? 0;
+                pushLog(
+                    `模仿大师「只要你能做的」：弃掉【${cardOf(id)?.name ?? id}】，承受 ${boost} 点伤害`,
+                    "bad",
+                );
+                heroTakesDamage(boost);
+            },
+            onVillainPhaseAfterReveal() {
+                const choice = gateTarget({
+                    eyebrow: "追捕英雄",
+                    title: "追捕英雄：选择一项",
+                    hint: "在主线密谋上放置 1 点威胁，或承受 1 点伤害。",
+                    options: [
+                        {
+                            key: "threat",
+                            kind: "main",
+                            label: "在主线密谋上放置 1 点威胁",
+                            detail: "威胁 +1",
+                        },
+                        { key: "damage", kind: "main", label: "承受 1 点伤害", detail: "生命 -1" },
+                    ],
+                    actionLabel: "确认选择",
+                });
+                if (choice === "threat") addThreatToMain(1, "追捕英雄");
+                else heroTakesDamage(1);
+            },
+        },
+        "red-skull": {
+            onSetup() {
+                const sideDeck = ALL_CARDS.filter(
+                    (c) =>
+                        c.official &&
+                        c.set === "red-skull" &&
+                        c.kind === "side_scheme" &&
+                        c.id !== "red-skull-side-scheme-the-red-house",
+                ).map((c) => c.id);
+                specialDeck.value = shuffle(sideDeck, rng);
+                specialDiscard.value = [];
+                scenarioState.value = { villainStage: 1 };
+                putSideSchemeIntoPlay("red-skull-side-scheme-the-red-house");
+                pushLog(
+                    `剧本设置：【红宫】放置进场，${sideDeck.length} 张支线密谋组成支线密谋牌库`,
+                    "info",
+                );
+                pushLog("红骷髅翻开时：发放 1 张遭遇卡牌", "bad");
+                revealEncounterCard();
+            },
+            onVillainPhaseAfterReveal() {
+                revealRedSkullSideScheme();
+            },
+            onMainSchemeAdvance() {
+                revealRedSkullSideScheme();
+            },
+            villainAttackBonus() {
+                return sideSchemes.value.length;
+            },
+        },
+        zola: {
+            onSetup() {
+                scenarioState.value = { villainStage: 1, testCounters: 0 };
+                const prison = "zola-side-scheme-hydra-prison";
+                const pi = encounterDeck.value.indexOf(prison);
+                if (pi >= 0) {
+                    encounterDeck.value.splice(pi, 1);
+                    putSideSchemeIntoPlay(prison);
+                }
+                const mi = encounterDeck.value.findIndex(
+                    (id) => cardOf(id)?.kind === "minion",
+                );
+                if (mi >= 0) {
+                    const [mid] = encounterDeck.value.splice(mi, 1);
+                    if (mid) putMinionIntoPlay(mid);
+                }
+                shuffleEncounterDeck();
+                pushLog("剧本设置：【九头蛇监狱】放置进场，从遭遇牌库查找 1 个爪牙放置进场", "info");
+            },
+            onVillainPhaseAfterReveal() {
+                addTestCounter(1, "佐拉主线密谋");
+            },
+            onSideSchemeDefeated(_ctx, cardId) {
+                if (
+                    cardId === "zola-side-scheme-hydra-prison" &&
+                    typeof scenarioState.value.hydraPrisonAlly === "string"
+                ) {
+                    const ally = scenarioState.value.hydraPrisonAlly;
+                    hand.value.push(ally);
+                    addThreatToMain(cardOf(ally)?.cost ?? 0, "九头蛇监狱");
+                    pushLog(`九头蛇监狱：归还【${cardOf(ally)?.name ?? ally}】并按费用放置威胁`, "bad");
+                    delete scenarioState.value.hydraPrisonAlly;
+                }
+            },
+            villainAttackBonus() {
+                return minions.value.some((m) => m.cardId === "zola-minion-berserk-mutate")
+                    ? Number(scenarioState.value.testCounters ?? 0)
+                    : 0;
+            },
+            villainSchemeBonus() {
+                return minions.value.some((m) => m.cardId === "zola-minion-berserk-mutate")
+                    ? Number(scenarioState.value.testCounters ?? 0)
+                    : 0;
+            },
+        },
+        "risky-business": {
+            onSetup() {
+                scenarioState.value = {
+                    villainStage: 1,
+                    notoriety: 2,
+                    madness: 0,
+                    villainForm: "norman",
+                };
+                environments.value = [EX.CRIMINAL_ENTERPRISE];
+                pushLog("剧本设置：【犯罪集团】放置进场（2 个恶名指示物），诺曼·奥斯本为反派", "bad");
+            },
+            onVillainActivate(_ctx, isAttack) {
+                if (scenarioState.value.villainForm === "norman" && isAttack) {
+                    pushLog("诺曼·奥斯本：强制打断攻击 → 犯罪集团 +1 恶名", "bad");
+                    adjustNotoriety(1);
+                    return true;
+                }
+                if (scenarioState.value.villainForm === "goblin" && !isAttack) {
+                    pushLog("绿魔：强制打断密谋 → 疯狂病态 -1 疯狂", "bad");
+                    adjustMadness(-1);
+                    return true;
+                }
+                return false;
+            },
+            onVillainWouldTakeDamage(_ctx, amount) {
+                if (scenarioState.value.villainForm !== "norman") return amount;
+                const absorbed = Math.min(amount, Number(scenarioState.value.notoriety ?? 0));
+                if (absorbed > 0) {
+                    pushLog(`诺曼·奥斯本：强制打断伤害 → 移除 ${absorbed} 个恶名指示物`, "good");
+                    adjustNotoriety(-absorbed);
+                }
+                return amount - absorbed;
+            },
+        },
+        /* ---- 第五批：康（单人适配版） ---- */
+        kang: {
+            onSetup() {
+                scenarioState.value = { stage: 1, villainForm: "conqueror" };
+                // 游戏准备：移除每位玩家的重担卡
+                const removed = deck.value.filter(
+                    (id) => cardOf(id)?.kind === "obligation",
+                );
+                deck.value = deck.value.filter(
+                    (id) => cardOf(id)?.kind !== "obligation",
+                );
+                obligations.value = [];
+                const dealt = drawEncounterCard();
+                if (dealt) hand.value.push(dealt);
+                mainSchemeIndex.value = 1;
+                const next = currentMain.value;
+                if (next) next.threat = 0;
+                pushLog(
+                    `康：单人适配版。移除 ${removed.length} 张重担，发放 1 张遭遇牌，进入阶段 1B`,
+                    "info",
+                );
+            },
+            onMainSchemeAdvance() {
+                const idx = mainSchemeIndex.value;
+                if (idx === 2) {
+                    // 2A：场上每有 1 张支线密谋 +1 加速并弃掉支线密谋
+                    const n = sideSchemes.value.length;
+                    acceleration.value += n;
+                    for (const s of [...sideSchemes.value]) {
+                        encounterDiscard.value.push(s.cardId);
+                    }
+                    sideSchemes.value = [];
+                    mainSchemeIndex.value = 3;
+                    if (currentMain.value) currentMain.value.threat = 0;
+                    pushLog(`时间大师：弃掉 ${n} 张支线密谋，${n} 个加速标记`, "bad");
+                } else if (idx === 3) {
+                    mainSchemeIndex.value = 4;
+                    if (currentMain.value) currentMain.value.threat = 0;
+                    pushLog("时间大师：加入下一游戏区域（阶段 3A）", "info");
+                } else if (idx === 4) {
+                    mainSchemeIndex.value = 5;
+                    if (currentMain.value) currentMain.value.threat = 0;
+                    pushLog("拉玛图的国度：进入阶段 3B", "bad");
+                } else if (idx === 6) {
+                    // 4A：康（征服者）最终形态
+                    villainId.value = "kang-villain-kang-the-conqueror-2";
+                    villainMaxHp.value = 25;
+                    villainHp.value = 25;
+                    villainStatus.value = [];
+                    putSideSchemeIntoPlay("kang-side-scheme-kangs-dominion");
+                    mainSchemeIndex.value = 7;
+                    if (currentMain.value) currentMain.value.threat = 0;
+                    pushLog("康之怒火：康（征服者）最终形态登场（25 生命），击败即获胜", "bad");
+                }
+            },
+        },
+        /* ---- 第五批：绿魔（人体强化药剂公式） ---- */
+        "mutagen-formula": {
+            onSetup() {
+                scenarioState.value = { stage: 1 };
+                putMinionIntoPlay("mutagen-formula-minion-goblin-thrall");
+                mainSchemeIndex.value = 1;
+                if (currentMain.value) currentMain.value.threat = 0;
+                pushLog("人体强化药剂公式：魔怪奴仆放置进场，进入阶段 1B", "bad");
+            },
+            onMainSchemeAdvance() {
+                if (mainSchemeIndex.value === 2) {
+                    mainSchemeIndex.value = 3;
+                    if (currentMain.value) currentMain.value.threat = 0;
+                    scenarioState.value.stage = 2;
+                    const goblins =
+                        1 +
+                        minions.value.filter((m) =>
+                            (cardOf(m.cardId)?.traits ?? []).includes("魔怪"),
+                        ).length;
+                    acceleration.value += Math.min(4, goblins);
+                    pushLog(`人体强化药剂云雾：${goblins} 个魔怪敌人 → +${Math.min(4, goblins)} 加速标记`, "bad");
+                }
+            },
+        },
+        /* ---- 第五批：拆迁组（单人适配版） ---- */
+        "wrecking-crew": {
+            onSetup() {
+                scenarioState.value = { currentVillain: "wrecker" };
+                putSideSchemeIntoPlay("wrecker-side-scheme-day-of-reckoning");
+                putSideSchemeIntoPlay("piledriver-side-scheme-pile-it-on");
+                putSideSchemeIntoPlay("bulldozer-side-scheme-clear-the-road");
+                putSideSchemeIntoPlay("thunderball-side-scheme-thunderstruck");
+                // 其余 3 名反派以爪牙形式同场（单人适配）
+                putMinionIntoPlay("risky-business-villain-norman-osborn-2");
+                putMinionIntoPlay("mutagen-formula-villain-green-goblin-2");
+                putMinionIntoPlay("risky-business-villain-green-goblin");
+                mainSchemeIndex.value = 1;
+                if (currentMain.value) currentMain.value.threat = 0;
+                pushLog(
+                    "拆迁组：4 名反派与各自支线密谋放置进场（单人适配：其余 3 名按爪牙规则激活）",
+                    "bad",
+                );
+            },
+            onVillainPhaseStart() {
+                const opts = [
+                    { key: "wrecker", label: "推毁者" },
+                    { key: "piledriver", label: "打桩机" },
+                    { key: "bulldozer", label: "推土机" },
+                    { key: "thunderball", label: "破坏球" },
+                ];
+                const picked = gateTarget({
+                    eyebrow: "拆迁组",
+                    title: "选择当前反派指示物所在反派",
+                    hint: "当前反派决定部分遭遇牌的目标",
+                    options: opts.map((o) => ({ key: o.key, kind: "main" as const, label: o.label })),
+                });
+                scenarioState.value.currentVillain = picked;
+                pushLog(
+                    `当前反派指示物：${opts.find((o) => o.key === picked)?.label ?? picked}`,
+                    "info",
+                );
+            },
+        },
     };
+
+    /** 佐拉：主线密谋测试指示物，满 3 个时弃遭遇牌库至爪牙并放置进场 */
+    function addTestCounter(n: number, source: string) {
+        const cur = Number(scenarioState.value.testCounters ?? 0);
+        scenarioState.value.testCounters = cur + n;
+        pushLog(`${source}：主线密谋 +${n} 个测试指示物（现 ${cur + n}）`, "bad");
+        while (Number(scenarioState.value.testCounters ?? 0) >= 3 && result.value === null) {
+            const limit = Math.min(40, encounterDeck.value.length);
+            let found = "";
+            for (let i = 0; i < limit; i += 1) {
+                const id = encounterDeck.value.shift();
+                if (!id) break;
+                encounterDiscard.value.push(id);
+                if (cardOf(id)?.kind === "minion") {
+                    found = id;
+                    break;
+                }
+            }
+            scenarioState.value.testCounters = Number(scenarioState.value.testCounters ?? 0) - 3;
+            if (found) {
+                putMinionIntoPlay(found);
+                pushLog(`测试指示物满 3 个：弃牌找到【${cardOf(found)?.name ?? found}】放置进场`, "bad");
+            } else {
+                pushLog("测试指示物满 3 个：遭遇牌库中没有爪牙", "info");
+            }
+        }
+    }
+
+    /** 绿魔剧本：犯罪集团 / 疯狂病态环境翻面与诺曼·奥斯本 / 绿魔切换 */
+    function flipGoblinEnvironment(toMadness: boolean) {
+        const nextEnv = toMadness ? EX.STATE_OF_MADNESS : EX.CRIMINAL_ENTERPRISE;
+        const prevEnv = toMadness ? EX.CRIMINAL_ENTERPRISE : EX.STATE_OF_MADNESS;
+        environments.value = environments.value.filter((id) => id !== prevEnv);
+        if (!environments.value.includes(nextEnv)) {
+            environments.value = [...environments.value, nextEnv];
+        }
+        scenarioState.value.notoriety = toMadness ? 0 : 2;
+        scenarioState.value.madness = toMadness ? 2 : 0;
+        scenarioState.value.villainForm = toMadness ? "goblin" : "norman";
+        villainId.value = toMadness
+            ? "risky-business-villain-green-goblin-2"
+            : "risky-business-villain-norman-osborn";
+        villainMaxHp.value = 14;
+        villainHp.value = 14;
+        villainStatus.value = [];
+        pushLog(
+            toMadness
+                ? "翻面：【疯狂病态】进场（2 个疯狂指示物），【绿魔】成为反派"
+                : "翻面：【犯罪集团】进场（2 个恶名指示物），【诺曼·奥斯本】成为反派",
+            "bad",
+        );
+        if (toMadness && isHero.value) {
+            pushLog("绿魔翻开时：对英雄造成 3 点间接伤害", "bad");
+            heroTakesDamage(3);
+        }
+    }
+
+    function adjustNotoriety(n: number) {
+        if (scenarioState.value.villainForm !== "norman") return;
+        const before = Number(scenarioState.value.notoriety ?? 0);
+        const next = before + n;
+        scenarioState.value.notoriety = next;
+        pushLog(`犯罪集团：恶名 ${before} → ${next}`, "bad");
+        if (next <= 0) flipGoblinEnvironment(true);
+    }
+
+    function adjustMadness(n: number) {
+        if (scenarioState.value.villainForm !== "goblin") return;
+        const before = Number(scenarioState.value.madness ?? 0);
+        const next = Math.max(0, before + n);
+        scenarioState.value.madness = next;
+        pushLog(`疯狂病态：疯狂 ${before} → ${next}`, "bad");
+        if (next <= 0) flipGoblinEnvironment(false);
+    }
+
+    function revealRedSkullSideScheme() {
+        const id = specialDeck.value.shift();
+        if (!id) {
+            pushLog("支线密谋牌库已空", "info");
+            return;
+        }
+        pushLog("红骷髅：翻开支线密谋牌库顶 1 张", "bad");
+        putSideSchemeIntoPlay(id);
+    }
 
     function hasHeroPack() {
         return HERO_HOOKS[heroCard.value?.set ?? ""] ?? null;
@@ -4755,6 +6171,17 @@ export const useMarvelGame = defineStore("marvel", () => {
         ) {
             flags.value.expertDefense = true;
         }
+        if (
+            askInterruptCard(
+                "qsv-event-never-back-down",
+                1,
+                `${attackerLabel}。你的英雄正在防御，打出【永不退缩】→ 本次防御 +2 防御值；若未受伤则击晕攻击者。`,
+                "+2 防御值；未受伤则击晕攻击者",
+                "打断（防御）",
+            )
+        ) {
+            applyCustomExpansion("neverBackDown");
+        }
     }
 
     function askDamageInterruptCards() {
@@ -4784,6 +6211,206 @@ export const useMarvelGame = defineStore("marvel", () => {
             )
         ) {
             flags.value.wiggleRoom = true;
+        }
+        if (
+            askInterruptCard(
+                "gam-event-crosscounter",
+                1,
+                "你将要承受伤害，打出【交叉反击】→ 防止 3 点伤害，对 1 个敌人造成 1 点伤害并化解 1 点。",
+                "防止 3 点伤害 + 伤害 1 + 化解 1",
+                "打断（防御）",
+            )
+        ) {
+            applyCustomExpansion("crosscounter");
+        }
+    }
+
+    /** 快银「超级速度」：使用基础能力后弹窗询问是否重整（每轮 1 次） */
+    function tryQuicksilverSuperSpeed() {
+        if (
+            result.value !== null ||
+            heroId.value !== "qsv-hero-quicksilver" ||
+            !isHero.value ||
+            flags.value.qsvSuperSpeed
+        )
+            return;
+        const yes = askInterrupt({
+            eyebrow: "响应",
+            title: "是否发动【超级速度】？",
+            hint: "重整快银（每轮仅限一次）。",
+            cardId: "qsv-hero-quicksilver",
+            actionLabel: "重整快银",
+            skipLabel: "不发动",
+        });
+        if (!yes) return;
+        flags.value.qsvSuperSpeed = true;
+        heroExhausted.value = false;
+        pushLog("超级速度：重整快银", "good");
+    }
+
+    /** 由玩家点选 1 张手牌 / 场上升 / 支援弃掉 */
+    function chooseAndDiscardFrom(
+        title: string,
+        pool: string[],
+    ): string | null {
+        if (!pool.length) return null;
+        const k = gateTarget({
+            eyebrow: "选择弃牌",
+            title,
+            options: [...new Set(pool)].map((id) => ({
+                key: id,
+                kind: "main" as const,
+                label: cardOf(id)?.name ?? id,
+                cardId: id,
+            })),
+        });
+        const idx = hand.value.indexOf(k);
+        if (idx >= 0) {
+            hand.value.splice(idx, 1);
+            discard.value.push(k);
+        } else if (upgrades.value.includes(k)) {
+            removeCardFromPlay(k, true);
+            discard.value.push(k);
+        } else if (supports.value.includes(k)) {
+            removeCardFromPlay(k, true);
+            discard.value.push(k);
+        }
+        return k;
+    }
+
+    /** 当前剧本阶段编号（1 起，最多 3） */
+    function stageNumber(): number {
+        return Math.min(3, mainSchemeIndex.value + 1);
+    }
+
+    /** 备战卡牌响应触发点 → 可响应的备战卡 id */
+    const PREP_TRIGGER_CARDS: Record<string, string[]> = {
+        encounterReveal: ["bkw-upgrade-spycraft", "black-widow-upgrade-grappling-hook"],
+        treacheryReveal: ["black-widow-upgrade-grappling-hook"],
+        boostReveal: ["bkw-upgrade-target-acquired", "black-widow-upgrade-attacrobatics"],
+        surge: ["bkw-upgrade-espionage"],
+        threatToMain: ["bkw-upgrade-counterintelligence"],
+        heroDamaged: ["bkw-upgrade-counterattack"],
+        allyDefeated: ["bkw-upgrade-rapid-response"],
+        minionEnter: ["black-widow-upgrade-widows-bite"],
+    };
+
+    /** 询问是否弃掉场上备战卡牌发动响应；返回发动的卡 id 或 null */
+    function askPrepInterrupt(trigger: string, hint: string): string | null {
+        const ids = PREP_TRIGGER_CARDS[trigger] ?? [];
+        const candidates = ids.filter(
+            (id) => upgrades.value.includes(id) && !tapped.value[`u:${id}`],
+        );
+        if (!candidates.length) return null;
+        const picked = gateTarget({
+            eyebrow: "备战响应",
+            title: "是否弃掉备战卡牌发动响应？",
+            hint,
+            options: [
+                ...candidates.map((id) => ({
+                    key: id,
+                    kind: "main" as const,
+                    label: cardOf(id)?.name ?? id,
+                    cardId: id,
+                    detail: "弃掉此牌并发动响应",
+                })),
+                { key: "skip", kind: "main" as const, label: "不发动", detail: "保留备战卡牌" },
+            ],
+        });
+        if (picked === "skip") return null;
+        removeCardFromPlay(picked, true);
+        discard.value.push(picked);
+        pushLog(`弃掉备战卡牌【${cardOf(picked)?.name ?? picked}】发动响应`, "good");
+        return picked;
+    }
+
+    /** 星爵身份能力：控制的所有盟友均视为护卫队 */
+    function isGuardianAlly(cardId: string): boolean {
+        if (heroId.value === "stld-hero-star-lord") return true;
+        const t = cardOf(cardId)?.traits ?? [];
+        return t.includes("护卫队") || t.includes("银河护卫队");
+    }
+
+    /** 结算奇异博士咒术牌库顶牌的「特殊」异能 */
+    function resolveInvocationSpell(spellId: string) {
+        switch (spellId) {
+            case "doctor-strange-invocation-deck-event-crimson-bands-of-cyttorak": {
+                const k = askEnemyTarget("赛托拉克深红魔带：造成 7 点伤害并击晕", "伤害 7");
+                if (k) {
+                    damageTargetPierce(k, 7);
+                    addEnemyStatusByKey(k, "stunned");
+                }
+                break;
+            }
+            case "doctor-strange-invocation-deck-event-images-of-ikonn": {
+                addVillainStatus("confused");
+                const k = askSchemeTarget("艾坎幻像：移除 4 点威胁", false, "艾坎幻像", "移除 4 点");
+                if (k) removeThreatByKey(k, 4);
+                break;
+            }
+            case "doctor-strange-invocation-deck-event-seven-rings-of-raggadorr": {
+                const picked = gateMultiTarget({
+                    eyebrow: "罗格达七环",
+                    title: "选择最多 3 位角色给予不屈",
+                    options: healTargetOptions("friendly"),
+                    presentation: "board",
+                    actionLabel: "确认选择",
+                });
+                for (const k of picked.slice(0, 3)) {
+                    if (k === "hero") addHeroStatus("tough");
+                    else {
+                        const a = allies.value.find((x) => x.uid === k);
+                        if (a) addMinionStatus(a, "tough");
+                    }
+                }
+                break;
+            }
+            case "doctor-strange-invocation-deck-event-vapors-of-valtorr": {
+                const statusOpts: TargetOption[] = status.value.map((s) => ({
+                    key: `hero:${s}`,
+                    kind: "hero",
+                    label: `${cardOf(heroId.value)?.name ?? heroId.value}：${STATUS_LABEL[s]}`,
+                }));
+                for (const m of minions.value) {
+                    for (const s of m.status) {
+                        statusOpts.push({
+                            key: `${m.uid}:${s}`,
+                            kind: "minion",
+                            label: `${cardOf(m.cardId)?.name ?? m.cardId}：${STATUS_LABEL[s]}`,
+                        });
+                    }
+                }
+                if (!statusOpts.length) break;
+                const target = gateTarget({
+                    eyebrow: "瓦尔托尔之汽",
+                    title: "选择场上的 1 张状态卡牌",
+                    options: statusOpts,
+                    presentation: "board",
+                    actionLabel: "选择状态",
+                });
+                const [key, old] = target.split(":");
+                const replace = gateTarget({
+                    eyebrow: "瓦尔托尔之汽",
+                    title: "选择要替换成的新状态卡牌",
+                    options: (["stunned", "confused", "tough"] as StatusKind[])
+                        .filter((s) => s !== old)
+                        .map((s) => ({ key: s, kind: "main" as const, label: STATUS_LABEL[s] })),
+                }) as StatusKind;
+                if (key === "hero") {
+                    status.value = status.value.map((s) => (s === old ? replace : s));
+                } else {
+                    const m = minions.value.find((x) => x.uid === key);
+                    if (m) m.status = m.status.map((s) => (s === old ? replace : s));
+                }
+                pushLog(`瓦尔托尔之汽：将【${STATUS_LABEL[old as StatusKind]}】替换为【${STATUS_LABEL[replace]}】`, "good");
+                break;
+            }
+            case "doctor-strange-invocation-deck-event-winds-of-watoomb": {
+                drawCards(3);
+                break;
+            }
+            default:
+                break;
         }
     }
 
@@ -5193,6 +6820,2497 @@ export const useMarvelGame = defineStore("marvel", () => {
                 if (envHasTrait("金属")) addThreatToMain(1, "武器大师");
                 surgeFlag = true;
                 break;
+
+            /* ---- 托尔 ---- */
+            case "getOverHere": {
+                const k = askMinionTarget("给我过来！：造成 1 点伤害", "伤害 1");
+                if (k) damageTargetPierce(k, 1);
+                if (hasAerial.value) pushLog("空中特性：与爪牙交战", "good");
+                break;
+            }
+            case "defenderOfNineRealms": {
+                let found = "";
+                for (let i = 0; i < 30; i += 1) {
+                    const id = drawEncounterCard();
+                    if (!id) break;
+                    if (cardOf(id)?.kind === "minion") {
+                        found = id;
+                        break;
+                    }
+                    encounterDiscard.value.push(id);
+                }
+                if (found) {
+                    pushLog(`九大国度捍卫者：从遭遇牌库翻出【${nameOf(found)}】`, "info");
+                    putMinionIntoPlay(found);
+                }
+                const scheme = askSchemeTarget("移除 3 点威胁", false, undefined, "化解 3");
+                if (scheme) removeThreatByKey(scheme, 3);
+                break;
+            }
+            case "hammerThrow": {
+                if (!upgrades.value.includes(EX.MJOLNIR)) {
+                    pushLog("投掷战锤：需要场上有【姆乔尔尼尔】", "bad");
+                    break;
+                }
+                if (tapped.value[`u:${EX.MJOLNIR}`]) {
+                    pushLog("投掷战锤：【姆乔尔尼尔】已横置", "bad");
+                    break;
+                }
+                tapped.value[`u:${EX.MJOLNIR}`] = true;
+                const k = askEnemyTarget("投掷战锤：造成 8 点伤害（溢伤）", "伤害 8");
+                if (k) damageTargetPierce(k, 8, true);
+                upgrades.value = upgrades.value.filter((id) => id !== EX.MJOLNIR);
+                delete tapped.value[`u:${EX.MJOLNIR}`];
+                hand.value.push(EX.MJOLNIR);
+                pushLog("投掷战锤：将【姆乔尔尼尔】返回手牌", "good");
+                break;
+            }
+            case "lightningStrike": {
+                const x = lastPaid.value.length;
+                if (hasAerial.value) {
+                    villainStatus.value = villainStatus.value.filter((s) => s !== "tough");
+                    for (const m of minions.value) m.status = m.status.filter((s) => s !== "tough");
+                    pushLog("空中特性：本次攻击忽略不屈", "good");
+                }
+                damageVillain(x);
+                for (const m of [...minions.value]) {
+                    if (result.value !== null) return;
+                    if (minions.value.some((x2) => x2.uid === m.uid)) damageMinion(m, x);
+                }
+                pushLog(`雷霆打击：对反派和每个与你交战的爪牙造成 ${x} 点伤害`, "good");
+                break;
+            }
+            case "meanSwing": {
+                const weapons = upgrades.value.filter((id) =>
+                    (cardOf(id)?.traits ?? []).includes("武器"),
+                );
+                if (!weapons.length) {
+                    pushLog("奇袭挥击：需要横置 1 个武器升级", "bad");
+                    break;
+                }
+                const pick = gateTarget({
+                    title: "奇袭挥击：选择横置的武器升级",
+                    hint: "本次攻击事件伤害 +3。",
+                    options: weapons.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: nameOf(id),
+                        cardId: id,
+                    })),
+                    actionLabel: "横置",
+                });
+                tapped.value[`u:${pick}`] = true;
+                eventBonusAttack += 3;
+                pushLog("奇袭挥击：本次攻击事件伤害 +3", "good");
+                break;
+            }
+            case "secondWind": {
+                const n = lastPaid.value.includes("energy") ? 5 : 4;
+                const k = askHealTargetFor("any");
+                if (k) healTargetByKey(k, n);
+                break;
+            }
+            case "teamwork": {
+                if (!allies.value.length) {
+                    pushLog("团队合作：场上没有盟友", "info");
+                    break;
+                }
+                const allyKey = gateTarget({
+                    title: "团队合作：选择要横置的盟友",
+                    hint: "将所选盟友的攻击值或化解值加入你英雄的下一次基础能力。",
+                    presentation: "board",
+                    actionLabel: "横置盟友",
+                    options: allies.value
+                        .filter((a) => !a.exhausted)
+                        .map((a) => ({
+                            key: a.uid,
+                            kind: "ally" as const,
+                            label: `盟友【${nameOf(a.cardId)}】`,
+                            cardId: a.cardId,
+                        })),
+                });
+                const a = allies.value.find((x) => x.uid === allyKey);
+                if (!a) break;
+                const atk = allyAttackOf(a);
+                const thw = allyThwartOf(a);
+                const mode = gateTarget({
+                    eyebrow: "团队合作",
+                    title: "选择加成类型",
+                    hint: `该盟友攻击 ${atk} / 化解 ${thw}。`,
+                    options: [
+                        { key: "attack", kind: "main", label: `加入攻击值（+${atk}）` },
+                        { key: "thwart", kind: "main", label: `加入化解值（+${thw}）` },
+                    ],
+                    actionLabel: "确认",
+                });
+                a.exhausted = true;
+                if (mode === "attack") uses.value.teamworkAttack = atk;
+                else uses.value.teamworkThwart = thw;
+                pushLog(`团队合作：横置【${nameOf(a.cardId)}】，加成 +${mode === "attack" ? atk : thw}`, "good");
+                break;
+            }
+            case "valkyrie": {
+                const k = askMinionTarget("瓦尔基里：造成 2 点伤害", "伤害 2");
+                if (k) damageTargetPierce(k, lastPaid.value.includes("energy") ? 3 : 2);
+                break;
+            }
+            case "heimdall": {
+                const top: string[] = [];
+                for (let i = 0; i < 3; i += 1) {
+                    const id = drawEncounterCard();
+                    if (!id) break;
+                    top.push(id);
+                }
+                if (!top.length) break;
+                const pick = gateTarget({
+                    eyebrow: "海姆达尔",
+                    title: "选择 1 张遭遇牌弃掉",
+                    hint: "其余卡牌按原顺序放回遭遇牌库顶。",
+                    options: top.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: nameOf(id),
+                        cardId: id,
+                    })),
+                    actionLabel: "弃掉",
+                });
+                encounterDiscard.value.push(pick);
+                encounterDeck.value = [...top.filter((id) => id !== pick), ...encounterDeck.value];
+                pushLog(`海姆达尔：查看遭遇牌库顶 ${top.length} 张，弃掉【${nameOf(pick)}】`, "good");
+                break;
+            }
+            case "hallOfHeroes": {
+                if ((uses.value[EX.HALF_OF_HEROES] ?? 0) < 3) {
+                    pushLog("英雄殿堂：荣耀指示物不足 3 个", "bad");
+                    break;
+                }
+                uses.value[EX.HALF_OF_HEROES] = (uses.value[EX.HALF_OF_HEROES] ?? 3) - 3;
+                drawCards(3);
+                pushLog("英雄殿堂：消耗 3 个荣耀指示物，抽 3 张牌", "good");
+                break;
+            }
+
+            /* ---- 绿巨人 ---- */
+            case "bruceExperiment": {
+                drawCards(1);
+                discardChosenHandCard("实验研究：选择要弃掉的手牌", "抽 1 张牌后弃掉 1 张手牌");
+                break;
+            }
+            case "crushingBlow": {
+                const k = askEnemyTarget(`粉碎殴击：造成 ${attackStat.value} 点伤害`, "伤害");
+                if (k) damageTargetPierce(k, attackStat.value);
+                break;
+            }
+            case "hulkSmash": {
+                eventBonusAttack += 10;
+                const purePhysical = lastPaid.value.length > 0 && lastPaid.value.every((i) => i === "physical");
+                if (purePhysical) {
+                    flags.value.overkillNext = true;
+                    pushLog("绿巨人猛砸：本次伤害 +10 并获得溢伤", "good");
+                } else {
+                    pushLog("绿巨人猛砸：本次伤害 +10", "good");
+                }
+                break;
+            }
+            case "subOrbitalLeap": {
+                const pureMental = lastPaid.value.length > 0 && lastPaid.value.every((i) => i === "mental");
+                const n = pureMental ? 5 : 3;
+                const k = askSchemeTarget(`移除 ${n} 点威胁`, false, undefined, `化解 ${n}`);
+                if (k) removeThreatByKey(k, n);
+                break;
+            }
+            case "thunderclap": {
+                const chosen: string[] = [];
+                for (let i = 0; i < 3; i += 1) {
+                    const opts = enemyTargetOptions().filter((o) => !chosen.includes(o.key));
+                    if (!opts.length) break;
+                    const k = gateTarget({
+                        eyebrow: "雷鸣掌击",
+                        title: "选择要造成 3 点伤害的敌人",
+                        hint: `还可选择 ${3 - i} 个不同敌人，或结束选择。`,
+                        options: [...opts, { key: "done", kind: "main", label: "结束选择" }],
+                        actionLabel: "造成 3 点伤害",
+                    });
+                    if (k === "done") break;
+                    chosen.push(k);
+                }
+                for (const k of chosen) {
+                    if (result.value !== null) return;
+                    damageTargetPierce(k, 3);
+                }
+                pushLog(`雷鸣掌击：对 ${chosen.length} 个敌人各造成 3 点伤害`, "good");
+                break;
+            }
+            case "unstoppableForce": {
+                heroExhausted.value = false;
+                const purePhysical = lastPaid.value.length > 0 && lastPaid.value.every((i) => i === "physical");
+                if (purePhysical) drawCards(1);
+                pushLog(`势不可当：重整绿巨人${purePhysical ? "并抽 1 张牌" : ""}`, "good");
+                break;
+            }
+            case "sentryEnter":
+                pushLog("哨兵进场：给自己发放 1 张遭遇卡牌", "bad");
+                revealEncounterCard();
+                break;
+
+            /* ---- 快银 ---- */
+            case "siblingSpeed": {
+                if (hand.value.length < 2) {
+                    pushLog("超能姐弟：手牌不足 2 张", "bad");
+                    break;
+                }
+                const keys = gateMultiTarget({
+                    eyebrow: "超能姐弟",
+                    title: "选择要弃掉的 2 张手牌",
+                    hint: "请选择恰好 2 张手牌，确认后抽牌。",
+                    options: hand.value.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: nameOf(id),
+                        cardId: id,
+                    })),
+                    actionLabel: "弃掉所选",
+                });
+                const picks = keys.slice(0, 2);
+                if (picks.length < 2) {
+                    pushLog("超能姐弟：弃牌不足 2 张，未抽牌", "info");
+                    break;
+                }
+                for (const id of picks) removeOneFromHand(id);
+                discard.value.push(...picks);
+                const n = allies.value.some((a) => a.cardId === "qsv-ally-scarlet-witch") ? 3 : 2;
+                drawCards(n);
+                pushLog(`超能姐弟：弃掉 2 张手牌，抽 ${n} 张牌`, "good");
+                break;
+            }
+            case "beatEmUp":
+                damageVillain(1);
+                for (const m of [...minions.value]) {
+                    if (result.value !== null) return;
+                    if (minions.value.some((x) => x.uid === m.uid)) damageMinion(m, 1);
+                }
+                pushLog("搞定他们：对反派和每个与你交战的爪牙造成 1 点伤害", "good");
+                break;
+            case "doubleTime": {
+                for (let i = 0; i < 2; i += 1) {
+                    const mode = gateTarget({
+                        eyebrow: "双倍效率",
+                        title: `选择第 ${i + 1} 项（可重复选择同一项）`,
+                        options: [
+                            { key: "damage", kind: "main", label: "对 1 个敌人造成 2 点伤害" },
+                            { key: "thwart", kind: "main", label: "移除 1 个密谋上的 2 点威胁" },
+                        ],
+                        actionLabel: "确认",
+                    });
+                    if (mode === "damage") {
+                        const k = askEnemyTarget("双倍效率：造成 2 点伤害", "伤害 2");
+                        if (k) damageTargetPierce(k, 2);
+                    } else {
+                        const k = askSchemeTarget("移除 2 点威胁", false, undefined, "化解 2");
+                        if (k) removeThreatByKey(k, 2);
+                    }
+                }
+                break;
+            }
+            case "neverBackDown":
+                flags.value.qsvNeverBackDown = true;
+                pushLog("永不退缩：本环节防御 +2 防御值；若未受伤则击晕攻击者", "good");
+                break;
+            case "sideStep":
+                flags.value.sideStep = true;
+                pushLog("侧步闪避：准备防止下一次伤害中的 3 点", "good");
+                if (lastPaid.value.includes("energy")) {
+                    const k = askEnemyTarget("侧步闪避：造成 1 点伤害", "伤害 1");
+                    if (k) damageTargetPierce(k, 1);
+                }
+                break;
+            case "speedCyclone": {
+                const x = lastPaid.value.length;
+                const chosen: string[] = [];
+                for (let i = 0; i < x; i += 1) {
+                    const opts = enemyTargetOptions().filter((o) => !chosen.includes(o.key));
+                    if (!opts.length) break;
+                    const k = gateTarget({
+                        eyebrow: "劲速飓风",
+                        title: "选择要击晕的敌人",
+                        hint: `还可选择 ${x - i} 个敌人。`,
+                        options: [...opts, { key: "done", kind: "main", label: "结束选择" }],
+                        actionLabel: "击晕",
+                    });
+                    if (k === "done") break;
+                    chosen.push(k);
+                }
+                for (const k of chosen) statusTarget(k, "stunned");
+                pushLog(`劲速飓风：击晕 ${chosen.length} 个敌人`, "good");
+                break;
+            }
+            case "unitedWeStand": {
+                const x = Math.min(3, Number(scenarioState.value.villainStage ?? 1));
+                for (let i = 0; i < x; i += 1) {
+                    const k = gateTarget({
+                        eyebrow: "团结一致",
+                        title: "选择要治疗 1 点伤害的友方角色",
+                        hint: `最多可治疗 ${x - i} 位角色，也可结束选择。`,
+                        options: [
+                            ...healTargetOptions("friendly"),
+                            { key: "done", kind: "main", label: "结束选择" },
+                        ],
+                        actionLabel: "治疗 1",
+                    });
+                    if (k === "done") break;
+                    healTargetByKey(k, 1);
+                }
+                break;
+            }
+            case "orderAndChaos":
+                flags.value.orderAndChaos = true;
+                pushLog("混沌与秩序：下次翻开诡计牌时弹窗询问是否取消其效果", "good");
+                break;
+            case "servalIndustries": {
+                const pool = discard.value.filter((id) => id.startsWith("qsv-"));
+                for (let i = 0; i < Math.min(2, pool.length); i += 1) {
+                    const pick = gateTarget({
+                        eyebrow: "薮猫工业",
+                        title: "选择要洗回牌库的快银卡牌",
+                        hint: `最多 2 张（剩余 ${pool.length} 张），也可结束选择。`,
+                        options: [
+                            ...pool.map((id) => ({
+                                key: id,
+                                kind: "main" as const,
+                                label: nameOf(id),
+                                cardId: id,
+                            })),
+                            { key: "done", kind: "main", label: "结束选择" },
+                        ],
+                        actionLabel: "洗回牌库",
+                    });
+                    if (pick === "done") break;
+                    const idx = discard.value.indexOf(pick);
+                    if (idx < 0) break;
+                    discard.value.splice(idx, 1);
+                    deck.value.push(pick);
+                    pool.splice(pool.indexOf(pick), 1);
+                    pushLog(`薮猫工业：将【${nameOf(pick)}】洗回牌库`, "good");
+                }
+                shufflePlayerDeck();
+                break;
+            }
+            case "multipleMan": {
+                const deckIdx = deck.value.indexOf("qsv-ally-multiple-man");
+                const inHand = hand.value.includes("qsv-ally-multiple-man");
+                if (deckIdx < 0 && !inHand) {
+                    pushLog("分身人：牌库与手牌中没有另一张【分身人】", "info");
+                    break;
+                }
+                const opts: TargetOption[] = [];
+                if (deckIdx >= 0) {
+                    opts.push({ key: "deck", kind: "main", label: "从牌库放置进场（随后洗混牌库）" });
+                }
+                if (inHand) {
+                    opts.push({ key: "hand", kind: "main", label: "从手牌免费放置进场" });
+                }
+                const pick = gateTarget({
+                    eyebrow: "分身人",
+                    title: "选择【分身人】的来源",
+                    hint: "放置 1 张【分身人】进场，置于你的控制之下。",
+                    options: opts,
+                    actionLabel: "放置进场",
+                });
+                if (pick === "deck") {
+                    deck.value.splice(deckIdx, 1);
+                    shufflePlayerDeck();
+                } else {
+                    removeOneFromHand("qsv-ally-multiple-man");
+                }
+                enterAlly("qsv-ally-multiple-man", false);
+                break;
+            }
+
+            /* ---- 模仿大师剧本 ---- */
+            case "huntedByHydra": {
+                pushLog("九头蛇的猎杀：每位英雄身份玩家承受 1 点伤害并随机弃 1 张手牌", "bad");
+                heroTakesDamage(1);
+                discardRandom(1);
+                break;
+            }
+            case "mimicry": {
+                const milled: string[] = [];
+                for (let i = 0; i < 5; i += 1) {
+                    const id = drawEncounterCard();
+                    if (!id) break;
+                    milled.push(id);
+                    encounterDiscard.value.push(id);
+                }
+                const hasAttack = milled.some((id) =>
+                    (cardOf(id)?.traits ?? []).includes("攻击"),
+                );
+                const hasThwart = milled.some((id) =>
+                    (cardOf(id)?.traits ?? []).includes("化解"),
+                );
+                if (isHero.value && hasAttack) {
+                    pushLog("模仿：弃掉 5 张牌含攻击事件，模仿大师攻击你", "bad");
+                    villainStrikes("模仿");
+                } else if (!isHero.value && hasThwart) {
+                    pushLog("模仿：弃掉 5 张牌含化解事件，模仿大师进行密谋", "bad");
+                    villainSchemes();
+                } else {
+                    pushLog("模仿：弃掉 5 张牌，未触发额外激活", "info");
+                }
+                break;
+            }
+            case "capturedByHydra": {
+                const raw = String(scenarioState.value.capturedAllies ?? "");
+                const list = raw.split("|").filter(Boolean);
+                if (!list.length) {
+                    pushLog("九头蛇的抓捕：场外已无俘虏盟友", "info");
+                    break;
+                }
+                const i = Math.floor(rng() * list.length);
+                const [allyId] = list.splice(i, 1);
+                scenarioState.value = {
+                    ...scenarioState.value,
+                    capturedAllies: list.join("|"),
+                };
+                const scheme = [...sideSchemes.value]
+                    .reverse()
+                    .find((s) => s.cardId === "taskmaster-side-scheme-captured-by-hydra");
+                if (scheme && allyId) {
+                    scheme.stashed = [...(scheme.stashed ?? []), allyId];
+                    pushLog(`九头蛇的抓捕：1 张俘虏盟友【${nameOf(allyId)}】被扣在此密谋下`, "bad");
+                }
+                break;
+            }
+
+            /* ---- 红骷髅剧本 ---- */
+            case "sleeperAwakened":
+                putMinionIntoPlay("red-skull-minion-the-sleeper");
+                break;
+            case "massChaos": {
+                const milled = millCards(5);
+                const icons = new Set(milled.flatMap((id) => resourceTypesOf(id)));
+                const scheme = [...sideSchemes.value]
+                    .reverse()
+                    .find((s) => s.cardId === "red-skull-side-scheme-mass-chaos");
+                if (scheme && icons.size) {
+                    addThreatToSide(scheme, icons.size, "全面混乱");
+                }
+                break;
+            }
+            case "bitterRival": {
+                const n = sideSchemes.value.length;
+                for (let i = 0; i < n; i += 1) {
+                    const opts: TargetOption[] = [];
+                    if (isHero.value && !heroExhausted.value) {
+                        opts.push({ key: "hero", kind: "main", label: formName.value });
+                    }
+                    for (const a of allies.value.filter((x) => !x.exhausted)) {
+                        opts.push({
+                            key: a.uid,
+                            kind: "ally",
+                            label: `盟友【${nameOf(a.cardId)}】`,
+                            cardId: a.cardId,
+                        });
+                    }
+                    if (!opts.length) break;
+                    const pick = gateTarget({
+                        eyebrow: "死敌",
+                        title: `横置 1 个你控制的角色（第 ${i + 1}/${n} 个）`,
+                        hint: "场上每个支线密谋横置 1 个角色。",
+                        options: opts,
+                        actionLabel: "横置",
+                    });
+                    if (pick === "hero") heroExhausted.value = true;
+                    else {
+                        const a = allies.value.find((x) => x.uid === pick);
+                        if (a) a.exhausted = true;
+                    }
+                }
+                break;
+            }
+
+            /* ---- 第三批：黑寡妇 ---- */
+            case "preparationTrigger":
+                triggerPreparationAbility();
+                break;
+            case "danceOfDeath": {
+                for (const n of [1, 2, 3]) {
+                    if (result.value !== null) break;
+                    const k = askEnemyTarget(`死亡之舞：造成 ${n} 点伤害`, `伤害 ${n}`);
+                    if (k) damageTargetPierce(k, n);
+                }
+                break;
+            }
+            case "stealthStrike": {
+                const k = askEnemyTarget("潜袭：造成 4 点伤害", "伤害 4");
+                if (!k) break;
+                const existed = enemyExists(k);
+                damageTargetPierce(k, 4);
+                if (existed && !enemyExists(k) && result.value === null) {
+                    const sk = askSchemeTarget(
+                        "潜袭：击败敌人，移除 1 个密谋上的 2 点威胁",
+                        false,
+                        "潜袭：选择密谋",
+                        "移除 2 点",
+                    );
+                    if (sk) removeThreatByKey(sk, 2);
+                }
+                break;
+            }
+            case "safeHouse": {
+                const opts = discard.value
+                    .filter(isPreparationCard)
+                    .map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: `弃牌堆【${nameOf(id)}】`,
+                        cardId: id,
+                    }));
+                if (!opts.length) {
+                    pushLog("29号藏身处：弃牌堆没有备战卡牌", "info");
+                    break;
+                }
+                const pick = gateTarget({
+                    eyebrow: "29号藏身处",
+                    title: "选择 1 张备战卡牌加入手牌",
+                    hint: "点击要取回的卡牌。",
+                    options: opts,
+                });
+                const idx = discard.value.indexOf(pick);
+                if (idx >= 0) {
+                    const [id] = discard.value.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    pushLog(`29号藏身处：取回【${nameOf(pick)}】`, "good");
+                }
+                break;
+            }
+            case "coulsonEnter": {
+                const opts: TargetOption[] = [];
+                for (const id of new Set(deck.value)) {
+                    if (!isPreparationCard(id)) continue;
+                    opts.push({
+                        key: `deck:${id}`,
+                        kind: "main",
+                        label: `牌库【${nameOf(id)}】`,
+                        cardId: id,
+                    });
+                }
+                for (const id of new Set(discard.value)) {
+                    if (!isPreparationCard(id)) continue;
+                    opts.push({
+                        key: `discard:${id}`,
+                        kind: "main",
+                        label: `弃牌堆【${nameOf(id)}】`,
+                        cardId: id,
+                    });
+                }
+                if (!opts.length) break;
+                const pick = gateTarget({
+                    eyebrow: "特工科尔森",
+                    title: "查找 1 张备战卡牌加入手牌",
+                    hint: "点击要加入手牌的卡牌。",
+                    options: opts,
+                });
+                const fromDiscard = pick.startsWith("discard:");
+                const pool = fromDiscard ? discard.value : deck.value;
+                const wanted = pick.slice(pick.indexOf(":") + 1);
+                const idx = pool.indexOf(wanted);
+                if (idx >= 0) {
+                    const [id] = pool.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    pushLog(`特工科尔森：找到【${nameOf(wanted)}】加入手牌`, "good");
+                    if (!fromDiscard) shufflePlayerDeck();
+                }
+                break;
+            }
+            /* ---- 第三批：卡魔拉 ---- */
+            case "gamoraLookTop": {
+                const id = deck.value[0];
+                if (!id) {
+                    pushLog("足智多谋：牌库为空", "info");
+                    break;
+                }
+                const c = cardOf(id);
+                if (
+                    c?.kind === "event" &&
+                    ((c.traits ?? []).includes("攻击") || (c.traits ?? []).includes("化解"))
+                ) {
+                    deck.value.shift();
+                    hand.value.push(id);
+                    pushLog(`足智多谋：查看牌库顶【${c.name}】并抽取`, "good");
+                } else {
+                    pushLog(`足智多谋：牌库顶【${c?.name ?? id}】不是攻击 / 化解事件，放回牌库顶`, "info");
+                }
+                break;
+            }
+            case "clobber": {
+                const k = askEnemyTarget("痛打：造成 3 点伤害", "伤害 3");
+                if (!k) break;
+                damageTargetPierce(k, 3);
+                if (flags.value.gamoraFirstCard && result.value === null) {
+                    const idx = discard.value.lastIndexOf("gam-event-clobber");
+                    if (idx >= 0) {
+                        discard.value.splice(idx, 1);
+                        hand.value.push("gam-event-clobber");
+                        pushLog("痛打：本轮打出的第一张卡牌，返回手牌", "good");
+                    }
+                }
+                break;
+            }
+            case "decisiveBlow": {
+                const n = flags.value.gamoraThwartUsed ? 7 : 4;
+                const k = askEnemyTarget(`决胜一击：造成 ${n} 点伤害`, `伤害 ${n}`);
+                if (k) {
+                    damageTargetPierce(k, n);
+                    pushLog(`决胜一击：对【${targetNameByKey(k)}】造成 ${n} 点伤害`, "good");
+                }
+                break;
+            }
+            case "acrobaticMove": {
+                const n = flags.value.gamoraAttackUsed ? 5 : 3;
+                const sk = askSchemeTarget(`朝前猛冲：移除 ${n} 点威胁`, false, "朝前猛冲：选择密谋", `化解 ${n}`);
+                if (sk) {
+                    removeThreatByKey(sk, n);
+                    pushLog(`朝前猛冲：移除 ${n} 点威胁`, "good");
+                }
+                break;
+            }
+            case "pivotalMoment": {
+                const n = (currentMain.value?.threat ?? 0) <= 0 ? 5 : 2;
+                damageTargetPierce("villain", n);
+                triggerEventRetaliate("villain", false);
+                pushLog(`关键时刻：对反派造成 ${n} 点伤害`, "good");
+                break;
+            }
+            case "planOfAttack": {
+                const n = isHero.value ? 4 : 7;
+                const opts: TargetOption[] = [];
+                for (const id of new Set(deck.value.slice(0, n))) {
+                    const c = cardOf(id);
+                    if (c?.kind === "event" && (c.traits ?? []).includes("攻击")) {
+                        opts.push({
+                            key: id,
+                            kind: "main",
+                            label: `牌库顶【${c.name}】`,
+                            cardId: id,
+                        });
+                    }
+                }
+                if (!opts.length) {
+                    pushLog("进攻计划：牌库顶没有攻击事件", "info");
+                    break;
+                }
+                const pick = gateTarget({
+                    eyebrow: "进攻计划",
+                    title: "查找 1 张攻击事件加入手牌",
+                    hint: "点击要加入手牌的卡牌。",
+                    options: opts,
+                });
+                const idx = deck.value.indexOf(pick);
+                if (idx >= 0) {
+                    const [id] = deck.value.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    pushLog(`进攻计划：找到【${nameOf(pick)}】加入手牌`, "good");
+                    shufflePlayerDeck();
+                }
+                break;
+            }
+            case "crosscounter": {
+                flags.value.crosscounterGuard = true;
+                const k = askEnemyTarget("交叉反击：对 1 个敌人造成 1 点伤害", "伤害 1");
+                if (k) damageTargetPierce(k, 1);
+                const sk = askSchemeTarget("交叉反击：化解 1 点威胁", false, "交叉反击：选择密谋", "化解 1");
+                if (sk && result.value === null) removeThreatByKey(sk, 1);
+                pushLog("交叉反击：本环节下次受到的伤害减少 3 点", "good");
+                break;
+            }
+            case "conditioningRoom": {
+                const idx = discard.value.findIndex((id) => {
+                    const c = cardOf(id);
+                    return c?.kind === "event" &&
+                        ((c.traits ?? []).includes("攻击") || (c.traits ?? []).includes("化解"));
+                });
+                if (idx >= 0) {
+                    const [id] = discard.value.splice(idx, 1);
+                    if (id) {
+                        hand.value.push(id);
+                        pushLog(`训练室：将【${nameOf(id)}】返回手牌`, "good");
+                    }
+                } else {
+                    pushLog("训练室：弃牌堆没有攻击或化解事件", "info");
+                }
+                healTargetByKey("hero", 1);
+                break;
+            }
+            case "nebulaEnter": {
+                const opts: TargetOption[] = [];
+                for (const id of new Set(deck.value)) {
+                    const c = cardOf(id);
+                    if (c?.kind === "event" &&
+                        ((c.traits ?? []).includes("攻击") || (c.traits ?? []).includes("化解"))) {
+                        opts.push({
+                            key: id,
+                            kind: "main",
+                            label: `牌库【${c.name}】`,
+                            cardId: id,
+                        });
+                    }
+                }
+                if (!opts.length) break;
+                const pick = gateTarget({
+                    eyebrow: "星云",
+                    title: "查找 1 张攻击或化解事件加入手牌",
+                    hint: "点击要加入手牌的卡牌。",
+                    options: opts,
+                });
+                const idx = deck.value.indexOf(pick);
+                if (idx >= 0) {
+                    const [id] = deck.value.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    pushLog(`星云：找到【${nameOf(pick)}】加入手牌`, "good");
+                    shufflePlayerDeck();
+                }
+                break;
+            }
+            case "angelaEnter": {
+                let found = "";
+                for (let i = 0; i < 10 && encounterDeck.value.length; i += 1) {
+                    const id = drawEncounterCard();
+                    if (!id) break;
+                    if (cardOf(id)?.kind === "minion") {
+                        found = id;
+                        break;
+                    }
+                }
+                if (found) {
+                    putMinionIntoPlay(found);
+                    pushLog(`安吉拉：在遭遇牌库顶 10 张找到【${nameOf(found)}】放置进场`, "bad");
+                } else {
+                    const idx = allies.value.findIndex((a) => a.cardId === "gam-ally-angela");
+                    if (idx >= 0) {
+                        const [a] = allies.value.splice(idx, 1);
+                        if (a) discard.value.push(a.cardId);
+                    }
+                    pushLog("安吉拉：10 张内没有爪牙，弃掉安吉拉", "info");
+                }
+                break;
+            }
+            /* ---- 第三批：猩红女巫 ---- */
+            case "baitAndSwitch": {
+                villainStrikes("诱导转向");
+                if (result.value !== null) break;
+                const sk = askSchemeTarget("诱导转向：移除主线密谋上的 4 点威胁", false, "诱导转向", "化解 4");
+                if (sk) removeThreatByKey(sk, 4);
+                break;
+            }
+            case "browbeat": {
+                const stage = Math.min(3, Number(scenarioState.value.villainStage ?? 1));
+                damageTargetPierce("villain", 2 + stage);
+                triggerEventRetaliate("villain", false);
+                pushLog(`严厉屏退：对反派造成 ${2 + stage} 点伤害`, "good");
+                break;
+            }
+            case "chaosMagic": {
+                const opts = hand.value
+                    .filter((x) => x !== "scw-event-chaos-magic" && (cardOf(x)?.cost ?? 0) > 0)
+                    .map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: `【${nameOf(id)}】（费用 ${cardOf(id)?.cost}）`,
+                        cardId: id,
+                    }));
+                if (!opts.length) {
+                    pushLog("混沌魔法：没有可选手牌", "info");
+                    break;
+                }
+                const pick = gateTarget({
+                    eyebrow: "混沌魔法",
+                    title: "选择 1 张手牌免费打出",
+                    hint: "从手牌中选择一张牌，忽略其资源费用。",
+                    options: opts,
+                });
+                const c = cardOf(pick);
+                const cost = c?.cost ?? 0;
+                removeOneFromHand(pick);
+                millCards(cost);
+                if (c?.kind === "event") {
+                    discard.value.push(pick);
+                    applyEffects(EVENT_EFFECTS[pick] ?? []);
+                } else if (c?.kind === "ally") {
+                    enterAlly(pick, true);
+                } else if (c?.kind === "upgrade") {
+                    upgrades.value = [...upgrades.value, pick];
+                    if (COUNTER_CARDS[pick]) uses.value[pick] = COUNTER_CARDS[pick] ?? 0;
+                } else if (c?.kind === "support") {
+                    supports.value = [...supports.value, pick];
+                    if (COUNTER_CARDS[pick]) uses.value[pick] = COUNTER_CARDS[pick] ?? 0;
+                } else {
+                    discard.value.push(pick);
+                }
+                pushLog(`混沌魔法：免费打出【${c?.name ?? pick}】，弃遭遇牌库顶 ${cost} 张`, "good");
+                break;
+            }
+            case "hexBolt": {
+                const milled = millCards(3);
+                for (const id of milled) {
+                    if (result.value !== null) break;
+                    const b = cardOf(id)?.boost ?? 0;
+                    if (b === 0) {
+                        const k = askEnemyTarget("巫术闪电：造成 2 点伤害", "伤害 2");
+                        if (k) damageTargetPierce(k, 2);
+                    } else if (b === 1) {
+                        const sk = askSchemeTarget("巫术闪电：化解 2 点威胁", false, "巫术闪电", "化解 2");
+                        if (sk) removeThreatByKey(sk, 2);
+                    } else if (b === 2) {
+                        drawCards(1);
+                    } else {
+                        addVillainStatus("tough");
+                        pushLog("巫术闪电：反派获得不屈状态", "good");
+                    }
+                }
+                break;
+            }
+            case "molecularDecay": {
+                const k = askEnemyTarget("分子衰变：造成 5 点基础伤害", "伤害");
+                if (!k) break;
+                const milled = millCards(2);
+                const extra = milled.reduce((s, id) => s + (cardOf(id)?.boost ?? 0), 0);
+                damageTargetPierce(k, 5 + extra);
+                pushLog(`分子衰变：对【${targetNameByKey(k)}】造成 ${5 + extra} 点伤害`, "good");
+                break;
+            }
+            case "multitasking": {
+                const first = askSchemeTarget("多线任务：化解 2 点威胁", false, "多线任务", "化解 2");
+                if (first) removeThreatByKey(first, 2);
+                if (lastPaid.value.includes("mental") && result.value === null) {
+                    const others = schemeTargetOptions(false)
+                        .filter((o) => o.key !== first)
+                        .map((o) => o.key);
+                    if (others.length) {
+                        const second = askSchemeTarget("多线任务（精神）：再化解 2 点威胁", false, "多线任务", "化解 2");
+                        if (second && second !== first) removeThreatByKey(second, 2);
+                    }
+                }
+                break;
+            }
+            case "recuperation": {
+                const recover = cardOf(alterEgoId.value)?.recover ?? 3;
+                healTargetByKey("hero", recover);
+                break;
+            }
+            case "spiritualMeditation": {
+                drawCards(2);
+                discardChosenHandCard("精神冥想：选择要弃掉的手牌", "抽 2 张牌后弃掉 1 张手牌");
+                break;
+            }
+            case "swiftRetribution": {
+                addThreatToMain(villainSchemeStat.value, "恶报随形");
+                if (result.value !== null) break;
+                damageTargetPierce("villain", 4);
+                triggerEventRetaliate("villain", false);
+                pushLog("恶报随形：对反派造成 4 点伤害", "good");
+                break;
+            }
+            case "warpReality": {
+                const milled = millCards(1);
+                pushLog(
+                    `扭曲现实：取消遭遇牌效果并弃掉【${milled[0] ? nameOf(milled[0]) : "无"}】`,
+                    "good",
+                );
+                break;
+            }
+            case "qsvAllyReady":
+            case "speedReady": {
+                const idx = allies.value.findIndex((a) =>
+                    key === "qsvAllyReady"
+                        ? a.cardId === "scw-ally-quicksilver"
+                        : a.cardId === "scw-ally-speed",
+                );
+                if (idx >= 0 && allies.value[idx]) allies.value[idx]!.exhausted = false;
+                pushLog(key === "qsvAllyReady" ? "快银：重整快银" : "疾速：重整疾速", "good");
+                break;
+            }
+            case "wiccanHex":
+            case "swCrest": {
+                const milled = millCards(1);
+                const b = milled.reduce((s, id) => s + (cardOf(id)?.boost ?? 0), 0);
+                if (key === "wiccanHex" && b > 0) {
+                    const k = askEnemyTarget(`巫术威廉：造成 ${b} 点伤害`, `伤害 ${b}`);
+                    if (k) damageTargetPierce(k, b);
+                }
+                pushLog(`${key === "wiccanHex" ? "巫术威廉" : "猩红女巫的头冠"}：弃掉遭遇牌库顶 1 张（增效 +${b}）`, "info");
+                break;
+            }
+            case "magicShield":
+                flags.value.magicShieldGuard = true;
+                pushLog("魔法护盾：本环节下次受到的伤害减少 3 点", "good");
+                break;
+            /* ---- 第三批：佐拉剧本 ---- */
+            case "addTestCounter":
+                addTestCounter(1, "技术强化");
+                break;
+            case "mindRayHero":
+                villainStrikes("心灵射线");
+                if (result.value === null) addHeroStatus("stunned");
+                break;
+            case "mindRayAlter":
+                addThreatToMain(villainSchemeStat.value, "心灵射线");
+                if (result.value === null) addHeroStatus("confused");
+                break;
+            case "hydraPrison": {
+                const opts: TargetOption[] = [];
+                const seen = new Set<string>();
+                for (const id of [...deck.value, ...discard.value, ...hand.value]) {
+                    if (seen.has(id)) continue;
+                    seen.add(id);
+                    if (cardOf(id)?.kind === "ally") {
+                        opts.push({
+                            key: id,
+                            kind: "main",
+                            label: `${nameOf(id)}（费用 ${cardOf(id)?.cost ?? 0}）`,
+                            cardId: id,
+                        });
+                    }
+                }
+                if (!opts.length) break;
+                const pick = gateTarget({
+                    eyebrow: "九头蛇监狱",
+                    title: "选择 1 张英雄专属盟友扣在此密谋下",
+                    hint: "点击要扣留的盟友。",
+                    options: opts,
+                });
+                const pool = deck.value.includes(pick)
+                    ? deck.value
+                    : discard.value.includes(pick)
+                      ? discard.value
+                      : hand.value;
+                const idx = pool.indexOf(pick);
+                if (idx >= 0) pool.splice(idx, 1);
+                scenarioState.value.hydraPrisonAlly = pick;
+                pushLog(`九头蛇监狱：扣留【${nameOf(pick)}】`, "bad");
+                break;
+            }
+            case "zolasMutate": {
+                const limit = Math.min(40, encounterDeck.value.length);
+                let found = "";
+                for (let i = 0; i < limit; i += 1) {
+                    const id = drawEncounterCard();
+                    if (!id) break;
+                    if ((cardOf(id)?.text ?? "").includes("科技")) {
+                        found = id;
+                        break;
+                    }
+                }
+                if (!found) break;
+                const m = [...minions.value]
+                    .reverse()
+                    .find((x) => x.cardId === "zola-minion-zolas-mutate");
+                if (m) {
+                    m.upgrades.push(found);
+                    m.maxHp += 2;
+                    m.hp += 2;
+                    pushLog(`佐拉的变异体：附属【${nameOf(found)}】并 +2 生命值`, "bad");
+                } else {
+                    encounterDiscard.value.push(found);
+                }
+                break;
+            }
+            /* ---- 第三批：绿魔（风险事业）剧本 ---- */
+            case "hiredGun": {
+                const choice = gateTarget({
+                    eyebrow: "雇佣枪手",
+                    title: "雇佣枪手翻开：选择一项",
+                    hint: "由玩家选择发放增效卡或增加恶名指示物。",
+                    options: [
+                        { key: "boost", kind: "main", label: "给予反派 1 张正面朝下的增效卡牌" },
+                        {
+                            key: "notoriety",
+                            kind: "main",
+                            label: "在【犯罪集团】上放置 2 个恶名指示物",
+                            disabled: scenarioState.value.villainForm !== "norman",
+                        },
+                    ],
+                });
+                if (choice === "boost") drawBoostCard("雇佣枪手");
+                else adjustNotoriety(2);
+                break;
+            }
+            case "daysWork": {
+                if (scenarioState.value.villainForm === "norman") adjustNotoriety(2);
+                else adjustMadness(-2);
+                break;
+            }
+            case "madGenius": {
+                if (scenarioState.value.villainForm === "goblin") {
+                    villainStrikes("疯狂天才");
+                } else {
+                    const n = Number(scenarioState.value.notoriety ?? 0);
+                    millCards(Math.min(n, 10));
+                    pushLog(`疯狂天才：按恶名数弃掉你牌库顶 ${n} 张牌`, "bad");
+                }
+                break;
+            }
+            case "collapsingBridge": {
+                if (scenarioState.value.villainForm === "norman") {
+                    const scheme = [...sideSchemes.value]
+                        .reverse()
+                        .find((s) => s.cardId === "risky-business-side-scheme-collapsing-bridge");
+                    if (scheme) {
+                        addThreatToSide(scheme, 1, "奥氏集团制造");
+                        pushLog("奥氏集团制造：额外放置 1 点威胁", "bad");
+                    }
+                }
+                break;
+            }
+            /* ---- 第四批：蚁人（ant） ---- */
+            case "assessSituation": {
+                flags.value.bonusHandSize1 = true;
+                pushLog("洞悉全局：本环节手牌上限 +1", "good");
+                break;
+            }
+            case "callForAid": {
+                const limit = Math.min(40, deck.value.length);
+                for (let i = 0; i < limit; i += 1) {
+                    const cid = deck.value.shift();
+                    if (!cid) break;
+                    discard.value.push(cid);
+                    const c = cardOf(cid);
+                    if (
+                        c?.kind === "ally" &&
+                        (c.traits ?? []).includes("复仇者")
+                    ) {
+                        discard.value.pop();
+                        hand.value.push(cid);
+                        pushLog(`呼叫援助：找到【${nameOf(cid)}】加入手牌`, "good");
+                        break;
+                    }
+                }
+                shufflePlayerDeck();
+                break;
+            }
+            case "antFirstAid": {
+                const k = askSchemeTarget("发号施令：移除 3 点威胁", false, "发号施令", "移除 3 点");
+                if (!k) break;
+                const extra = lastPaid.value.includes("mental") ? 1 : 0;
+                removeThreatByKey(k, 3 + extra);
+                pushLog(`发号施令：移除 ${3 + extra} 点威胁`, "good");
+                break;
+            }
+            case "giantStomp": {
+                for (const m of [...minions.value]) {
+                    if (result.value !== null) break;
+                    damageTargetPierce(m.uid, 1);
+                }
+                const k = askEnemyTarget("巨足践踏：对 1 个敌人造成 8 点伤害", "伤害 8");
+                if (k) damageTargetPierce(k, 8);
+                pushLog("巨足践踏：对每个爪牙造成 1 点伤害，对所选敌人造成 8 点伤害", "good");
+                break;
+            }
+            case "hiveMind": {
+                const k = askSchemeTarget("蜂巢思维：移除威胁", false, "蜂巢思维", "选择密谋");
+                if (!k) break;
+                const extra = supports.value.filter((s) => s === "ant-support-army-of-ants").length;
+                removeThreatByKey(k, 2 + extra);
+                pushLog(`蜂巢思维：移除 ${2 + extra} 点威胁`, "good");
+                break;
+            }
+            case "layDownTheLaw": {
+                const x = Math.min(3, mainSchemeIndex.value + 1);
+                const opts = healTargetOptions("friendly");
+                const picked = gateMultiTarget({
+                    eyebrow: "勇气在胸",
+                    title: `选择最多 ${x} 位友方角色给予不屈`,
+                    hint: "可点选任意数量（含 0 个）后确认",
+                    options: opts,
+                    presentation: "board",
+                    actionLabel: "确认选择",
+                });
+                for (const key of picked.slice(0, x)) {
+                    if (key === "hero") addHeroStatus("tough");
+                    else {
+                        const ally = allies.value.find((a) => a.uid === key);
+                        if (ally) addMinionStatus(ally, "tough");
+                    }
+                }
+                pushLog(`勇气在胸：${picked.slice(0, x).length} 位角色获得不屈`, "good");
+                break;
+            }
+            case "momentOfTriumph": {
+                const yes = askInterrupt({
+                    eyebrow: "响应",
+                    title: "是否发动【凯旋时刻】？",
+                    hint: "治疗你英雄 1 点伤害（攻击击败敌人后的过量伤害按卡面结算）",
+                    cardId: "ant-event-moment-of-triumph",
+                    actionLabel: "发动并治疗",
+                    skipLabel: "不发动",
+                });
+                if (yes) {
+                    const k = askHealTargetFor("self");
+                    if (k) healTargetByKey(k, 1);
+                }
+                break;
+            }
+            case "musterCourage": {
+                const k = askEnemyTarget("阻戴：击晕 1 个敌人", "选择敌人");
+                if (!k) break;
+                addEnemyStatusByKey(k, "stunned");
+                if (lastPaid.value.includes("mental")) damageTargetPierce(k, 3);
+                pushLog("阻戴：击晕目标" + (lastPaid.value.includes("mental") ? "并造成 3 点伤害" : ""), "good");
+                break;
+            }
+            case "resize":
+            case "swarmTactics": {
+                if (!heroFormSpec.value) break;
+                const other = heroForm.value === "giant"
+                    ? heroFormSpec.value.tiny
+                    : heroFormSpec.value.giant;
+                const picked = gateTarget({
+                    eyebrow: "变换身份",
+                    title: "选择变换为的英雄身份",
+                    hint: "仅变换英雄形态，不消耗本轮身份翻转次数。",
+                    options: [
+                        {
+                            key: "tiny",
+                            kind: "main",
+                            label: nameOf(heroFormSpec.value.tiny),
+                            cardId: heroFormSpec.value.tiny,
+                        },
+                        {
+                            key: "giant",
+                            kind: "main",
+                            label: nameOf(heroFormSpec.value.giant),
+                            cardId: heroFormSpec.value.giant,
+                        },
+                    ],
+                });
+                heroForm.value = picked === "giant" ? "giant" : "tiny";
+                pushLog(`变换为【${nameOf(other)}】`, "good");
+                if (key === "resize") drawCards(1);
+                else heroExhausted.value = false;
+                break;
+            }
+            case "pymParticleResource": {
+                if (heroForm.value === "giant") {
+                    const k = askHealTargetFor("self");
+                    if (k) healTargetByKey(k, 2);
+                    pushLog("皮姆粒子（巨大）：治疗 2 点伤害", "good");
+                } else if (heroForm.value === "tiny") {
+                    drawCards(1);
+                    pushLog("皮姆粒子（微小）：抽 1 张牌", "good");
+                }
+                break;
+            }
+            case "antPymAlly": {
+                const ally = allies.value[allies.value.length - 1];
+                if (!ally) break;
+                const cap = ally.cardId === "ant-ally-ant-man" ? 4 : 3;
+                const cost = cardOf(ally.cardId)?.cost ?? 0;
+                const extra = Math.max(0, Math.min(cap, lastPaidValue.value - cost));
+                if (extra > 0) {
+                    const picked = gateTarget({
+                        eyebrow: "打断",
+                        title: "皮姆粒子指示物",
+                        hint: `超额支付 ${extra} 点资源，选择放置的指示物数量（最多 ${cap} 个）`,
+                        options: Array.from({ length: extra + 1 }, (_, i) => ({
+                            key: String(i),
+                            kind: "main" as const,
+                            label: `放置 ${i} 个皮姆粒子指示物`,
+                        })),
+                    });
+                    const n = Number(picked) || 0;
+                    uses.value[`ally:${ally.uid}:pym`] = n;
+                    pushLog(`${nameOf(ally.cardId)} 进场：放置 ${n} 个皮姆粒子指示物`, "good");
+                }
+                break;
+            }
+            case "antWaspAlly": {
+                if (heroForm.value === "giant") {
+                    const k = askEnemyTarget("黄蜂女进场：造成 2 点伤害", "伤害 2");
+                    if (k) damageTargetPierce(k, 2);
+                } else if (heroForm.value === "tiny") {
+                    const k = askSchemeTarget("黄蜂女进场：移除 2 点威胁", false, "黄蜂女进场", "移除 2 点");
+                    if (k) removeThreatByKey(k, 2);
+                }
+                break;
+            }
+            case "wristGiant": {
+                const k = askEnemyTarget("护腕手套：击晕 1 个敌人", "选择敌人");
+                if (k) addEnemyStatusByKey(k, "stunned");
+                break;
+            }
+            case "wristTiny": {
+                const k = askEnemyTarget("护腕手套：使 1 个敌人困惑", "选择敌人");
+                if (k) addEnemyStatusByKey(k, "confused");
+                break;
+            }
+            case "armyOfAnts": {
+                const k = askEnemyTarget("蚂蚁大军：造成 1 点伤害", "伤害 1");
+                if (k) damageTargetPierce(k, 1);
+                break;
+            }
+            case "teamBuilding": {
+                const opts = hand.value
+                    .filter((id) => (cardOf(id)?.traits ?? []).some((t) => (heroCard.value?.traits ?? []).includes(t)))
+                    .map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: nameOf(id),
+                        cardId: id,
+                        detail: "下一张打出的此牌费用 -1",
+                    }));
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "团队操练",
+                    title: "选择 1 张手牌，其资源费用减少 1 点",
+                    options: opts,
+                });
+                discount.value += 1;
+                pushLog(`团队操练：【${nameOf(k)}】费用 -1`, "good");
+                break;
+            }
+            /* ---- 第四批：黄蜂女（wsp） ---- */
+            case "moxie": {
+                const k = askEnemyTarget("戮力同心：造成 3 点伤害", "选择敌人");
+                if (!k) break;
+                const avengers = [
+                    ...(isHero.value ? [{ uid: "hero" }] : []),
+                    ...allies.value.filter((a) => (cardOf(a.cardId)?.traits ?? []).includes("复仇者")),
+                ];
+                const picked = gateMultiTarget({
+                    eyebrow: "戮力同心",
+                    title: "横置任意个复仇者角色（每横置 1 个伤害 +1）",
+                    hint: "可点选任意数量后确认",
+                    options: avengers.map((x) => ({
+                        key: x.uid,
+                        kind: x.uid === "hero" ? ("hero" as const) : ("ally" as const),
+                        label: x.uid === "hero" ? nameOf(heroId.value) : nameOf((x as CharacterState).cardId),
+                    })),
+                    presentation: "board",
+                    actionLabel: "确认横置",
+                });
+                for (const uid of picked) {
+                    if (uid === "hero") heroExhausted.value = true;
+                    else {
+                        const a = allies.value.find((x) => x.uid === uid);
+                        if (a) a.exhausted = true;
+                    }
+                }
+                damageTargetPierce(k, 3 + picked.length);
+                pushLog(`戮力同心：造成 ${3 + picked.length} 点伤害`, "good");
+                break;
+            }
+            case "giantHelp": {
+                if (heroForm.value === "giant") {
+                    const opts = schemeTargetOptions(false);
+                    const chosen = gateMultiTarget({
+                        eyebrow: "巨大帮助",
+                        title: "在任意密谋上移除总共 4 点威胁",
+                        hint: "点选要移除威胁的密谋（每个最多 2 点）后确认",
+                        options: opts,
+                        presentation: "board",
+                        actionLabel: "确认分配",
+                    });
+                    const per = chosen.length ? Math.ceil(4 / chosen.length) : 0;
+                    for (const k of chosen) {
+                        const n = Math.min(2, per, 4);
+                        removeThreatByKey(k, n);
+                    }
+                    pushLog("巨大帮助：从所选密谋移除共 4 点威胁", "good");
+                } else {
+                    const k = askSchemeTarget("巨大帮助：移除 3 点威胁", false, "巨大帮助", "移除 3 点");
+                    if (k) removeThreatByKey(k, 3);
+                }
+                break;
+            }
+            case "intoTheFray": {
+                const k = askMinionTarget("投身战场：造成 6 点伤害", "伤害 6");
+                if (!k) break;
+                const m = minions.value.find((x) => x.uid === k);
+                const hp = m?.hp ?? 0;
+                const over = Math.max(0, 6 - hp);
+                damageTargetPierce(k, 6);
+                if (over > 0) addThreatToMain(over, "投身战场溢伤");
+                pushLog(`投身战场：对爪牙造成 6 点伤害，溢伤移除 ${over} 点主线威胁`, "good");
+                break;
+            }
+            case "wspPerseverance": {
+                const k = askHealTargetFor("self");
+                if (k) {
+                    addHeroStatus("tough");
+                    pushLog("百折不挠：获得 1 张不屈状态卡牌", "good");
+                }
+                break;
+            }
+            case "pinpointStrike": {
+                const k = askEnemyTarget("精准打击：造成 7 点伤害", "伤害 7");
+                if (!k) break;
+                const tiny = heroForm.value === "tiny";
+                damageTargetPierce(k, tiny ? 8 : 7, tiny);
+                pushLog(`精准打击：造成 ${tiny ? 8 : 7} 点伤害${tiny ? "（穿刺）" : ""}`, "good");
+                break;
+            }
+            case "rapidGrowth": {
+                heroForm.value = "giant";
+                flags.value.buffAttack2 = true;
+                flags.value.buffThwart2 = true;
+                flags.value.buffDefense2 = true;
+                pushLog("飞速成长：变换为巨大英雄身份，本环节基础能力 +2", "good");
+                break;
+            }
+            case "runningInterference": {
+                const n = 2 + Math.min(3, mainSchemeIndex.value + 1);
+                removeThreatByKey("main", n);
+                pushLog(`施以干涉：移除主线密谋 ${n} 点威胁`, "good");
+                break;
+            }
+            case "surpriseAttack": {
+                const k = askEnemyTarget("奇袭：造成 3 点伤害", "伤害 3");
+                if (!k) break;
+                const n = lastPaid.value.includes("energy") ? 4 : 3;
+                damageTargetPierce(k, n);
+                pushLog(`奇袭：造成 ${n} 点伤害`, "good");
+                break;
+            }
+            case "wspSwarmTactics": {
+                const has = status.value.includes("stunned") || status.value.includes("confused");
+                if (!has) {
+                    pushLog("运动训练：英雄没有击晕或困惑状态卡牌", "info");
+                    break;
+                }
+                const picked = gateTarget({
+                    eyebrow: "运动训练",
+                    title: "选择要弃掉的状态卡牌",
+                    options: (["stunned", "confused"] as StatusKind[])
+                        .filter((s) => status.value.includes(s))
+                        .map((s) => ({
+                            key: s,
+                            kind: "main" as const,
+                            label: STATUS_LABEL[s],
+                        })),
+                });
+                status.value = status.value.filter((s) => s !== picked);
+                pushLog(`运动训练：弃掉【${STATUS_LABEL[picked as StatusKind]}】`, "good");
+                break;
+            }
+            case "waspSting": {
+                if (heroForm.value === "giant") {
+                    const opts = enemyTargetOptions();
+                    let remain = 4;
+                    while (remain > 0 && opts.length) {
+                        const k = gateTarget({
+                            eyebrow: "黄蜂钉刺",
+                            title: `分配剩余 ${remain} 点伤害`,
+                            hint: "选择要承受伤害的敌人",
+                            options: opts,
+                            presentation: "board",
+                            actionLabel: "分配伤害",
+                        });
+                        const n = gateTarget({
+                            eyebrow: "黄蜂钉刺",
+                            title: "选择分配的伤害点数",
+                            options: Array.from({ length: remain }, (_, i) => ({
+                                key: String(i + 1),
+                                kind: "main" as const,
+                                label: `分配 ${i + 1} 点伤害`,
+                            })),
+                        });
+                        const d = Math.min(remain, Number(n) || 1);
+                        damageTargetPierce(k, d);
+                        remain -= d;
+                    }
+                } else {
+                    const k = askEnemyTarget("黄蜂钉刺：造成 5 点伤害", "伤害 5");
+                    if (k) damageTargetPierce(k, 5);
+                }
+                pushLog("黄蜂钉刺：结算完毕", "good");
+                break;
+            }
+            case "nadiaLab": {
+                const picked = gateMultiTarget({
+                    eyebrow: "天才少女实验室",
+                    title: "选择最多 2 张印刷有资源的弃牌洗回牌库",
+                    hint: "可点选任意数量后确认",
+                    options: discard.value
+                        .filter((id) => resourceTypesOf(id).length > 0)
+                        .map((id) => ({ key: id, kind: "main" as const, label: nameOf(id), cardId: id })),
+                    actionLabel: "确认洗回",
+                });
+                for (const id of picked.slice(0, 2)) {
+                    const idx = discard.value.indexOf(id);
+                    if (idx >= 0) discard.value.splice(idx, 1);
+                    deck.value.push(id);
+                }
+                shufflePlayerDeck();
+                pushLog(`天才少女实验室：洗回 ${picked.slice(0, 2).length} 张牌`, "good");
+                break;
+            }
+            case "waspPymAlly": {
+                const ally = allies.value[allies.value.length - 1];
+                if (!ally) break;
+                const cost = cardOf(ally.cardId)?.cost ?? 0;
+                const extra = Math.max(0, Math.min(3, lastPaidValue.value - cost));
+                if (extra > 0) {
+                    const picked = gateTarget({
+                        eyebrow: "打断",
+                        title: "皮姆粒子指示物",
+                        hint: `超额支付 ${extra} 点资源，选择放置数量（最多 3 个）`,
+                        options: Array.from({ length: extra + 1 }, (_, i) => ({
+                            key: String(i),
+                            kind: "main" as const,
+                            label: `放置 ${i} 个皮姆粒子指示物`,
+                        })),
+                    });
+                    const n = Number(picked) || 0;
+                    uses.value[`ally:${ally.uid}:pym`] = n;
+                    pushLog(`${nameOf(ally.cardId)} 进场：放置 ${n} 个皮姆粒子指示物`, "good");
+                }
+                break;
+            }
+            case "wspSpiderManAlly": {
+                const mode = gateTarget({
+                    eyebrow: "响应",
+                    title: "蜘蛛侠进场：选择 +2 能力值",
+                    options: [
+                        { key: "thwart", kind: "main", label: "+2 化解（本环节）" },
+                        { key: "attack", kind: "main", label: "+2 攻击（本环节）" },
+                    ],
+                });
+                const ally = allies.value[allies.value.length - 1];
+                if (ally) uses.value[`ally:${ally.uid}:${mode}Buff`] = 2;
+                pushLog(`蜘蛛侠：本环节 +2 ${mode === "thwart" ? "化解" : "攻击"}`, "good");
+                break;
+            }
+            case "wspThorAlly": {
+                const n = lastPaid.value.includes("energy") ? 3 : 2;
+                damageTargetPierce("villain", n);
+                pushLog(`托尔进场：对反派造成 ${n} 点伤害`, "good");
+                break;
+            }
+            case "bioWings": {
+                // 生物合成翼：微小身份防止 1 点伤害（转化为不屈以保护下一次伤害）
+                addHeroStatus("tough");
+                pushLog("生物合成翼：获得 1 张不屈状态卡牌", "good");
+                break;
+            }
+            /* ---- 第四批：奇异博士（doctor-strange / drs） ---- */
+            case "nadiaLabDone":
+            case "strangeTalent": {
+                const cid = invocationDeck.value.shift();
+                if (!cid) {
+                    pushLog("咒术牌库为空", "info");
+                    break;
+                }
+                invocationDiscard.value.push(cid);
+                pushLog(`天赋异禀：弃掉咒术牌库顶【${nameOf(cid)}】`, "good");
+                break;
+            }
+            case "spellMastery":
+            case "masterOfMysticArts": {
+                const spell = invocationDeck.value[0];
+                if (!spell) {
+                    pushLog("咒术牌库为空", "bad");
+                    break;
+                }
+                const cost = cardOf(spell)?.cost ?? 0;
+                const yes = askInterrupt({
+                    eyebrow: "咒术",
+                    title: `是否支付 ${cost} 点资源结算【${nameOf(spell)}】？`,
+                    hint: "由你选择支付所用的手牌资源",
+                    cardId: spell,
+                    actionLabel: `支付 ${cost} 点并结算`,
+                    skipLabel: "不结算",
+                });
+                if (!yes) break;
+                if (cost > 0) {
+                    const pay = gateTarget({
+                        eyebrow: "支付费用",
+                        title: `为【${nameOf(spell)}】选择 ${cost} 张资源牌支付`,
+                        hint: "点选要支付的手牌",
+                        options: hand.value
+                            .filter((id) => resourceTypesOf(id).length > 0)
+                            .map((id) => ({
+                                key: id,
+                                kind: "main" as const,
+                                label: nameOf(id),
+                                cardId: id,
+                                detail: iconsText(resourceTypesOf(id)),
+                            })),
+                    });
+                    const idx = hand.value.indexOf(pay);
+                    if (idx >= 0) {
+                        const [cid] = hand.value.splice(idx, 1);
+                        if (cid) discard.value.push(cid);
+                    }
+                }
+                if (key === "spellMastery") invocationDeck.value.shift();
+                pushLog(`结算咒术【${nameOf(spell)}】`, "good");
+                resolveInvocationSpell(spell);
+                if (key === "spellMastery") invocationDiscard.value.push(spell);
+                break;
+            }
+            case "astralProjection": {
+                const k = askSchemeTarget("星界投影：移除 3 点威胁", false, "星界投影", "选择密谋");
+                if (!k) break;
+                const top = encounterDeck.value.shift();
+                let extra = 0;
+                if (top) {
+                    const c = cardOf(top);
+                    extra = (c?.boost ?? 0) + (c?.boostStar ? 1 : 0);
+                    encounterDiscard.value.push(top);
+                    pushLog(`星界投影：查看遭遇牌库顶【${nameOf(top)}】（${extra} 个增效图标）`, "info");
+                }
+                removeThreatByKey(k, 3 + extra);
+                break;
+            }
+            case "magicBlast": {
+                const k = askEnemyTarget("魔法爆破：造成 5 点伤害", "伤害 5");
+                if (!k) break;
+                damageTargetPierce(k, 5);
+                const top = deck.value.shift();
+                if (top) {
+                    discard.value.push(top);
+                    const icons = resourceTypesOf(top);
+                    const has = (t: ResourceType) => icons.includes(t) || icons.includes("wild");
+                    if (has("physical") || has("mental") || has("energy")) {
+                        if (has("physical")) damageTargetPierce(k, 2);
+                        if (has("mental")) addEnemyStatusByKey(k, "confused");
+                        if (has("energy")) addEnemyStatusByKey(k, "stunned");
+                        pushLog(`魔法爆破：弃掉【${nameOf(top)}】追加效果`, "good");
+                    }
+                }
+                break;
+            }
+            case "protectiveWard": {
+                const yes = askInterrupt({
+                    eyebrow: "打断",
+                    title: "是否打出【防护结界】？",
+                    hint: "取消从遭遇牌库翻开的下一张诡计卡牌的所有效果并将其弃掉",
+                    cardId: "doctor-strange-event-protective-ward",
+                    actionLabel: "打出结界",
+                    skipLabel: "不打出",
+                });
+                if (yes) flags.value.protectiveWardArmed = true;
+                break;
+            }
+            case "desperateDefense": {
+                flags.value.buffDefense2 = true;
+                flags.value.strangeNoDamageReady = true;
+                pushLog("绝命防御：本次攻击 +2 防御值", "good");
+                break;
+            }
+            case "foiled": {
+                flags.value.foiledArmed = true;
+                pushLog("阻扰！：下一张翻开的增效牌所有增效图标被取消", "good");
+                break;
+            }
+            case "momentumShift": {
+                const k = askHealTargetFor("self");
+                if (k) healTargetByKey(k, 2);
+                const e = askEnemyTarget("借力打力：造成 2 点伤害", "伤害 2");
+                if (e) damageTargetPierce(e, 2);
+                break;
+            }
+            case "skilledStrike": {
+                flags.value.buffAttack2 = true;
+                pushLog("巧劲打击：本次基础攻击 +2 攻击值", "good");
+                break;
+            }
+            case "warning": {
+                flags.value.warningArmed = true;
+                pushLog("警告：下一次承受伤害减少 1 点", "good");
+                break;
+            }
+            case "sanctum": {
+                const spells = discard.value.filter((id) =>
+                    (cardOf(id)?.traits ?? []).includes("法术") ||
+                    (cardOf(id)?.text ?? "").includes("法术"),
+                );
+                if (spells.length) {
+                    const k = gateTarget({
+                        eyebrow: "至上圣所",
+                        title: "选择弃牌堆中 1 张法术牌洗回牌库",
+                        options: spells.map((id) => ({
+                            key: id,
+                            kind: "main" as const,
+                            label: nameOf(id),
+                            cardId: id,
+                        })),
+                    });
+                    const idx = discard.value.indexOf(k);
+                    if (idx >= 0) discard.value.splice(idx, 1);
+                    deck.value.push(k);
+                    shufflePlayerDeck();
+                }
+                drawCards(1);
+                break;
+            }
+            case "wongHeal":
+            case "wongMill": {
+                if (key === "wongHeal") {
+                    const k = askHealTargetFor("self");
+                    if (k) healTargetByKey(k, 1);
+                } else {
+                    const cid = invocationDeck.value.shift();
+                    if (cid) {
+                        invocationDiscard.value.push(cid);
+                        pushLog(`王：弃掉咒术牌库顶【${nameOf(cid)}】`, "good");
+                    }
+                }
+                break;
+            }
+            case "ironFistMystic": {
+                const k = askEnemyTarget("铁拳：击晕并造成 1 点伤害", "选择敌人");
+                if (!k) break;
+                addEnemyStatusByKey(k, "stunned");
+                damageTargetPierce(k, 1);
+                break;
+            }
+            /* ---- 第四批：蜘蛛女（spider-woman） ---- */
+            case "doubleAgent": {
+                const deckKey = gateTarget({
+                    eyebrow: "双面间谍",
+                    title: "选择要查看的牌库",
+                    options: [
+                        { key: "deck", kind: "main", label: "你的牌库顶" },
+                        { key: "encounter", kind: "main", label: "遭遇牌库顶" },
+                        ...(invocationDeck.value.length
+                            ? [{ key: "invocation", kind: "main" as const, label: "咒术牌库顶" }]
+                            : []),
+                    ],
+                });
+                const pile = deckKey === "encounter"
+                    ? encounterDeck.value
+                    : deckKey === "invocation"
+                        ? invocationDeck.value
+                        : deck.value;
+                pushLog(`双面间谍：查看牌库顶【${pile[0] ? nameOf(pile[0]) : "空"}】`, "info");
+                break;
+            }
+            case "selfPropelledGlide": {
+                heroExhausted.value = false;
+                aerialTurn.value = true;
+                pushLog("自行滑翔翼：重整蜘蛛女并获得空中特性", "good");
+                break;
+            }
+            case "jessicaApartment": {
+                const opts = deck.value.slice(0, 5).map((id) => ({
+                    key: id,
+                    kind: "main" as const,
+                    label: nameOf(id),
+                    cardId: id,
+                    detail: "风格卡牌",
+                }));
+                if (opts.length) {
+                    const k = gateTarget({
+                        eyebrow: "杰西卡·德鲁的公寓",
+                        title: "在牌库顶 5 张中选择 1 张风格卡牌加入手牌",
+                        options: opts,
+                    });
+                    const idx = deck.value.indexOf(k);
+                    if (idx >= 0) {
+                        const [cid] = deck.value.splice(idx, 1);
+                        if (cid) hand.value.push(cid);
+                    }
+                    shufflePlayerDeck();
+                }
+                break;
+            }
+            /* ---- 第四批：星爵（stld） ---- */
+            case "silverTongue": {
+                const opts = hand.value.map((id) => ({
+                    key: id,
+                    kind: "main" as const,
+                    label: nameOf(id),
+                    cardId: id,
+                }));
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "巧舌如簧",
+                    title: "选择 1 张手牌与牌库顶卡牌交换",
+                    options: opts,
+                });
+                const idx = hand.value.indexOf(k);
+                if (idx >= 0) {
+                    const top = deck.value.shift();
+                    hand.value.splice(idx, 1);
+                    if (top) hand.value.push(top);
+                    deck.value.push(k);
+                    pushLog(`巧舌如簧：将【${nameOf(k)}】与牌库顶交换`, "good");
+                }
+                break;
+            }
+            case "daringEscape": {
+                faceDownEncounters.value += 1;
+                heroExhausted.value = false;
+                drawCards(1);
+                pushLog("大胆迷脱：发放 1 张正面朝下遭遇牌，重整英雄并抽 1 张牌", "good");
+                break;
+            }
+            case "agileFlight": {
+                let remain = 5;
+                while (remain > 0) {
+                    const opts = schemeTargetOptions(false);
+                    if (!opts.length) break;
+                    const k = gateTarget({
+                        eyebrow: "敏捷飞行",
+                        title: `剩余 ${remain} 点威胁：选择要移除的密谋`,
+                        options: opts,
+                        presentation: "board",
+                        actionLabel: "选择密谋",
+                    });
+                    const n = gateTarget({
+                        eyebrow: "敏捷飞行",
+                        title: "选择移除的威胁点数",
+                        options: Array.from({ length: remain }, (_, i) => ({
+                            key: String(i + 1),
+                            kind: "main" as const,
+                            label: `移除 ${i + 1} 点`,
+                        })),
+                    });
+                    const d = Math.min(remain, Number(n) || 1);
+                    removeThreatByKey(k, d);
+                    remain -= d;
+                }
+                break;
+            }
+            case "airSupremacy": {
+                const aerial = enemyTargetOptions().filter((o) => {
+                    if (o.key === "villain") return hasAerial.value;
+                    const m = minions.value.find((x) => x.uid === o.key);
+                    return m ? (cardOf(m.cardId)?.traits ?? []).includes("空中") : false;
+                });
+                if (!aerial.length) break;
+                const picked = gateMultiTarget({
+                    eyebrow: "空中霸权",
+                    title: `选择最多 ${aerial.length} 个空中敌人，各造成 3 点伤害`,
+                    hint: "可点选任意数量后确认",
+                    options: aerial,
+                    presentation: "board",
+                    actionLabel: "确认目标",
+                });
+                for (const k of picked) damageTargetPierce(k, 3);
+                pushLog(`空中霸权：对 ${picked.length} 个敌人各造成 3 点伤害`, "good");
+                break;
+            }
+            case "blazeOfGlory": {
+                flags.value.stldBlazeOfGlory = true;
+                pushLog("荣耀之光：本环节护卫队角色 +2 攻击 / +2 化解，环节结束时各受 1 点伤害", "good");
+                break;
+            }
+            case "diveBomb": {
+                const k = askEnemyTarget("俯冲轰炸：造成 7 点伤害", "伤害 7");
+                if (!k) break;
+                damageTargetPierce(k, 7);
+                for (const o of enemyTargetOptions()) {
+                    if (o.key !== k && result.value === null) damageTargetPierce(o.key, 1);
+                }
+                pushLog("俯冲轰炸：主目标 7 点，其他敌人各 1 点", "good");
+                break;
+            }
+            case "everVigilant": {
+                const k = askSchemeTarget(
+                    `真正的勇气：移除等同化解值（${thwartStat.value}）的威胁`,
+                    false,
+                    "真正的勇气",
+                    "选择密谋",
+                );
+                if (k) removeThreatByKey(k, thwartStat.value);
+                break;
+            }
+            case "gutsyMove": {
+                removeThreatByKey("main", 3);
+                if (flags.value.stldFirstCard !== true) {
+                    flags.value.stldFirstCard = true;
+                    const idx = discard.value.lastIndexOf("stld-event-gutsy-move");
+                    if (idx >= 0) {
+                        discard.value.splice(idx, 1);
+                        hand.value.push("stld-event-gutsy-move");
+                        pushLog("阻止：作为本轮第一张卡牌返回手牌", "good");
+                    }
+                }
+                break;
+            }
+            case "slidingShot": {
+                const bonus = faceDownEncounters.value * 2;
+                if (key === "slidingShot" && currentEventId === "stld-event-sliding-shot-2") {
+                    const k = askEnemyTarget(`滑铲射击：造成 ${5 + bonus} 点伤害`, "伤害");
+                    if (k) damageTargetPierce(k, 5 + bonus);
+                } else {
+                    removeThreatByKey("main", 2 + bonus);
+                }
+                pushLog(`英勇举动 / 滑铲射击：正面朝下遭遇牌 ${faceDownEncounters.value} 张，加成 ${bonus}`, "good");
+                break;
+            }
+            case "elementGun": {
+                const k = askEnemyTarget("元素枪：造成 3 点穿刺伤害", "伤害 3");
+                if (k) damageTargetPierce(k, 3, true);
+                break;
+            }
+            case "jetBoots": {
+                const n = faceDownEncounters.value;
+                if (n > 0) {
+                    for (let i = 0; i < n; i += 1) addHeroStatus("tough");
+                    pushLog(`喷射靴子：按 ${n} 张正面朝下遭遇牌防止至多 ${n} 点伤害`, "good");
+                }
+                break;
+            }
+            case "pulseGrenade": {
+                const k = askEnemyTarget("脉冲手雷：选择目标敌人", "选择敌人");
+                const milled = millCards(2);
+                const icons = milled.reduce(
+                    (sum, id) =>
+                        sum + (cardOf(id)?.boost ?? 0) + (cardOf(id)?.boostStar ? 1 : 0),
+                    0,
+                );
+                if (k && icons > 0) damageTargetPierce(k, icons);
+                pushLog(`脉冲手雷：弃掉 ${milled.length} 张遭遇牌，${icons} 个增效图标 → ${icons} 点伤害`, "good");
+                break;
+            }
+            case "citt": {
+                const opts = healTargetOptions("friendly").filter((o) => {
+                    if (o.key === "hero") return (heroCard.value?.traits ?? []).includes("护卫队");
+                    const a = allies.value.find((x) => x.uid === o.key);
+                    return a ? isGuardianAlly(a.cardId) : false;
+                });
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "C.I.T.T.",
+                    title: "选择 1 个护卫队角色重整",
+                    options: opts,
+                    presentation: "board",
+                    actionLabel: "重整",
+                });
+                if (k === "hero") heroExhausted.value = false;
+                else {
+                    const a = allies.value.find((x) => x.uid === k);
+                    if (a) a.exhausted = false;
+                }
+                break;
+            }
+            case "targetPractice": {
+                flags.value.targetPracticeArmed = true;
+                pushLog("打靶练习：携带武器升级的盟友本次攻击 +2 攻击值", "good");
+                break;
+            }
+            case "novaPrimeEnter": {
+                const k = askMinionTarget("原始新星进场：击败 1 个非精英爪牙", "选择爪牙");
+                if (!k) break;
+                const m = minions.value.find((x) => x.uid === k);
+                if (m) {
+                    const c = cardOf(m.cardId);
+                    if ((c?.traits ?? []).includes("精英")) {
+                        pushLog("原始新星：只能击败非精英爪牙", "bad");
+                    } else {
+                        minions.value = minions.value.filter((x) => x.uid !== k);
+                        encounterDiscard.value.push(m.cardId);
+                        pushLog(`原始新星：击败【${nameOf(m.cardId)}】`, "good");
+                    }
+                }
+                break;
+            }
+            case "cosmo": {
+                const type = gateTarget({
+                    eyebrow: "科斯莫",
+                    title: "指定一个卡牌类型",
+                    options: [
+                        { key: "event", kind: "main", label: "事件" },
+                        { key: "ally", kind: "main", label: "盟友" },
+                        { key: "upgrade", kind: "main", label: "升级" },
+                        { key: "support", kind: "main", label: "支援" },
+                        { key: "minion", kind: "main", label: "爪牙" },
+                        { key: "treachery", kind: "main", label: "诡计" },
+                    ],
+                });
+                const top = encounterDeck.value.shift();
+                if (top) {
+                    encounterDiscard.value.push(top);
+                    pushLog(`科斯莫：指定【${type}】，弃掉【${nameOf(top)}】`, "info");
+                }
+                break;
+            }
+            /* ---- 补零引用玩家牌 ---- */
+            case "dropKick": {
+                const k = askEnemyTarget("落地飞踢：造成 4 点伤害", "伤害 4");
+                if (!k) break;
+                damageTargetPierce(k, 4);
+                if (lastPaid.value.length > 0 && lastPaid.value.every((x) => x === "physical")) {
+                    addEnemyStatusByKey(k, "stunned");
+                    drawCards(1);
+                    pushLog("落地飞踢：仅以物理资源支付，击晕并抽 1 张牌", "good");
+                }
+                break;
+            }
+            case "inspiringPresence": {
+                const opts = allies.value.map((a) => ({
+                    key: a.uid,
+                    kind: "ally" as const,
+                    label: nameOf(a.cardId),
+                    detail: "重整并治疗 1 点伤害",
+                }));
+                if (!opts.length) {
+                    pushLog("振奋人心：场上没有盟友", "info");
+                    break;
+                }
+                const k = gateTarget({
+                    eyebrow: "振奋人心",
+                    title: "选择 1 个盟友重整并治疗 1 点伤害",
+                    options: opts,
+                    presentation: "board",
+                    actionLabel: "重整并治疗",
+                });
+                const a = allies.value.find((x) => x.uid === k);
+                if (a) {
+                    a.exhausted = false;
+                    healTargetByKey(k, 1);
+                }
+                break;
+            }
+            case "toeToToe": {
+                const k = askEnemyTarget("正面迎击：造成 5 点伤害", "伤害 5");
+                if (!k) break;
+                damageTargetPierce(k, 5);
+                const atk = k === "villain"
+                    ? villainAttackStat.value
+                    : (cardOf(minions.value.find((x) => x.uid === k)?.cardId ?? "")?.attack ?? 0);
+                if (atk > 0) heroTakesDamage(atk, { attack: true, attacker: k });
+                pushLog(`正面迎击：对目标造成 5 点伤害，其对你造成 ${atk} 点伤害`, "good");
+                break;
+            }
+            case "youllPayForThat": {
+                const n = Math.min(5, uses.value.damageTakenThisRound ?? 0);
+                if (n <= 0) {
+                    pushLog("你会付出代价的！：本回合尚未承受伤害", "info");
+                    break;
+                }
+                const k = askSchemeTarget(`你会付出代价的！：移除 ${n} 点威胁`, false, "你会付出代价的！", "移除");
+                if (k) removeThreatByKey(k, n);
+                break;
+            }
+            case "lastStand": {
+                const opts = allies.value.map((a) => ({
+                    key: a.uid,
+                    kind: "ally" as const,
+                    label: nameOf(a.cardId),
+                    detail: "本次攻击 +3 攻击值，结算后弃掉",
+                }));
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "背水一战",
+                    title: "选择发动攻击的盟友",
+                    options: opts,
+                    presentation: "board",
+                    actionLabel: "发动",
+                });
+                const a = allies.value.find((x) => x.uid === k);
+                if (a) {
+                    a.attackBonus = (a.attackBonus ?? 0) + 3;
+                    flags.value[`lastStandAlly:${k}`] = true;
+                }
+                break;
+            }
+            case "beatCopThreat": {
+                const k = askSchemeTarget("巡警：将 1 点威胁移动到此", false, "巡警", "移动 1 点");
+                if (!k) break;
+                removeThreatByKey(k, 1);
+                uses.value.beatCopThreat = (uses.value.beatCopThreat ?? 0) + 1;
+                pushLog(`巡警：储存 1 点威胁（当前 ${uses.value.beatCopThreat}）`, "good");
+                break;
+            }
+            case "beatCopDamage": {
+                const k = askMinionTarget("巡警：对 1 个爪牙造成伤害", "伤害");
+                if (!k) break;
+                damageTargetPierce(k, uses.value.beatCopThreat ?? 0);
+                uses.value.beatCopThreat = 0;
+                break;
+            }
+            case "warlockHeal": {
+                const opts = allies.value.map((a) => ({
+                    key: a.uid,
+                    kind: "ally" as const,
+                    label: nameOf(a.cardId),
+                    detail: `当前伤害 ${a.maxHp - a.hp}`,
+                }));
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "术士",
+                    title: "选择要治疗的盟友",
+                    options: opts,
+                    presentation: "board",
+                    actionLabel: "治疗",
+                });
+                const a = allies.value.find((x) => x.uid === k);
+                if (!a) break;
+                const n = Math.min(2, a.maxHp - a.hp);
+                if (n > 0) {
+                    const amount = gateTarget({
+                        eyebrow: "术士",
+                        title: `选择治疗点数（最多 ${n} 点）`,
+                        options: Array.from({ length: n }, (_, i) => ({
+                            key: String(i + 1),
+                            kind: "main" as const,
+                            label: `治疗 ${i + 1} 点`,
+                        })),
+                    });
+                    healTargetByKey(k, Number(amount) || 1);
+                }
+                break;
+            }
+            /* ---- 第五批剧本遭遇牌 ---- */
+            case "kangEnergyBlastAlter": {
+                const pool = [...upgrades.value, ...supports.value].filter((id) =>
+                    ["ally", "upgrade", "support"].includes(cardOf(id)?.kind ?? ""),
+                );
+                if (!pool.length || !chooseAndDiscardFrom("能量爆破：弃掉 1 个盟友或支援", pool)) {
+                    surgeFlag = true;
+                }
+                break;
+            }
+            case "kangDiscardEvents": {
+                const evs = hand.value.filter((id) => cardOf(id)?.kind === "event");
+                if (!evs.length) {
+                    surgeFlag = true;
+                    break;
+                }
+                hand.value = hand.value.filter((id) => !evs.includes(id));
+                discard.value.push(...evs);
+                pushLog(`操纵时间流：弃掉 ${evs.length} 张事件卡牌`, "bad");
+                break;
+            }
+            case "kangRevealObligation": {
+                const idx = encounterDeck.value.findIndex((id) => cardOf(id)?.kind === "obligation");
+                if (idx >= 0) {
+                    const [id] = encounterDeck.value.splice(idx, 1);
+                    if (id) hand.value.push(id);
+                    shuffleEncounterDeck();
+                    pushLog(`往事明谋：发放重担【${nameOf(id ?? "")}】`, "bad");
+                }
+                break;
+            }
+            case "kangObligationDamage": {
+                const n = obligations.value.length + hand.value.filter((id) => cardOf(id)?.kind === "obligation").length;
+                if (n > 0) {
+                    heroTakesDamage(n);
+                    pushLog(`穿越战术：${n} 张重担 → 承受 ${n} 点伤害`, "bad");
+                }
+                break;
+            }
+            case "corruptedTimestream": {
+                const choice = gateTarget({
+                    eyebrow: "腐化时间流",
+                    title: "选择：弃掉 1 张随机手牌，或在此放置 2 点威胁",
+                    options: [
+                        { key: "discard", kind: "main", label: "弃掉 1 张随机手牌" },
+                        { key: "threat", kind: "main", label: "在此放置 2 点威胁" },
+                    ],
+                });
+                if (choice === "discard") discardRandom(1);
+                else {
+                    const s = sideSchemes.value.find((x) => x.cardId === "kang-side-scheme-corrupted-timestream");
+                    if (s) addThreatToSide(s, 2, "腐化时间流");
+                }
+                break;
+            }
+            case "pinnedDown": {
+                const s = sideSchemes.value.find((x) => x.cardId === "kang-side-scheme-pinned-down");
+                const n = obligations.value.length + hand.value.filter((id) => cardOf(id)?.kind === "obligation").length;
+                if (s && n > 0) addThreatToSide(s, n * 2, "压制");
+                break;
+            }
+            case "goblinStageStrike": {
+                const n = stageNumber();
+                addThreatToMain(n, "死神天降");
+                villainStrikes("死神天降");
+                break;
+            }
+            case "goblinISeeYou": {
+                villainStrikes("看见你了");
+                break;
+            }
+            case "goblinOverconfidence": {
+                villainStrikes("自负");
+                break;
+            }
+            case "goblinWickedAmbitions": {
+                const n = stageNumber() * 2;
+                const milled = millCards(n);
+                const goblins = milled.filter((id) => (cardOf(id)?.traits ?? []).includes("魔怪"));
+                for (const gid of goblins) {
+                    if (result.value !== null) break;
+                    const choice = gateTarget({
+                        eyebrow: "邪恶野心",
+                        title: `弃掉魔怪爪牙【${nameOf(gid)}】：选择承受 3 点伤害或放置进场`,
+                        options: [
+                            { key: "damage", kind: "main", label: "承受 3 点伤害" },
+                            { key: "play", kind: "main", label: "放置进场与你交战" },
+                        ],
+                    });
+                    if (choice === "damage") heroTakesDamage(3);
+                    else putMinionIntoPlay(gid);
+                }
+                break;
+            }
+            case "goblinReinforcements": {
+                const s = sideSchemes.value.find((x) => x.cardId === "mutagen-formula-side-scheme-goblin-reinforcements");
+                if (!s) break;
+                const n = minions.value.filter((m) => (cardOf(m.cardId)?.traits ?? []).includes("魔怪")).length;
+                if (n > 0) addThreatToSide(s, n, "魔怪援军");
+                break;
+            }
+            case "goblinMonster": {
+                if (status.value.includes("stunned")) heroTakesDamage(2);
+                else addHeroStatus("stunned");
+                pushLog("怪物翻开：击晕英雄或造成 2 点伤害", "bad");
+                break;
+            }
+            case "intimidation": {
+                const choice = gateTarget({
+                    eyebrow: "恐吓",
+                    title: "选择：花费 2 个资源，或给予反派 1 张正面朝下的增效卡牌",
+                    options: [
+                        { key: "pay", kind: "main", label: "花费 2 个资源" },
+                        { key: "boost", kind: "main", label: "给予反派 1 张增效卡牌" },
+                    ],
+                });
+                if (choice === "pay") {
+                    const pool = hand.value.filter((id) => resourceTypesOf(id).length > 0);
+                    for (let i = 0; i < 2; i += 1) {
+                        const avail = pool.filter((id) => hand.value.includes(id));
+                        if (!avail.length) break;
+                        const k = gateTarget({
+                            eyebrow: "支付费用",
+                            title: `恐吓：选择第 ${i + 1} 张资源牌支付`,
+                            options: avail.map((id) => ({
+                                key: id,
+                                kind: "main" as const,
+                                label: nameOf(id),
+                                cardId: id,
+                            })),
+                        });
+                        removeOneFromHand(k);
+                        discard.value.push(k);
+                    }
+                } else {
+                    drawBoostCard("恐吓");
+                }
+                break;
+            }
+            case "regenerativeHealing": {
+                const healed = healVillainBy(stageNumber() * 2);
+                if (healed === 0) surgeFlag = true;
+                pushLog(`再生治疗：反派治疗 ${healed} 点伤害`, "bad");
+                break;
+            }
+            case "wreckerCrowbar": {
+                villainStrikes("撬棍投掷");
+                break;
+            }
+            case "wreckerMysticalLink": {
+                for (const s of [...sideSchemes.value]) {
+                    if (result.value !== null) break;
+                    addThreatToSide(s, 2, "神秘链接");
+                }
+                break;
+            }
+            case "wreckerDeadMeat": {
+                const targets = healTargetOptions("friendly");
+                if (!targets.length) break;
+                const k = gateTarget({
+                    eyebrow: "你死定了！",
+                    title: "选择剩余生命值最少的友方角色承受 1 点伤害",
+                    options: targets,
+                    presentation: "board",
+                    actionLabel: "承受 1 点伤害",
+                });
+                if (k === "hero") heroTakesDamage(1);
+                else {
+                    const a = allies.value.find((x) => x.uid === k);
+                    if (a) damageAlly(a, 1, "你死定了！");
+                }
+                break;
+            }
+            case "piledriverEscape": {
+                if (status.value.includes("stunned")) villainStrikes("出逃计划");
+                else addHeroStatus("stunned");
+                break;
+            }
+            case "piledriverGetWrecked": {
+                let cleared = villainStatus.value.filter((s) => s === "stunned" || s === "confused").length;
+                villainStatus.value = villainStatus.value.filter((s) => s !== "stunned" && s !== "confused");
+                for (const m of minions.value) {
+                    const n = m.status.filter((s) => s === "stunned" || s === "confused").length;
+                    cleared += n;
+                    m.status = m.status.filter((s) => s !== "stunned" && s !== "confused");
+                }
+                if (!cleared) surgeFlag = true;
+                pushLog(`特异回弹：移除 ${cleared} 张状态卡牌`, "good");
+                break;
+            }
+            case "oversizedHands": {
+                if (supports.value.length) chooseAndDiscardFrom("超大双手：弃掉 1 个支援", supports.value);
+                else addThreatToMain(2, "超大双手");
+                break;
+            }
+            case "piledriverPummel": {
+                villainStrikes("连续捶打");
+                break;
+            }
+            case "bullRush": {
+                villainStrikes("公牛奔袭");
+                break;
+            }
+            case "headbutt": {
+                const cid = discardRandom(1)[0];
+                if (!cid) break;
+                const cost = cardOf(cid)?.cost ?? 0;
+                if (isHero.value) heroTakesDamage(cost);
+                else addThreatToMain(cost, "铁头撞击");
+                pushLog(`铁头撞击：弃掉【${nameOf(cid)}】，${isHero.value ? `承受 ${cost} 点伤害` : `主线 +${cost} 威胁`}`, "bad");
+                break;
+            }
+            case "leadingTheCharge": {
+                const n = villainAttackStat.value;
+                const milled = millCards(n);
+                const types = new Set(milled.map((id) => cardOf(id)?.kind ?? ""));
+                if (types.size > 0) addThreatToMain(types.size, "率军冲锋");
+                break;
+            }
+            case "buddySystem": {
+                const sorted = [...sideSchemes.value].sort(
+                    (a, b) => a.threat - b.threat,
+                );
+                pushLog(
+                    `搭档制度：翻看【${sorted[0] ? nameOf(sorted[0].cardId) : "无支线密谋"}】对应牌库顶`,
+                    "info",
+                );
+                break;
+            }
+            case "chaosInPrison": {
+                const choice = gateTarget({
+                    eyebrow: "监狱暴乱",
+                    title: "选择：弃掉 1 个升级，或每控制 1 个升级放置 1 点威胁",
+                    options: [
+                        { key: "discard", kind: "main", label: "弃掉 1 个升级" },
+                        { key: "threat", kind: "main", label: "按升级数放置威胁" },
+                    ],
+                });
+                if (choice === "discard" && upgrades.value.length) {
+                    chooseAndDiscardFrom("监狱暴乱：弃掉 1 个升级", upgrades.value);
+                } else {
+                    addThreatToMain(upgrades.value.length, "监狱暴乱");
+                }
+                break;
+            }
+            case "energyProjectiles": {
+                heroTakesDamage(1);
+                for (const a of [...allies.value]) {
+                    if (result.value !== null) break;
+                    if (allies.value.some((x) => x.uid === a.uid)) damageAlly(a, 1, "能量飞弹");
+                }
+                break;
+            }
+            case "thunderballGetWrecked": {
+                villainStrikes("摧毁殆尽");
+                break;
+            }
+            case "waitingForThis": {
+                healVillainBy(3);
+                addVillainStatus("tough");
+                break;
+            }
+            case "lightningBlast": {
+                villainStrikes("雷霆爆破");
+                break;
+            }
+            case "tacticalProwess": {
+                const sorted = [...sideSchemes.value].sort((a, b) => a.threat - b.threat);
+                const low = sorted[0];
+                const high = sorted[sorted.length - 1];
+                if (low && high && low !== high && low.threat > 0) {
+                    const n = low.threat;
+                    low.threat = 0;
+                    addThreatToSide(high, n, "战术造诣");
+                } else {
+                    surgeFlag = true;
+                }
+                break;
+            }
+            /* ---- 补零玩家牌 ---- */
+            case "nightNurse": {
+                const key = askHealTargetFor("friendly");
+                if (!key) break;
+                healTargetByKey(key, 1);
+                const statuses = key === "hero" ? status.value : allies.value.find((a) => a.uid === key)?.status;
+                if (statuses?.length) {
+                    const chosen = gateTarget({
+                        eyebrow: "夜班护士",
+                        title: "选择要弃掉的 1 张状态卡牌",
+                        hint: "点选要移除的状态。",
+                        options: [...new Set(statuses)].map((s) => ({
+                            key: s,
+                            kind: "main" as const,
+                            label: STATUS_LABEL[s],
+                            detail: "移除 1 张",
+                        })),
+                    });
+                    const si = statuses.indexOf(chosen as StatusKind);
+                    if (si >= 0) statuses.splice(si, 1);
+                    pushLog(`夜班护士：弃掉状态【${STATUS_LABEL[chosen as StatusKind] ?? chosen}】`, "good");
+                }
+                break;
+            }
+            case "adamWarlock": {
+                const dropped = discardRandom(1);
+                const top = dropped[0];
+                if (!top) {
+                    pushLog("魔士亚当：没有手牌可弃", "info");
+                    break;
+                }
+                pushLog(`魔士亚当：随机弃掉【${cardOf(top)?.name ?? top}】`, "info");
+                const icons = resourceTypesOf(top);
+                const all = icons.includes("wild");
+                const canThreat = all || icons.includes("mental");
+                const canHeal = all || icons.includes("energy");
+                const canDamage = all || icons.includes("physical");
+                const opts: TargetOption[] = [];
+                if (canThreat) opts.push({ key: "threat", kind: "main", label: "移除 1 个密谋上的 3 点威胁" });
+                if (canHeal) opts.push({ key: "heal", kind: "main", label: "治疗 1 个身份的 3 点伤害" });
+                if (canDamage) opts.push({ key: "damage", kind: "main", label: "对 1 个敌人造成 3 点伤害" });
+                if (!opts.length) break;
+                const pick = gateTarget({
+                    eyebrow: "响应",
+                    title: "魔士亚当：选择要执行的异能",
+                    hint: `按弃掉卡牌的印刷资源（${iconsText(icons)}）选择一项。`,
+                    options: opts,
+                });
+                if (pick === "threat") {
+                    const k = askSchemeTarget("移除 3 点威胁", false, "选择要化解的密谋", "移除 3 点威胁");
+                    if (k) removeThreatByKey(k, 3);
+                } else if (pick === "heal") {
+                    const k = askHealTargetFor("friendly");
+                    if (k) healTargetByKey(k, 3);
+                } else if (pick === "damage") {
+                    const k = askEnemyTarget("造成 3 点伤害", "伤害 3");
+                    if (k) damageTargetPierce(k, 3);
+                }
+                pushLog(`魔士亚当：执行【${opts.find((o) => o.key === pick)?.label ?? pick}】`, "good");
+                break;
+            }
+            /* ---- 补零模组诡计 ---- */
+            case "tailSweep": {
+                const canAttack = villainHp.value > 0 &&
+                    !villainStatus.value.includes("stunned") &&
+                    !villainStatus.value.includes("confused");
+                if (canAttack && isHero.value) {
+                    villainStrikes("扫尾");
+                } else if (addHeroStatus("stunned")) {
+                    pushLog("扫尾：毒蝎人未能攻击，英雄被击晕", "bad");
+                }
+                break;
+            }
+            case "kangsChosen": {
+                addThreatToMain(1, "康之骄子");
+                const minionId = millEncounterUntil(
+                    (id) => cardOf(id)?.kind === "minion" && (cardOf(id)?.text ?? "").includes("时空"),
+                    "康之骄子",
+                );
+                if (minionId) {
+                    pushLog(`康之骄子：翻开【${cardOf(minionId)?.name ?? minionId}】`, "bad");
+                    putMinionIntoPlay(minionId);
+                }
+                break;
+            }
+            case "apocryphus": {
+                const opts: TargetOption[] = [
+                    ...allies.value.map((a) => ({
+                        key: `ally:${a.uid}`,
+                        kind: "ally" as const,
+                        label: `盟友【${cardOf(a.cardId)?.name ?? "盟友"}】`,
+                        cardId: a.cardId,
+                    })),
+                    ...supports.value.map((id) => ({
+                        key: `support:${id}`,
+                        kind: "main" as const,
+                        label: `支援【${cardOf(id)?.name ?? id}】`,
+                        cardId: id,
+                    })),
+                ];
+                if (!opts.length) break;
+                const k = gateTarget({
+                    eyebrow: "翻开时",
+                    title: "次经：弃掉 1 张你控制的盟友或支援",
+                    hint: "点选要弃掉的卡牌。",
+                    options: opts,
+                });
+                if (k.startsWith("ally:")) {
+                    const uid = k.slice(5);
+                    const ai = allies.value.findIndex((a) => a.uid === uid);
+                    if (ai >= 0) {
+                        const [gone] = allies.value.splice(ai, 1);
+                        if (gone) {
+                            discard.value.push(gone.cardId);
+                            delete uses.value[gone.cardId];
+                            pushLog(`次经：弃掉盟友【${cardOf(gone.cardId)?.name}】`, "bad");
+                        }
+                    }
+                } else {
+                    const id = k.slice(8);
+                    const si = supports.value.indexOf(id);
+                    if (si >= 0) {
+                        supports.value.splice(si, 1);
+                        discard.value.push(id);
+                        delete tapped.value[`s:${id}`];
+                        delete uses.value[id];
+                        pushLog(`次经：弃掉支援【${cardOf(id)?.name}】`, "bad");
+                    }
+                }
+                break;
+            }
+            case "ancientGrudge": {
+                const kangId = "mot-minion-kang-master-of-time";
+                let kang = minions.value.find((m) => m.cardId === kangId);
+                if (!kang) {
+                    const di = encounterDiscard.value.lastIndexOf(kangId);
+                    if (di >= 0) encounterDiscard.value.splice(di, 1);
+                    const ei = encounterDeck.value.indexOf(kangId);
+                    if (ei >= 0) encounterDeck.value.splice(ei, 1);
+                    if (di >= 0 || ei >= 0) {
+                        putMinionIntoPlay(kangId);
+                        shuffleEncounterDeck();
+                        kang = minions.value.find((m) => m.cardId === kangId);
+                        pushLog("远古积怨：将【康（时间大师）】放置进场，与你交战", "bad");
+                    }
+                }
+                if (kang && result.value === null) {
+                    minionStrike(kang, "远古积怨");
+                }
+                break;
+            }
+            case "electromagneticPulse": {
+                const milled = millCards(7);
+                if (milled.includes("power-drain-minion-electro")) {
+                    const di = encounterDiscard.value.lastIndexOf("power-drain-minion-electro");
+                    if (di >= 0) encounterDiscard.value.splice(di, 1);
+                    pushLog("电磁豚冲：弃掉电王并将其放置进场，与你交战", "bad");
+                    putMinionIntoPlay("power-drain-minion-electro");
+                } else {
+                    pushLog("电磁豚冲：未弃掉电王 → 获得涌动", "bad");
+                    surgeFlag = true;
+                }
+                break;
+            }
+            case "lightningBolt": {
+                const milled = millCards(2);
+                const boosts = milled.reduce((n, id) => n + boostValueOf(id), 0);
+                pushLog(`雷霆一击：弃遭遇牌库 2 张（增效图标 ${boosts} 个）`, "bad");
+                if (boosts > 0) heroTakesDamage(boosts);
+                break;
+            }
+            case "shockTherapy": {
+                const milled = millCards(1);
+                const boosts = milled.reduce((n, id) => n + boostValueOf(id), 0);
+                pushLog(`电击疗法：弃遭遇牌库 1 张（增效图标 ${boosts} 个）`, "bad");
+                if (boosts > 0) healVillainBy(boosts);
+                break;
+            }
             default:
                 pushLog(`扩展效果【${key}】尚未实现，已跳过`, "info");
                 break;
@@ -5460,9 +9578,18 @@ export const useMarvelGame = defineStore("marvel", () => {
             case "discardLowest": {
                 for (let i = 0; i < effect.n; i += 1) {
                     if (!hand.value.length) break;
-                    const sorted = [...hand.value].sort((a, b) => cardValue(a) - cardValue(b));
-                    const pick = sorted[0];
-                    if (pick === undefined) break;
+                    const pick = gateTarget({
+                        eyebrow: "亚马逊天堂岛",
+                        title: `选择要弃掉的第 ${i + 1} 张手牌`,
+                        hint: "由你选择弃掉任意手牌",
+                        options: [...new Set(hand.value)].map((cid) => ({
+                            key: cid,
+                            kind: "main" as const,
+                            label: cardOf(cid)?.name ?? cid,
+                            cardId: cid,
+                            detail: iconsText(resourceTypesOf(cid)),
+                        })),
+                    });
                     removeOneFromHand(pick);
                     discard.value.push(pick);
                     pushLog(`弃掉手牌【${cardOf(pick)?.name ?? pick}】`, "info");
@@ -6212,6 +10339,7 @@ export const useMarvelGame = defineStore("marvel", () => {
         alterEgoId.value = setup.alterEgoId;
         // 开局以第二身份（普通身份）登场
         isHero.value = false;
+        heroForm.value = "hero";
         hp.value = hero.hp ?? 10;
         status.value = [];
         heroExhausted.value = false;
@@ -6284,10 +10412,14 @@ export const useMarvelGame = defineStore("marvel", () => {
         specialDiscard.value = [];
         brunoStored.value = [];
         quiverArrows.value = [];
+        invocationDeck.value = [];
+        invocationDiscard.value = [];
+        faceDownEncounters.value = 0;
         obligations.value = [];
         acceleration.value = 0;
         aerialTurn.value = false;
         lastPaid.value = [];
+        lastPaidValue.value = 0;
         discount.value = 0;
         pendingResources.value = [];
 
@@ -6419,6 +10551,7 @@ export const useMarvelGame = defineStore("marvel", () => {
         acceleration.value = 0;
         aerialTurn.value = false;
         lastPaid.value = [];
+        lastPaidValue.value = 0;
         discount.value = 0;
         pendingResources.value = [];
         flipUsed.value = false;
@@ -6499,6 +10632,10 @@ export const useMarvelGame = defineStore("marvel", () => {
             if (hand.value.filter((x) => x !== id).length < 1) {
                 return "手牌不足（需要额外弃牌）";
             }
+        } else if (need === "needHand") {
+            if (hand.value.filter((x) => x !== id).length < 1) {
+                return "手牌不足（需要额外手牌）";
+            }
         } else if (need === "minion") {
             if (!minions.value.length) return "场上没有爪牙";
         } else if (need === "ignited") {
@@ -6514,6 +10651,26 @@ export const useMarvelGame = defineStore("marvel", () => {
             if (!discard.value.some((x) => isAmazonCard(x))) {
                 return "弃牌堆中没有含亚马逊特性的牌";
             }
+        } else if (need === "scarletWitchInPlay") {
+            if (!allies.value.some((a) => a.cardId === "qsv-ally-scarlet-witch")) {
+                return "需要【猩红女巫】盟友在场";
+            }
+        } else if (need === "minCost1") {
+            if (available < 1) return "至少需要 1 点资源支付 X";
+        } else if (need === "giantForm") {
+            if (!isHero.value || heroForm.value !== "giant") return "需要巨大英雄身份";
+        } else if (need === "tinyForm") {
+            if (!isHero.value || heroForm.value !== "tiny") return "需要微小英雄身份";
+        } else if (need === "avengerIdentity") {
+            if (!(heroCard.value?.traits ?? []).includes("复仇者")) return "需要复仇者特性";
+        } else if (need === "aerialIdentity") {
+            if (!hasAerial.value) return "需要空中特性";
+        } else if (need === "elementGun") {
+            if (!upgrades.value.includes("stld-upgrade-element-gun")) return "需要控制【元素枪】";
+        } else if (need === "guardianIdentity") {
+            if (!(heroCard.value?.traits ?? []).includes("护卫队")) return "需要护卫队特性";
+        } else if (need === "strangeSpell") {
+            if (!invocationDeck.value.length) return "咒术牌库为空";
         }
         return null;
     }
@@ -6530,13 +10687,56 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
         const card = cardOf(id);
         if (!card) return false;
-        const baseCost = card.cost ?? 0;
+        // 钢铁侠（盟友）：对钢铁侠打出的每个升级费用减少 1 点（由玩家点选是否附属）
+        let ironManDiscount = 0;
+        let ironManUid = "";
+        if (
+            card.kind === "upgrade" &&
+            allies.value.some((a) => a.cardId === "drs-ally-iron-man")
+        ) {
+            const iron = allies.value.find((a) => a.cardId === "drs-ally-iron-man")!;
+            if (
+                askInterrupt({
+                    eyebrow: "钢铁侠",
+                    title: "是否将本升级附属到【钢铁侠】？",
+                    hint: "钢铁侠盟友异能：对钢铁侠打出的每个升级费用减少 1 点。",
+                    cardId: "drs-ally-iron-man",
+                    actionLabel: "附属到钢铁侠（费用 -1）",
+                    actionDetail: "升级费用 -1",
+                    skipLabel: "不附属到钢铁侠",
+                    skipDetail: "按常规结算",
+                })
+            ) {
+                ironManDiscount = 1;
+                ironManUid = iron.uid;
+            }
+        }
+        const toll = flags.value.nextEventCost3 && card.kind === "event" ? 3 : 0;
+        const baseCost = (card.cost ?? 0) + toll;
         const heroDiscount =
             hasHeroPack()?.costDiscount?.(expansionCtx(), id) ?? 0;
         const towerDiscount = towerDiscountFor(id);
         const totalDiscount = discount.value + heroDiscount + towerDiscount;
         const discountUsed = Math.min(totalDiscount, baseCost);
-        const cost = baseCost - discountUsed;
+        let xCost = 0;
+        if (baseCost === -1) {
+            const maxX = Math.max(1, resourcesAvailableFor(id) - cardValueFor(id, id));
+            const opts: TargetOption[] = Array.from({ length: maxX }, (_, i) => ({
+                key: String(i + 1),
+                kind: "main" as const,
+                label: `花费 ${i + 1} 个资源（X = ${i + 1}）`,
+                detail: "每张手牌计 1 点资源",
+            }));
+            const picked = gateTarget({
+                eyebrow: "X 费用",
+                title: `打出【${card.name}】：选择 X`,
+                hint: "自选要花费的资源数量，每张手牌或已生成资源计 1 点。",
+                options: opts,
+                actionLabel: "确认支付",
+            });
+            xCost = Number(picked) || 1;
+        }
+        const cost = baseCost === -1 ? xCost : Math.max(0, baseCost - discountUsed - ironManDiscount);
         // 打出的牌不能使用自身支付自己的费用：费用全部由已生成资源 + 其他手牌支付
         // 支付正义卡时「正义力量」翻倍
         const paidOut = payResourcesEx(
@@ -6562,6 +10762,10 @@ export const useMarvelGame = defineStore("marvel", () => {
             ...generatedUsed,
             ...used.flatMap((cid) => resourceIconsFor(cid, id)),
         ];
+        lastPaidValue.value = cost;
+        if (used.includes("ant-resource-pym-particles")) {
+            applyCustomExpansion("pymParticleResource");
+        }
         // 从手牌 / 鹰眼箭袋 / 弃牌堆（锁齿狗）移除打出牌
         if (hand.value.includes(id)) removeOneFromHand(id);
         else if (quiverArrows.value.includes(id)) {
@@ -6627,7 +10831,11 @@ export const useMarvelGame = defineStore("marvel", () => {
             "info",
         );
 
+        hasHeroPack()?.onCardPlayed?.(expansionCtx(), id);
+        if (result.value !== null) return true;
+
         if (card.kind === "event") {
+            delete flags.value.nextEventCost3;
             discard.value.push(id);
             currentEventId = id;
             applyEffects(EVENT_EFFECTS[id] ?? []);
@@ -6657,6 +10865,39 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
         } else if (card.kind === "upgrade") {
             upgrades.value = [...upgrades.value, id];
+            if (id === "thor-upgrade-under-surveillance" && currentMain.value) {
+                currentMain.value.maxThreat += 4;
+                pushLog("监视管制：被附属主线密谋的目标威胁值 +4", "good");
+            }
+            if (id === "gam-upgrade-comms-implant") {
+                const opts: TargetOption[] = allies.value
+                    .filter((a) => isGuardianAlly(a.cardId))
+                    .map((a) => ({
+                        key: a.uid,
+                        kind: "ally" as const,
+                        label: cardOf(a.cardId)?.name ?? a.cardId,
+                        detail: "+1 化解值与 +1 生命值",
+                        cardId: a.cardId,
+                    }));
+                if (opts.length) {
+                    const k = gateTarget({
+                        eyebrow: "附属",
+                        title: "选择【植入通讯器】附属的护卫队盟友",
+                        hint: "由你选择附属目标",
+                        options: opts,
+                        presentation: "board",
+                        actionLabel: "附属",
+                    });
+                    const a = allies.value.find((x) => x.uid === k);
+                    if (a) {
+                        upgradeTargets.value = { ...upgradeTargets.value, [id]: k };
+                        a.thwartBonus = (a.thwartBonus ?? 0) + 1;
+                        a.maxHp += 1;
+                        a.hp += 1;
+                        pushLog(`植入通讯器：附属到【${cardOf(a.cardId)?.name ?? a.cardId}】`, "good");
+                    }
+                }
+            }
             const bonus = PASSIVE_BONUS[id];
             if (bonus?.hp) hp.value += bonus.hp;
             if (COUNTER_CARDS[id]) uses.value[id] = COUNTER_CARDS[id] ?? 0;
@@ -6681,11 +10922,54 @@ export const useMarvelGame = defineStore("marvel", () => {
                 }
             }
             if (id === ATOMIC_RECONSTRUCTION || id === LASSO_OF_TRUTH) {
-                upgradeTargets.value = { ...upgradeTargets.value, [id]: "villain" };
+                const k = gateTarget({
+                    eyebrow: "附属",
+                    title: `选择【${card.name}】附属的敌人`,
+                    hint: "由你选择附属目标",
+                    options: enemyTargetOptions(),
+                    presentation: "board",
+                    actionLabel: "附属",
+                });
+                upgradeTargets.value = { ...upgradeTargets.value, [id]: k };
                 pushLog(
-                    `【${card.name}】附属到 ${villainCard.value?.name ?? "反派"}`,
+                    `【${card.name}】附属到 ${targetNameByKey(k)}`,
                     "info",
                 );
+            }
+            if (ironManUid) {
+                upgradeTargets.value = { ...upgradeTargets.value, [id]: ironManUid };
+                pushLog(`【${card.name}】附属到【钢铁侠】（费用 -1）`, "good");
+            } else if (id === "ant-upgrade-power-gloves") {
+                const k = askAllyTarget(
+                    "选择要附属【电力手套】的复仇者盟友",
+                    "附属电力手套",
+                    "附属",
+                    "复仇者",
+                );
+                if (k) {
+                    upgradeTargets.value = { ...upgradeTargets.value, [id]: k };
+                    pushLog(`电力手套：附属到【${cardOf(allies.value.find((a) => a.uid === k)?.cardId ?? "")?.name ?? "盟友"}】`, "good");
+                }
+            } else if (id === "cap-upgrade-enraged") {
+                const k = askAllyTarget(
+                    "选择要附属【激怒】的盟友",
+                    "附属激怒",
+                    "附属",
+                );
+                if (k) {
+                    upgradeTargets.value = { ...upgradeTargets.value, [id]: k };
+                    pushLog(`激怒：附属到【${cardOf(allies.value.find((a) => a.uid === k)?.cardId ?? "")?.name ?? "盟友"}】`, "good");
+                }
+            } else if (id === "cap-upgrade-followed") {
+                const k = askSideSchemeUid(
+                    "选择要附属【跟踪】的支线密谋",
+                    "附属跟踪",
+                    "附属",
+                );
+                if (k) {
+                    upgradeTargets.value = { ...upgradeTargets.value, [id]: k };
+                    pushLog(`跟踪：附属到【${cardOf(sideSchemes.value.find((s) => s.uid === k)?.cardId ?? "")?.name ?? "支线密谋"}】`, "good");
+                }
             }
             pushLog(`【${card.name}】置于场上`, "good");
         } else if (card.kind === "support") {
@@ -6713,12 +10997,22 @@ export const useMarvelGame = defineStore("marvel", () => {
 
     /* ---------------------------------------------------------- 角色行动 */
 
+    /** 盟友身上是否附属了升级（供浪人等卡判定） */
+    function allyHasUpgrade(uid: string): boolean {
+        return Object.values(upgradeTargets.value).includes(uid);
+    }
+
     /** 盟友当前攻击值（含幻视等临时加成、复仇者集结！） */
     function allyAttack(uid: string): number {
         const ally = allies.value.find((a) => a.uid === uid);
         if (!ally) return 0;
         let a = (cardOf(ally.cardId)?.attack ?? 0) + (ally.attackBonus ?? 0);
         if (flags.value.avengersAssemble && (cardOf(ally.cardId)?.traits ?? []).includes("复仇者")) a += 1;
+        if (supports.value.includes("wsp-support-boot-camp")) a += 1;
+        if (ally.cardId === "ant-ally-giant-man" && ally.hp >= 3) a += 2;
+        if (ally.cardId === "ant-ally-ronin" && allyHasUpgrade(uid)) a += 1;
+        if (ally.cardId === "wsp-ally-ant-man" && isHero.value && heroForm.value === "giant") a += 1;
+        if (upgradeTargets.value["cap-upgrade-enraged"] === uid) a += 2;
         return a;
     }
 
@@ -6729,6 +11023,8 @@ export const useMarvelGame = defineStore("marvel", () => {
         let t = (cardOf(ally.cardId)?.thwart ?? 0) + (ally.thwartBonus ?? 0);
         if (ally.cardId === JESSICA_JONES) t += sideSchemes.value.length;
         if (flags.value.avengersAssemble && (cardOf(ally.cardId)?.traits ?? []).includes("复仇者")) t += 1;
+        if (ally.cardId === "ant-ally-ronin" && allyHasUpgrade(uid)) t += 1;
+        if (ally.cardId === "wsp-ally-ant-man" && isHero.value && heroForm.value === "tiny") t += 1;
         return t;
     }
 
@@ -6764,7 +11060,167 @@ export const useMarvelGame = defineStore("marvel", () => {
         return true;
     }
 
+    /** 需要玩家点选资源支付的打断牌（费用 > 0） */
+    function askPlayInterruptPaid(id: string, cost: number, hint: string): boolean {
+        if (!hand.value.includes(id)) return false;
+        const pool = hand.value.filter((x) => x !== id && resourceTypesOf(x).length > 0);
+        if (pool.length < cost) return false;
+        const name = cardOf(id)?.name ?? id;
+        const yes = askInterrupt({
+            eyebrow: "打断",
+            title: `是否打出【${name}】？`,
+            hint,
+            cardId: id,
+            actionLabel: `打出【${name}】`,
+            actionDetail: `点选 ${cost} 张手牌支付`,
+            skipLabel: "不打出",
+        });
+        if (!yes) return false;
+        const picked = gateMultiTarget({
+            eyebrow: "支付费用",
+            title: `为【${name}】点选 ${cost} 张资源牌支付`,
+            hint: "点选要弃掉支付的手牌后确认",
+            options: pool.map((cid) => ({
+                key: cid,
+                kind: "main" as const,
+                label: cardOf(cid)?.name ?? cid,
+                cardId: cid,
+                detail: iconsText(resourceTypesOf(cid)),
+            })),
+            actionLabel: "确认支付",
+        });
+        const paid = picked.slice(0, cost);
+        for (const cid of paid) {
+            removeOneFromHand(cid);
+            discard.value.push(cid);
+        }
+        removeOneFromHand(id);
+        discard.value.push(id);
+        lastPaid.value = paid.flatMap((cid) => resourceIconsFor(cid, id));
+        lastPaidValue.value = cost;
+        pushLog(`打断：打出【${name}】（弃 ${paid.length} 张手牌支付）`, "good");
+        return true;
+    }
+
+    /** 基础攻击 / 化解的打断询问（完整实现简化卡），返回能力值加成 */
+    function askBasicAbilityInterrupts(kind: "attack" | "thwart", target: string): number {
+        let bonus = 0;
+        if (result.value !== null) return 0;
+        if (kind === "attack") {
+            if (askInterruptCard("thor-event-mean-swing", 0, "英雄进行基础攻击时，横置 1 个武器升级 → 本次攻击 +3 攻击值")) {
+                applyCustomExpansion("meanSwing");
+                bonus += eventBonusAttack;
+                eventBonusAttack = 0;
+            }
+            if (askPlayInterruptPaid("hulk-event-hulk-smash", 3, "英雄进行基础攻击时，支付 3 点资源 → 本次攻击 +10 攻击值（仅以物理资源支付获得溢伤）")) {
+                applyCustomExpansion("hulkSmash");
+                bonus += eventBonusAttack;
+                eventBonusAttack = 0;
+            }
+            if (askInterruptCard("thor-event-teamwork", 0, "使用基础攻击时，横置 1 个盟友 → 加入该盟友的攻击值")) {
+                applyCustomExpansion("teamwork");
+                bonus += uses.value.teamworkAttack ?? 0;
+                delete uses.value.teamworkAttack;
+            }
+            if (
+                target === "villain" &&
+                upgrades.value.includes("gam-upgrade-godslayer") &&
+                !tapped.value["u:gam-upgrade-godslayer"] &&
+                askInterrupt({
+                    eyebrow: "打断",
+                    title: "是否横置【弑神剑】？",
+                    hint: "英雄对独特敌人进行基础攻击时，横置弑神剑 → 本次攻击 +2 攻击值。",
+                    cardId: "gam-upgrade-godslayer",
+                    actionLabel: "横置弑神剑（+2 攻击）",
+                    skipLabel: "不发动",
+                })
+            ) {
+                tapped.value["u:gam-upgrade-godslayer"] = true;
+                bonus += 2;
+                pushLog("弑神剑：本次基础攻击 +2 攻击值", "good");
+            }
+        } else if (
+            askInterruptCard("thor-event-teamwork", 0, "使用基础化解时，横置 1 个盟友 → 加入该盟友的化解值")
+        ) {
+            applyCustomExpansion("teamwork");
+            bonus += uses.value.teamworkThwart ?? 0;
+            delete uses.value.teamworkThwart;
+        }
+        const sw = allies.value.find(
+            (a) => a.cardId === "qsv-ally-scarlet-witch" && !a.exhausted,
+        );
+        if (
+            sw &&
+            askInterrupt({
+                eyebrow: "打断",
+                title: "是否发动【猩红女巫】的打断？",
+                hint: "弃掉遭遇牌库顶 1 张卡牌，每有 1 个增效图标，猩红女巫本次使用的基础能力值 +1。",
+                cardId: sw.cardId,
+                actionLabel: "横置并弃牌结算",
+                skipLabel: "不发动",
+            })
+        ) {
+            sw.exhausted = true;
+            const top = encounterDeck.value.shift();
+            if (top) {
+                encounterDiscard.value.push(top);
+                const b = boostValueOf(top);
+                bonus += b;
+                pushLog(`猩红女巫：弃掉【${cardOf(top)?.name ?? top}】（${b} 个增效图标）→ +${b}`, "good");
+            }
+        }
+        return bonus;
+    }
+
     /** 基础攻击。source = "hero" 或盟友 uid；target = "villain" 或爪牙 uid */
+    /** 盟友基础攻击 / 化解后的响应（电力手套、激怒、小巨人、魔士亚当、见塔·雷·比尔） */
+    function afterAllyBasic(
+        ally: CharacterState,
+        kind: "attack" | "thwart",
+        hitMinion?: CharacterState | null,
+    ) {
+        if (result.value !== null) return;
+        if (!allies.value.some((a) => a.uid === ally.uid)) return;
+        const uid = ally.uid;
+        if (
+            upgrades.value.includes("ant-upgrade-power-gloves") &&
+            upgradeTargets.value["ant-upgrade-power-gloves"] === uid
+        ) {
+            const k = askEnemyTarget("电力手套：对 1 个敌人造成 1 点伤害", "伤害 1");
+            if (k) {
+                pushLog(`电力手套：对【${targetNameByKey(k)}】造成 1 点伤害`, "good");
+                damageTargetPierce(k, 1);
+            }
+        }
+        if (result.value !== null) return;
+        if (kind === "attack" && upgradeTargets.value["cap-upgrade-enraged"] === uid) {
+            pushLog("激怒：被附属盟友攻击后承受 1 点反制伤害", "bad");
+            damageAlly(ally, 1, "激怒反制");
+        }
+        if (result.value !== null) return;
+        if (kind === "attack" && ally.cardId === "hlk-ally-brawn") {
+            const k = askSchemeTarget("小巨人：移除 1 个密谋上的 1 点威胁", false, "选择要化解的密谋", "移除 1 点威胁");
+            if (k) {
+                removeThreatByKey(k, 1);
+                pushLog(`小巨人：移除【${targetNameByKey(k)}】上的 1 点威胁`, "good");
+            }
+        }
+        if (result.value !== null) return;
+        if (ally.cardId === "stld-ally-adam-warlock") {
+            applyCustomExpansion("adamWarlock");
+        }
+        if (result.value !== null) return;
+        if (
+            kind === "attack" &&
+            ally.cardId === "stld-ally-beta-ray-bill" &&
+            hitMinion &&
+            !minions.value.some((m) => m.uid === hitMinion.uid)
+        ) {
+            removeThreatFromMain(2);
+            pushLog("见塔·雷·比尔：击败爪牙，移除主线密谋上的 2 点威胁", "good");
+        }
+    }
+
     function attack(source: string, target: string): boolean {
         if (phase.value !== "player" || result.value !== null) return false;
         // 正在选择玩家 / 目标：期间不能进行基础行动
@@ -6785,9 +11241,11 @@ export const useMarvelGame = defineStore("marvel", () => {
                 pushLog("英雄被击晕，本次攻击无效", "bad");
                 return true;
             }
-            power = attackStat.value;
+            power = attackStat.value + (uses.value.teamworkAttack ?? 0);
+            delete uses.value.teamworkAttack;
             actorName = formName.value;
             isHeroActor = true;
+            power += askBasicAbilityInterrupts("attack", target);
         } else {
             ally = allies.value.find((a) => a.uid === source) ?? null;
             if (!ally || ally.exhausted) return false;
@@ -6797,8 +11255,21 @@ export const useMarvelGame = defineStore("marvel", () => {
                 pushLog(`【${cardOf(ally.cardId)?.name}】被击晕，攻击无效`, "bad");
                 return true;
             }
+            if (ally.cardId === "gam-ally-drax" && target !== "villain") {
+                pushLog("德拉克斯无法攻击爪牙", "bad");
+                return false;
+            }
             power = allyAttackOf(ally);
             actorName = cardOf(ally.cardId)?.name ?? "盟友";
+        }
+        const hasPierce = !isHeroActor && ally?.cardId === "trors-ally-black-knight";
+        if (hasPierce) {
+            if (target === "villain") {
+                villainStatus.value = villainStatus.value.filter((s) => s !== "tough");
+            } else {
+                const m = minions.value.find((x) => x.uid === target);
+                if (m) m.status = m.status.filter((s) => s !== "tough");
+            }
         }
 
         let hitMinion: CharacterState | null = null;
@@ -6812,6 +11283,19 @@ export const useMarvelGame = defineStore("marvel", () => {
                     "bad",
                 );
                 return false;
+            }
+            const reflex = "taskmaster-attachment-photographic-reflexes";
+            if (isHeroActor && attachments.value.includes(reflex)) {
+                attachments.value = attachments.value.filter((id) => id !== reflex);
+                encounterDiscard.value.push(reflex);
+                pushLog(
+                    `摄影式反射：防止对模仿大师的 ${power} 点伤害，转为对你造成 ${power} 点伤害`,
+                    "bad",
+                );
+                heroTakesDamage(power);
+                heroExhausted.value = true;
+                checkEnd();
+                return true;
             }
             sfx("attack");
             pushLog(`${actorName} 攻击 ${villainCard.value?.name}（${power} 点）`, "info");
@@ -6829,6 +11313,10 @@ export const useMarvelGame = defineStore("marvel", () => {
                 }
             }
         } else {
+            if (isHeroActor && attachments.value.includes("piledriver-attachment-held-hostage")) {
+                pushLog("嘲讽吸引：玩家无法攻击其他反派", "bad");
+                return false;
+            }
             const minion = minions.value.find((m) => m.uid === target);
             if (!minion) return false;
             hitMinion = minion;
@@ -6958,10 +11446,151 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
         }
 
+        // 盟友基础攻击响应
+        if (ally && result.value === null) {
+            afterAllyBasic(ally, "attack", hitMinion);
+        }
+
+        // 战斗暴怒：英雄攻击并击败一个爪牙后，对英雄造成 1 点伤害并弃掉 → 重整英雄
+        if (
+            isHeroActor &&
+            hitMinion &&
+            !minions.value.some((m) => m.uid === hitMinion.uid) &&
+            upgrades.value.includes("thor-upgrade-battle-fury") &&
+            result.value === null &&
+            askInterrupt({
+                eyebrow: "响应",
+                title: "是否发动【战斗暴怒】？",
+                hint: "对英雄造成 1 点伤害并弃掉【战斗暴怒】→ 重整你的英雄。",
+                cardId: "thor-upgrade-battle-fury",
+                actionLabel: "弃掉并重整英雄",
+                actionDetail: "承受 1 点伤害",
+            })
+        ) {
+            upgrades.value = upgrades.value.filter((id) => id !== "thor-upgrade-battle-fury");
+            discard.value.push("thor-upgrade-battle-fury");
+            delete tapped.value["u:thor-upgrade-battle-fury"];
+            pushLog("战斗暴怒：弃掉", "info");
+            heroTakesDamage(1);
+            heroExhausted.value = false;
+            pushLog("战斗暴怒：重整英雄", "good");
+        }
+
         // 盟友受到反击：使用基础攻击后，自身受到等同于「攻击」下方星形图标数量的伤害
         if (ally && result.value === null) {
             applyAllySelfDamage(ally, "attack");
         }
+
+        // 托尔「看招！」：英雄基础攻击爪牙后抽 2 张牌（每轮 1 次）
+        if (
+            isHeroActor &&
+            hitMinion &&
+            heroId.value === "thor-hero-thor" &&
+            !flags.value.thorLookOut &&
+            result.value === null
+        ) {
+            const yes = askInterrupt({
+                eyebrow: "响应",
+                title: "是否发动【看招！】？",
+                hint: "抽 2 张牌（每轮仅限一次）。",
+                cardId: "thor-hero-thor",
+                actionLabel: "抽 2 张牌",
+                skipLabel: "不发动",
+            });
+            if (yes) {
+                flags.value.thorLookOut = true;
+                drawCards(2);
+                pushLog("看招！：抽 2 张牌", "good");
+            }
+        }
+
+        // 战彪：英雄基础攻击后，花费 1 个力量资源 → 对 1 个敌人造成 2 点伤害
+        if (
+            isHeroActor &&
+            upgrades.value.includes(EX.JARNBJORN) &&
+            !tapped.value[`u:${EX.JARNBJORN}`] &&
+            result.value === null
+        ) {
+            const physical = hand.value.filter((id) =>
+                resourceTypesOf(id).includes("physical"),
+            );
+            if (physical.length) {
+                const yes = askInterrupt({
+                    eyebrow: "响应",
+                    title: "是否发动【战彪】？",
+                    hint: "横置【战彪】并弃掉 1 张含 [物理] 资源的手牌 → 对 1 个敌人造成 2 点伤害。",
+                    cardId: EX.JARNBJORN,
+                    actionLabel: "发动战彪",
+                    skipLabel: "不发动",
+                });
+                if (yes) {
+                    const cid = gateTarget({
+                        title: "战彪：选择支付的力量资源",
+                        hint: "弃掉 1 张含 [物理] 资源的手牌。",
+                        options: physical.map((id) => ({
+                            key: id,
+                            kind: "main" as const,
+                            label: cardOf(id)?.name ?? id,
+                            cardId: id,
+                        })),
+                        actionLabel: "弃掉支付",
+                    });
+                    removeOneFromHand(cid);
+                    discard.value.push(cid);
+                    tapped.value[`u:${EX.JARNBJORN}`] = true;
+                    const key = askEnemyTarget("战彪：造成 2 点伤害", "伤害 2");
+                    if (key) {
+                        pushLog(`战彪：对【${targetNameByKey(key)}】造成 2 点伤害`, "good");
+                        damageTargetPierce(key, 2);
+                    }
+                }
+            }
+        }
+
+        // 嘲讽吸引：英雄攻击打桩机后，花费 1 个资源 → 弃掉本卡牌
+        if (
+            isHeroActor &&
+            target === "villain" &&
+            attachments.value.includes("piledriver-attachment-held-hostage") &&
+            canAutoPay(1) &&
+            result.value === null &&
+            askInterrupt({
+                eyebrow: "响应",
+                title: "是否花费资源弃掉【嘲讽吸引】？",
+                hint: "你的英雄攻击了打桩机。花费 1 个资源 → 弃掉【嘲讽吸引】。",
+                cardId: "piledriver-attachment-held-hostage",
+                actionLabel: "弃掉嘲讽吸引",
+                actionDetail: "点选 1 张手牌支付",
+            })
+        ) {
+            const pool = hand.value.filter((id) => resourceTypesOf(id).length > 0);
+            if (pool.length) {
+                const key = gateTarget({
+                    eyebrow: "支付费用",
+                    title: "嘲讽吸引：点选 1 张资源牌支付",
+                    hint: "点选要弃掉支付的手牌。",
+                    options: pool.map((id) => ({
+                        key: id,
+                        kind: "main" as const,
+                        label: cardOf(id)?.name ?? id,
+                        detail: iconsText(resourceTypesOf(id)),
+                        cardId: id,
+                    })),
+                });
+                const hi = hand.value.indexOf(key);
+                if (hi >= 0) {
+                    const [cid] = hand.value.splice(hi, 1);
+                    if (cid) discard.value.push(cid);
+                }
+                attachments.value = attachments.value.filter(
+                    (id) => id !== "piledriver-attachment-held-hostage",
+                );
+                encounterDiscard.value.push("piledriver-attachment-held-hostage");
+                pushLog("嘲讽吸引：弃掉", "good");
+            }
+        }
+
+        if (isHeroActor) tryQuicksilverSuperSpeed();
 
         checkEnd();
         return true;
@@ -6996,9 +11625,11 @@ export const useMarvelGame = defineStore("marvel", () => {
                 pushLog("英雄处于困惑状态，本次化解无效", "bad");
                 return true;
             }
-            power = thwartStat.value;
+            power = thwartStat.value + (uses.value.teamworkThwart ?? 0);
+            delete uses.value.teamworkThwart;
             actorName = formName.value;
             isHeroActor = true;
+            power += askBasicAbilityInterrupts("thwart", target);
         } else {
             ally = allies.value.find((a) => a.uid === source) ?? null;
             if (!ally || ally.exhausted) return false;
@@ -7023,6 +11654,10 @@ export const useMarvelGame = defineStore("marvel", () => {
         } else {
             const scheme = sideSchemes.value.find((s) => s.uid === target);
             if (!scheme) return false;
+            if (attachTarget.value["thunderball-attachment-held-hostage"] === scheme.uid) {
+                pushLog("扣押人质：该密谋上的威胁无法通过化解移除", "bad");
+                return false;
+            }
             pushLog(
                 `${actorName} 化解【${cardOf(scheme.cardId)?.name}】（${power} 点）`,
                 "info",
@@ -7051,17 +11686,75 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
         }
 
+        // 盟友基础化解响应
+        if (ally && result.value === null) {
+            afterAllyBasic(ally, "thwart");
+        }
+
         // 盟友受到反击：使用基础化解后，自身受到等同于「化解」下方星形图标数量的伤害
         if (ally && result.value === null) {
             applyAllySelfDamage(ally, "thwart");
         }
+        if (isHeroActor) tryQuicksilverSuperSpeed();
         checkEnd();
         return true;
     }
 
     function doFlip() {
+        if (heroFormSpec.value && !isHero.value) {
+            const spec = heroFormSpec.value;
+            const picked = gateTarget({
+                eyebrow: "变换身份",
+                title: "选择要变换为的英雄身份",
+                hint: "微小与巨大两种英雄身份可由玩家自行选择。",
+                cardId: spec.tiny,
+                options: [
+                    {
+                        key: "tiny",
+                        kind: "main",
+                        label: cardOf(spec.tiny)?.name ?? "微小身份",
+                        cardId: spec.tiny,
+                        detail: "变换为微小英雄身份",
+                    },
+                    {
+                        key: "giant",
+                        kind: "main",
+                        label: cardOf(spec.giant)?.name ?? "巨大身份",
+                        cardId: spec.giant,
+                        detail: "变换为巨大英雄身份",
+                    },
+                ],
+            });
+            heroForm.value = picked === "giant" ? "giant" : "tiny";
+        } else if (heroFormSpec.value && isHero.value) {
+            heroForm.value = "hero";
+        }
         isHero.value = !isHero.value;
         pushLog(`变换身份 → ${formName.value}（手牌上限 ${handSize.value}）`, "info");
+        hasHeroPack()?.onFormChange?.(
+            expansionCtx(),
+            isHero.value ? heroForm.value : "alter",
+        );
+        hasScenarioHook()?.onFormChange?.(expansionCtx(), isHero.value);
+        // 一腔孤勇：变换为英雄身份后弹窗询问是否打出
+        if (
+            isHero.value &&
+            hand.value.includes("wsp-event-all-for-one") &&
+            uses.value.wspAllForOneRound !== round.value &&
+            askInterruptCard(
+                "wsp-event-all-for-one",
+                0,
+                "响应：你变换为英雄身份，打出【一腔孤勇】→ 本轮结束前你的英雄得到 +1 化解值、+1 攻击值和 +1 防御值。",
+                "本轮 +1 化解/+1 攻击/+1 防御",
+                "响应",
+            )
+        ) {
+            uses.value.wspAllForOneRound = round.value;
+            flags.value.buffAttack1 = true;
+            flags.value.buffThwart1 = true;
+            flags.value.buffDefense1 = true;
+            pushLog("一腔孤勇：本轮英雄 +1 化解/+1 攻击/+1 防御", "good");
+        }
         // 女绿巨人：变换为英雄后由玩家选择对 1 个敌人造成 2 点伤害
         if (isHero.value && heroId.value === SHE_HULK_HERO) {
             if (enemyTargetOptions().length) {
@@ -7084,6 +11777,14 @@ export const useMarvelGame = defineStore("marvel", () => {
     function flipIdentity() {
         if (phase.value !== "player" || result.value !== null) return;
         if (pendingTarget.value) return;
+        if (flags.value.cannotFlipNextTurn) {
+            pushLog("本回合不能变换身份", "bad");
+            return;
+        }
+        if (attachments.value.includes("running-interference-attachment-all-tied-up")) {
+            pushLog("全面束缚：被附属的角色无法变换身份", "bad");
+            return;
+        }
         if (flipUsed.value) {
             pushLog("本轮已经变换过身份", "bad");
             return;
@@ -7162,6 +11863,31 @@ export const useMarvelGame = defineStore("marvel", () => {
         return null;
     }
 
+    /** 黑寡妇「夺命女」：触发备战卡牌异能后弹窗询问，对 1 个敌人造成 1 点伤害 */
+    function triggerPreparationAbility() {
+        if (
+            heroCard.value?.set !== "black-widow" ||
+            !isHero.value ||
+            flags.value.bwWidowMaker ||
+            result.value !== null
+        ) return;
+        const yes = askInterrupt({
+            eyebrow: "响应",
+            title: "是否发动【夺命女】？",
+            hint: "对 1 个敌人造成 1 点伤害（每轮 1 次）。",
+            cardId: "black-widow-hero-black-widow",
+            actionLabel: "造成 1 点伤害",
+            skipLabel: "不发动",
+        });
+        if (!yes) return;
+        flags.value.bwWidowMaker = true;
+        const key = askEnemyTarget("夺命女：对 1 个敌人造成 1 点伤害", "伤害 1");
+        if (key) {
+            damageTargetPierce(key, 1);
+            pushLog(`夺命女：对【${targetNameByKey(key)}】造成 1 点伤害`, "good");
+        }
+    }
+
     function useCardAbility(
         cardId: string,
         abilityId: string,
@@ -7194,6 +11920,9 @@ export const useMarvelGame = defineStore("marvel", () => {
             discard.value.push(cardId);
         }
         applyEffects(ability.effects);
+        if (result.value === null && isPreparationCard(cardId)) {
+            triggerPreparationAbility();
+        }
         if (
             ability.useCounter &&
             (uses.value[cardId] ?? 0) <= 0 &&
@@ -7346,18 +12075,24 @@ export const useMarvelGame = defineStore("marvel", () => {
     function attachmentDismissReason(cardId: string): string | null {
         if (!attachments.value.includes(cardId)) return "不在场";
         const card = cardOf(cardId);
-        if (!card || !/英雄身份行动/.test(card.text)) return "该附属无法用英雄行动拆除";
+        if (!card || !/行动[：:]/.test(card.text) || !/弃掉本卡牌/.test(card.text)) {
+            return "该附属无法用行动拆除";
+        }
         if (phase.value !== "player" || result.value !== null) return "当前不能行动";
-        if (!isHero.value) return "需要英雄身份";
+        if (cardId === "running-interference-attachment-media-coverage") {
+            if (isHero.value) return "仅限第二身份";
+        } else if (!isHero.value) {
+            return "需要英雄身份";
+        }
         if (heroExhausted.value) return "英雄已横置";
         const req = attachmentDismissCost(cardId);
-        if (!canAutoPay(req.amount, req.icons)) {
+        if (req.amount > 0 && !canAutoPay(req.amount, req.icons)) {
             return costShortReason(req.amount, req.icons);
         }
         return null;
     }
 
-    /** 拆除反派身上的附属（英雄行动：按卡面图标支付资源并横置英雄） */
+    /** 拆除反派 / 身份身上的附属（按卡面图标支付资源并横置英雄） */
     function dismissAttachment(cardId: string, payIds?: string[]): boolean {
         const reason = attachmentDismissReason(cardId);
         if (reason) {
@@ -7365,9 +12100,9 @@ export const useMarvelGame = defineStore("marvel", () => {
             return false;
         }
         const req = attachmentDismissCost(cardId);
-        if (payResources(req.amount, undefined, payIds, req.icons) === null)
+        if (req.amount > 0 && payResources(req.amount, undefined, payIds, req.icons) === null)
             return false;
-        heroExhausted.value = true;
+        heroExhausted.value = cardId !== "running-interference-attachment-media-coverage";
         attachments.value = attachments.value.filter((id) => id !== cardId);
         if (cardId === SUIT_ATTACHMENT) armorPool.value = 0;
         if (cardId === UPGRADED_DRONES) {
@@ -7383,6 +12118,20 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
         encounterDiscard.value.push(cardId);
         pushLog(`拆除附属【${cardOf(cardId)?.name}】`, "good");
+        if (
+            cardId === "bulldozer-attachment-bulldozers-helmet" ||
+            cardId === "thunderball-attachment-ball-and-chain"
+        ) {
+            const dropped = discardRandom(1);
+            pushLog(
+                dropped.length
+                    ? `随机弃掉手牌【${dropped.map((x) => cardOf(x)?.name ?? x).join("、")}】`
+                    : "没有手牌可弃",
+                "bad",
+            );
+        } else if (cardId === "thunderball-attachment-held-hostage") {
+            villainStrikes("扣押人质");
+        }
         return true;
     }
 
@@ -7494,6 +12243,163 @@ export const useMarvelGame = defineStore("marvel", () => {
                     pushLog(`重担【${card.name}】：随机弃掉 1 张手牌`, "bad");
                     break;
                 }
+                /* ---- 补充重担第二项效果 ---- */
+                case "black-widow-obligation-burn-notice": {
+                    const preps = [...upgrades.value, ...supports.value].filter(isPreparationCard);
+                    if (!preps.length) {
+                        surgeFlag = true;
+                        pushLog(`重担【${card.name}】：没有备战卡牌，获得涌动`, "bad");
+                    } else {
+                        const maxCost = Math.max(...preps.map((pid) => cardOf(pid)?.cost ?? 0));
+                        const top = preps.filter((pid) => (cardOf(pid)?.cost ?? 0) === maxCost);
+                        const k = gateTarget({
+                            eyebrow: "重担",
+                            title: "选择并弃掉费用最高的 1 张备战卡牌",
+                            options: top.map((pid) => ({
+                                key: pid,
+                                kind: "main" as const,
+                                label: cardOf(pid)?.name ?? pid,
+                                cardId: pid,
+                            })),
+                        });
+                        removeCardFromPlay(k, true);
+                        pushLog(`重担【${card.name}】：弃掉【${cardOf(k)?.name ?? k}】`, "bad");
+                    }
+                    break;
+                }
+                case "gam-obligation-unfulfilled-destiny": {
+                    for (let i = 0; i < 2; i += 1) {
+                        const evs = hand.value.filter((hid) => cardOf(hid)?.kind === "event");
+                        if (!evs.length) break;
+                        const k = gateTarget({
+                            eyebrow: "重担",
+                            title: `选择并弃掉第 ${i + 1} 张事件卡牌`,
+                            options: evs.map((hid) => ({
+                                key: hid,
+                                kind: "main" as const,
+                                label: cardOf(hid)?.name ?? hid,
+                                cardId: hid,
+                            })),
+                        });
+                        const idx = hand.value.indexOf(k);
+                        if (idx >= 0) {
+                            const [cid] = hand.value.splice(idx, 1);
+                            if (cid) discard.value.push(cid);
+                        }
+                    }
+                    pushLog(`重担【${card.name}】：弃掉事件卡牌`, "bad");
+                    break;
+                }
+                case "hulk-obligation-inner-demons": {
+                    doFlip();
+                    if (!isHero.value) {
+                        for (let i = 0; i < 2; i += 1) {
+                            const cid = discardChosenHandCard(
+                                `重担【${card.name}】：弃掉第 ${i + 1} 张手牌`,
+                                "布鲁斯·班纳：弃掉 2 张手牌",
+                            );
+                            if (!cid) break;
+                        }
+                    } else {
+                        heroExhausted.value = true;
+                        pushLog(`重担【${card.name}】：横置绿巨人`, "bad");
+                    }
+                    break;
+                }
+                case "qsv-obligation-need-for-speed": {
+                    heroExhausted.value = true;
+                    flags.value.cannotReadyIdentity = true;
+                    pushLog(`重担【${card.name}】：横置身份，下个回合结束前不能重整`, "bad");
+                    break;
+                }
+                case "scw-obligation-slipping-sanity": {
+                    const milled = millCards(5);
+                    const stars = milled.reduce(
+                        (sum, mid) =>
+                            sum + (cardOf(mid)?.boostStar ? 1 : 0),
+                        0,
+                    );
+                    if (stars > 0) addThreatToMain(stars, card.name);
+                    pushLog(`重担【${card.name}】：弃 5 张遭遇牌，${stars} 个星标 → 主线 +${stars} 威胁`, "bad");
+                    break;
+                }
+                case "thor-obligation-odins-anger": {
+                    const opts = [
+                        ...(hand.value.includes(EX.MJOLNIR)
+                            ? [{ key: "hand", label: "从手牌弃掉【姆乔尔尼尔】" }]
+                            : []),
+                        ...(upgrades.value.includes(EX.MJOLNIR)
+                            ? [{ key: "play", label: "从场上弃掉【姆乔尔尼尔】" }]
+                            : []),
+                    ];
+                    if (opts.length) {
+                        const k = gateTarget({
+                            eyebrow: "重担",
+                            title: "选择弃掉姆乔尔尼尔的位置",
+                            options: opts.map((o) => ({
+                                key: o.key,
+                                kind: "main" as const,
+                                label: o.label,
+                            })),
+                        });
+                        if (k === "hand") {
+                            const idx = hand.value.indexOf(EX.MJOLNIR);
+                            if (idx >= 0) hand.value.splice(idx, 1);
+                        } else {
+                            removeCardFromPlay(EX.MJOLNIR, true);
+                        }
+                    } else {
+                        pushLog(`重担【${card.name}】：没有姆乔尔尼尔可弃`, "info");
+                    }
+                    addHeroStatus("stunned");
+                    break;
+                }
+                case "ant-obligation-care-for-cassie": {
+                    const cid = discardChosenHandCard(
+                        `重担【${card.name}】：选择并弃掉 1 张手牌`,
+                        "下个回合结束前不能变换身份",
+                    );
+                    flags.value.cannotFlipNextTurn = true;
+                    if (cid) pushLog(`重担【${card.name}】：弃掉【${cardOf(cid)?.name ?? cid}】`, "bad");
+                    break;
+                }
+                case "wsp-obligation-red-dreams": {
+                    const doomed = hand.value.filter((hid) => resourceTypesOf(hid).length > 0);
+                    hand.value = hand.value.filter((hid) => !resourceTypesOf(hid).length);
+                    discard.value.push(...doomed);
+                    heroTakesDamage(1);
+                    pushLog(`重担【${card.name}】：弃掉 ${doomed.length} 张有资源的手牌并承受 1 点伤害`, "bad");
+                    break;
+                }
+                case "doctor-strange-obligation-physical-toll": {
+                    flags.value.nextEventCost3 = true;
+                    pushLog(`重担【${card.name}】：下一张事件费用 +3`, "bad");
+                    break;
+                }
+                case "spider-woman-obligation-uncertain-loyalties": {
+                    addThreatToMain(3, card.name);
+                    pushLog(`重担【${card.name}】：主线密谋 +3 威胁`, "bad");
+                    break;
+                }
+                case "stld-obligation-banishment": {
+                    const guns = upgrades.value.filter((uid) => uid === "stld-upgrade-element-gun");
+                    if (guns.length) {
+                        const k = gateTarget({
+                            eyebrow: "重担",
+                            title: "选择从场上弃掉 1 张【元素枪】",
+                            options: guns.map((uid, i) => ({
+                                key: String(i),
+                                kind: "main" as const,
+                                label: `元素枪 #${i + 1}`,
+                            })),
+                        });
+                        const uid = guns[Number(k)] ?? guns[0];
+                        if (uid) removeCardFromPlay(uid, true);
+                    } else {
+                        addThreatToMain(3, card.name);
+                    }
+                    break;
+                }
                 default:
                     pushLog(`重担【${card.name}】结算后弃掉`, "info");
             }
@@ -7507,8 +12413,17 @@ export const useMarvelGame = defineStore("marvel", () => {
         if (phase.value !== "player" || result.value !== null) return;
         // 正在选择玩家 / 目标：必须先完成或取消选择
         if (pendingTarget.value) return;
+        // 绿巨人「激怒」：玩家阶段结束时强制弃掉全部手牌
+        if (heroId.value === "hulk-hero-hulk" && hand.value.length) {
+            const n = hand.value.length;
+            discard.value.push(...hand.value);
+            hand.value = [];
+            pushLog(`激怒：强制弃掉 ${n} 张手牌`, "bad");
+        }
         // 生成但未使用的资源在回合结束时消失
         pendingResources.value = [];
+        delete flags.value.cannotReadyIdentity;
+        delete flags.value.cannotFlipNextTurn;
         sfx("resolve");
         beginVillainPhase();
     }
@@ -7571,6 +12486,7 @@ export const useMarvelGame = defineStore("marvel", () => {
     function villainSchemes() {
         const v = villainCard.value;
         if (!v || result.value !== null) return;
+        if (hasScenarioHook()?.onVillainActivate?.(expansionCtx(), false)) return;
         triggerLasso("scheme");
         if (villainStatus.value.includes("confused")) {
             villainStatus.value = villainStatus.value.filter((s) => s !== "confused");
@@ -7585,6 +12501,12 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
         pushLog(`${v.name} 进行密谋（${amount} 点）`, "bad");
         addThreatToMain(amount, "反派密谋");
+        if (attachments.value.includes("piledriver-attachment-distracting-taunts")) {
+            for (const s of [...sideSchemes.value]) {
+                addThreatToSide(s, 1, "摧毁者的命令");
+            }
+            pushLog("摧毁者的命令：每个其他支线密谋 +1 威胁", "bad");
+        }
         if (
             result.value === null &&
             attachments.value.includes("ultron-attachment-program-transmitter")
@@ -7599,6 +12521,7 @@ export const useMarvelGame = defineStore("marvel", () => {
     function startVillainAttack() {
         const v = villainCard.value;
         if (!v || result.value !== null) return;
+        if (hasScenarioHook()?.onVillainActivate?.(expansionCtx(), true)) return;
         if (villainStatus.value.includes("stunned")) {
             villainStatus.value = villainStatus.value.filter((s) => s !== "stunned");
             pushLog(`${v.name} 被击晕，本次攻击无效`, "good");
@@ -7641,15 +12564,22 @@ export const useMarvelGame = defineStore("marvel", () => {
         }
 
         let dealt = 0;
+        let overflow = 0;
         let heroWasAttacked = true;
 
         if (resolved === "hero") {
             heroExhausted.value = true;
+            const hpBefore = hp.value;
             const pierce = [...attachments.value].some((id) =>
                 EX.WEAPON_ATTACHMENTS.has(id),
             );
-            const defense = (pierce ? 0 : defenseStat.value) + (flags.value.expertDefense ? 3 : 0);
+            const defense =
+                (pierce ? 0 : defenseStat.value) +
+                (flags.value.expertDefense ? 3 : 0) +
+                (flags.value.qsvNeverBackDown ? 2 : 0);
             flags.value.expertDefense = false;
+            const neverBackDown = flags.value.qsvNeverBackDown;
+            flags.value.qsvNeverBackDown = false;
             const reduced = applyAtomicReduction(
                 "villain",
                 Math.max(0, damage - defense),
@@ -7658,7 +12588,13 @@ export const useMarvelGame = defineStore("marvel", () => {
                 `${formName.value} 防御：抵消 ${damage - reduced} 点伤害${pierce ? "（穿刺）" : ""}`,
                 "info",
             );
-            dealt = heroTakesDamage(reduced, { attack: true });
+            dealt = heroTakesDamage(reduced, { attack: true, attacker: "villain" });
+            overflow = Math.max(0, reduced - (hpBefore - hp.value));
+            if (neverBackDown && dealt === 0 && result.value === null) {
+                addVillainStatus("stunned");
+                pushLog("永不退缩：本次防御未受伤，击晕攻击者", "good");
+            }
+            tryQuicksilverSuperSpeed();
             if (
                 dealt > 0 &&
                 attachments.value.includes("klaw-attachment-sonic-converter") &&
@@ -7684,6 +12620,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             const res = dealDamage(ally.hp, ally.status, damage);
             ally.hp = res.hp;
             ally.status = res.status;
+            overflow = Math.max(0, damage - (before - ally.hp));
             if (res.absorbed) {
                 pushLog(`【${name}】的不屈抵消了这次攻击`, "info");
             } else {
@@ -7711,9 +12648,13 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
             if (ally.hp <= 0) defeatAlly(ally.uid, "villain");
         } else {
-            dealt = heroTakesDamage(applyAtomicReduction("villain", damage), {
+            const dmg = applyAtomicReduction("villain", damage);
+            const hpBefore = hp.value;
+            dealt = heroTakesDamage(dmg, {
                 attack: true,
+                attacker: "villain",
             });
+            overflow = Math.max(0, dmg - (hpBefore - hp.value));
             if (
                 dealt > 0 &&
                 result.value === null &&
@@ -7741,7 +12682,7 @@ export const useMarvelGame = defineStore("marvel", () => {
             return;
         }
         if (heroWasAttacked) triggerFlameEnergy("villain");
-        afterVillainAttack(dealt, heroWasAttacked);
+        afterVillainAttack(dealt, heroWasAttacked, overflow);
         finishBoostCtx();
         checkEnd();
     }
@@ -7820,10 +12761,24 @@ export const useMarvelGame = defineStore("marvel", () => {
      */
     function readyAll(): string[] {
         const readied: string[] = [];
-        if (heroExhausted.value) {
-            readied.push(formName.value);
+        const keptFlags: Record<string, boolean> = {};
+        for (const k of ["cannotReadyIdentity", "cannotFlipNextTurn"]) {
+            if (flags.value[k]) keptFlags[k] = true;
         }
-        heroExhausted.value = false;
+        if (flags.value.cannotReadyIdentity) {
+            pushLog("身份卡牌本回合无法重整", "bad");
+        } else if (
+            heroExhausted.value &&
+            !attachments.value.includes("running-interference-attachment-all-tied-up")
+        ) {
+            readied.push(formName.value);
+            heroExhausted.value = false;
+        } else if (
+            heroExhausted.value &&
+            attachments.value.includes("running-interference-attachment-all-tied-up")
+        ) {
+            pushLog("全面束缚：身份卡牌无法重整", "bad");
+        }
         for (const ally of allies.value) {
             if (ally.exhausted) {
                 readied.push(cardOf(ally.cardId)?.name ?? "盟友");
@@ -7843,7 +12798,8 @@ export const useMarvelGame = defineStore("marvel", () => {
             }
         }
         tapped.value = {};
-        flags.value = {};
+        flags.value = keptFlags;
+        delete uses.value.damageTakenThisRound;
         aerialTurn.value = false;
         discount.value = 0;
         pendingResources.value = [];
@@ -8003,6 +12959,10 @@ export const useMarvelGame = defineStore("marvel", () => {
             specialDiscard: [...specialDiscard.value],
             brunoStored: [...brunoStored.value],
             quiverArrows: [...quiverArrows.value],
+            heroForm: heroForm.value,
+            invocationDeck: [...invocationDeck.value],
+            invocationDiscard: [...invocationDiscard.value],
+            faceDownEncounters: faceDownEncounters.value,
         };
     }
 
@@ -8041,6 +13001,7 @@ export const useMarvelGame = defineStore("marvel", () => {
         acceleration.value = s.acceleration ?? 0;
         aerialTurn.value = Boolean(s.aerialTurn);
         lastPaid.value = [...(s.lastPaid ?? [])];
+        lastPaidValue.value = 0;
         villainId.value = s.villainId;
         villainHp.value = s.villainHp;
         villainMaxHp.value = s.villainMaxHp;
@@ -8068,6 +13029,10 @@ export const useMarvelGame = defineStore("marvel", () => {
         specialDiscard.value = [...(s.specialDiscard ?? [])];
         brunoStored.value = [...(s.brunoStored ?? [])];
         quiverArrows.value = [...(s.quiverArrows ?? [])];
+        heroForm.value = s.heroForm ?? "hero";
+        invocationDeck.value = [...(s.invocationDeck ?? [])];
+        invocationDiscard.value = [...(s.invocationDiscard ?? [])];
+        faceDownEncounters.value = s.faceDownEncounters ?? 0;
     }
 
     /** 本局结束：写入对局记录并清掉进行中的存档 */
@@ -8705,6 +13670,11 @@ export const useMarvelGame = defineStore("marvel", () => {
         heroId,
         alterEgoId,
         isHero,
+        heroForm,
+        heroFormSpec,
+        invocationDeck,
+        invocationDiscard,
+        faceDownEncounters,
         hp,
         status,
         heroExhausted,

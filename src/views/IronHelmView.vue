@@ -11,6 +11,7 @@ import type { RecordItem } from "@/ironhelm/game/types";
 import IronHelmIndex from "@/ironhelm/ironhelm-index.vue";
 import { useIronHelmGame } from "@/ironhelm/game/store";
 import { deleteRecordFlow } from "@/utils/recordActions";
+import RecordArchive, { type ArchiveRow } from "@/components/RecordArchive.vue";
 
 const started = ref(false);
 const playing = ref(false);
@@ -20,6 +21,26 @@ const record = useIronHelmRecord();
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
+
+const archiveRows = computed<ArchiveRow[]>(() =>
+	rows.value.map((item) => ({
+		key: `iron-${item.id}-${item.time}`,
+		time: item.time,
+		deck: "铁盔",
+		hero: item.hero,
+		opponent: item.boss,
+		win: item.win,
+		metric: item.score,
+		extraMetric: item.kills,
+		detail: `等级 ${item.level} · ${item.turns} 回合 · ${item.score} 分 · ${item.kills} 杀`,
+		rank: item.level,
+		hasReplay: Boolean(item.replayV2),
+		onReplay: () => openReplay(item),
+		onDelete: () => onDelete(item),
+	})),
+);
+const archiveKpi4 = (items: ArchiveRow[]) =>
+	String(items.reduce((m, r) => Math.max(m, r.metric ?? 0), 0));
 
 /* ---------- 回放 ---------- */
 
@@ -127,94 +148,20 @@ function scoreTone(score: number) {
 					v-show="!started"
 					:game="ironHelmGame"
 					@start="start">
-					<div
-						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
-						<div class="flex items-center justify-between gap-2">
-							<p class="text-[calc(12px*var(--ui-small-fs))] text-white/35">
-								最近 {{ rows.length }} 局 · 按时间倒序
-							</p>
-							<button
-								v-if="rows.length"
-								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(12px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-								@click="record.clear()">
-								清空记录
-							</button>
-						</div>
-
-						<ul
-							v-if="rows.length"
-							class="mt-2 flex max-h-[268px] flex-col gap-1 overflow-y-auto pr-1">
-							<li
-								v-for="item in rows"
-								:key="item.id"
-								class="flex items-center gap-1">
-								<div
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.02] px-2.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))]">
-									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(11.5px*var(--ui-small-fs))] font-semibold"
-										:class="
-											item.win
-												? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
-												: 'border-rose-400/30 bg-rose-500/10 text-rose-200'
-										">
-										{{ item.win ? "胜" : "负" }}
-									</span>
-									<span
-										class="shrink-0 text-white/35 tabular-nums">
-										{{ formatTime(item.time) }}
-									</span>
-									<span
-										class="shrink-0 text-white/60 tabular-nums">
-										{{ item.hero }}
-									</span>
-									<span
-										class="shrink-0 text-white/30 tabular-nums">
-										第 {{ item.level }} 层 · {{ item.kills }} 杀
-									</span>
-									<span
-										class="ml-auto shrink-0 font-semibold tabular-nums"
-										:style="{ color: scoreTone(item.score) }">
-										{{ item.score }} 分
-									</span>
-									<span
-										class="min-w-0 max-w-[22%] shrink-0 truncate text-[calc(11.5px*var(--ui-small-fs))] text-white/25">
-										{{ item.boss }}
-									</span>
-								</div>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-amber-300/40 focus-visible:outline-none"
-									:class="
-										item.replayV2
-											? 'cursor-pointer border-amber-300/35 bg-amber-300/[0.10] text-amber-200/80 hover:bg-amber-300/20'
-											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/25'
-									"
-									:disabled="!item.replayV2"
-									:title="
-										item.replayV2
-											? '逐步回放这一局'
-											: '这局没有留下回放'
-									"
-									@click="openReplay(item)">
-									回放
-								</button>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									title="删除回放或这条记录"
-									@click="onDelete(item)">
-									删除
-								</button>
-							</li>
-						</ul>
-
-						<p
-							v-else
-							class="py-7 text-center text-[calc(12.5px*var(--ui-small-fs))] text-white/25">
-							还没有对局记录，打完一局会出现在这里。
-						</p>
-					</div>
+					<RecordArchive
+						:rows="archiveRows"
+						title="战绩档案"
+						note="按英雄汇总铁盔冒险，支持逐步回放与删除"
+						kpi4-label="最高得分"
+						:kpi4="archiveKpi4"
+						group-label="英雄"
+						hero-label="英雄"
+						opponent-label="头目"
+						metric-label="得分"
+						extra-label="击败"
+						rank-label="最高通关层级"
+						show-clear
+						:on-clear="() => record.clear()" />
 				</GameIntro>
 
 				<section

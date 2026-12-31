@@ -133,6 +133,9 @@ const HERO_ACCENT: Record<string, string> = {
 	"captain-america": "#3b82f6",
 	"hawkeye": "#f97316",
 	"ms-marvel": "#ec4899",
+	"black-widow": "#dc2626",
+	gam: "#16a34a",
+	scw: "#a855f7",
 };
 
 const VILLAIN_INFO: Record<string, { level: string; badge: string }> = {
@@ -155,6 +158,22 @@ const VILLAIN_INFO: Record<string, { level: string; badge: string }> = {
 	"absorbing-man": {
 		level: "进阶",
 		badge: "border-sky-300/40 bg-sky-300/10 text-sky-200",
+	},
+	taskmaster: {
+		level: "进阶",
+		badge: "border-amber-300/40 bg-amber-300/10 text-amber-200",
+	},
+	"red-skull": {
+		level: "困难",
+		badge: "border-rose-300/40 bg-rose-300/10 text-rose-200",
+	},
+	zola: {
+		level: "进阶",
+		badge: "border-emerald-300/40 bg-emerald-300/10 text-emerald-200",
+	},
+	"risky-business": {
+		level: "困难",
+		badge: "border-fuchsia-300/40 bg-fuchsia-300/10 text-fuchsia-200",
 	},
 };
 
@@ -181,7 +200,10 @@ const villains = VILLAIN_SETUPS.map((setup) => {
 	};
 	const modular = MODULAR_RECOMMEND[card?.set ?? ""] ?? "";
 	return {
-		setup,
+		setup: {
+			...setup,
+			name: card?.set === "risky-business" ? "绿魔（诺曼·奥斯本）" : setup.name,
+		},
 		card,
 		info,
 		modularName: MODULAR_NAME[modular] ?? modular,
@@ -1243,7 +1265,7 @@ onBeforeUnmount(() => {
 						反派
 						<span
 							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
-							>3 位可选</span
+							>{{ villains.length }} 位可选</span
 						>
 					</h2>
 					<span class="text-[calc(13px*var(--ui-small-fs))] text-bone/30"
@@ -1796,6 +1818,21 @@ onBeforeUnmount(() => {
 											{{ game.scenarioState.delay }}
 										</span>
 									</div>
+									<div
+										v-if="
+											typeof game.scenarioState.testCounters ===
+											'number'
+										"
+										class="mt-1.5 flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
+										title="佐拉主线密谋测试指示物：反派环节步骤一后 +1；满 3 个时从遭遇牌库弃至爪牙并放置进场">
+										<span class="text-bone/45"
+											>测试指示物</span
+										>
+										<span
+											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
+											{{ game.scenarioState.testCounters }}
+										</span>
+									</div>
 								</div>
 							</div>
 
@@ -1822,6 +1859,34 @@ onBeforeUnmount(() => {
 												interactable
 												@click="openZoom(env)" />
 										</div>
+									</div>
+									<div
+										v-if="
+											typeof game.scenarioState.notoriety ===
+											'number' &&
+											game.scenarioState.villainForm !== 'goblin'
+										"
+										class="flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
+										title="犯罪集团的恶名指示物：归零时翻面为疯狂病态与绿魔">
+										<span class="text-bone/45">恶名指示物</span>
+										<span
+											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
+											{{ game.scenarioState.notoriety }}
+										</span>
+									</div>
+									<div
+										v-if="
+											typeof game.scenarioState.madness ===
+											'number' &&
+											game.scenarioState.villainForm === 'goblin'
+										"
+										class="flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
+										title="疯狂病态的疯狂指示物：归零时翻面为犯罪集团与诺曼·奥斯本">
+										<span class="text-bone/45">疯狂指示物</span>
+										<span
+											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
+											{{ game.scenarioState.madness }}
+										</span>
 									</div>
 								</div>
 								<div

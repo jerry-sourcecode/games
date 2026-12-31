@@ -19,7 +19,7 @@ function backHome() {
 <template>
 	<button
 		type="button"
-		class="press group flex w-fit cursor-pointer items-center gap-2 rounded-full border border-line bg-white/[0.03] py-1.5 pr-4 pl-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-bone/55 backdrop-blur hover:border-line-strong hover:bg-white/[0.06] hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
+		class="press replay-allow cursor-pointer group flex w-fit items-center gap-2 rounded-full border border-line bg-white/[0.03] py-1.5 pr-4 pl-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-bone/55 backdrop-blur hover:border-line-strong hover:bg-white/[0.06] hover:text-bone focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
 		:title="`回到${props.label}`"
 		@click="backHome">
 		<span

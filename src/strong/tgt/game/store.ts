@@ -173,6 +173,8 @@ export interface Snapshot {
         hit?: boolean;
     } | null;
     spectateReward?: boolean;
+    /** 维拉戈「矢志不渝」开局待决：属性 +3 与招募/加强 2 颗骰子 */
+    vigaroSetup?: { attrLeft: number; diceLeft: number; mode: "recruit" | "upgrade" | null } | null;
 }
 
 /** 回放中的一步：动作名、参数、展示文案、随机数与骰盘落点 */
@@ -437,6 +439,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         regenIgnoreUid.value = null;
         spectateState.value = null;
         spectateReward.value = false;
+        vigaroSetup.value = null;
     }
 
     /** 骰盘封装：录制时记录落点；回放时按记录直接回调，跳过 3D 动画 */
@@ -570,6 +573,14 @@ export const useTgtGame = defineStore("tgtGame", () => {
                 return "放弃反应牌";
             case "resolveDrain":
                 return `属性流失：选择${attrName(args[0])}`;
+            case "chooseVigaroAttr":
+                return `矢志不渝：${attrName(args[0])} +1`;
+            case "chooseVigaroDiceMode":
+                return `矢志不渝：选择${args[0] === "recruit" ? "招募" : "加强"}`;
+            case "chooseVigaroRecruit":
+                return "矢志不渝：招募骰子";
+            case "chooseVigaroUpgrade":
+                return "矢志不渝：加强骰子";
             case "resolveCampPick":
                 return `营地选择：营地 ${Number(args[0]) + 1}`;
             case "skipCampPick":
@@ -674,6 +685,36 @@ export const useTgtGame = defineStore("tgtGame", () => {
     >([]);
     const drainChoice = computed(() => pendingDrain.value[0] ?? null);
 
+    /* ---------- 维拉戈「矢志不渝」：开局属性 +3 与招募/加强 2 颗骰子，全部由玩家点选 ---------- */
+    const vigaroSetup = ref<{
+        attrLeft: number;
+        diceLeft: number;
+        mode: "recruit" | "upgrade" | null;
+    } | null>(null);
+
+    /** 当前可选的属性 +1 项（已达上限则禁用） */
+    function vigaroAttrOptions() {
+        return [
+            { key: "hp" as const, label: "生命 +1", value: hp.value, cap: hpCap.value },
+            { key: "strategy" as const, label: "策略 +1", value: strategyRate.value, cap: 6 },
+            { key: "recover" as const, label: "恢复 +1", value: recoverRate.value, cap: 6 },
+        ].map((entry) => ({ ...entry, disabled: entry.value >= entry.cap }));
+    }
+
+    /** 「加强」时可选的骰池骰子：训练场必须有更高一级的同色骰子 */
+    function vigaroUpgradeOptions() {
+        return pool.value.filter((die) => {
+            const next = COLORS[COLORS.indexOf(die.color) + 1];
+            return !!next && training.value.some((candidate) => candidate.color === next);
+        });
+    }
+
+    /** 招募时可选的训练场骰子：规则要求取最弱的一颗 */
+    function vigaroRecruitOptions() {
+        const weakest = Math.min(...training.value.map((die) => COLORS.indexOf(die.color)));
+        return training.value.filter((die) => COLORS.indexOf(die.color) === weakest);
+    }
+
     function canDrain(option: DrainOption): boolean {
         if (option === "hp") return hp.value > 1;
         if (option === "strategy") return strategyRate.value > 1;
@@ -709,6 +750,77 @@ export const useTgtGame = defineStore("tgtGame", () => {
         }
         pendingDrain.value = pendingDrain.value.slice(1);
         if (!pendingDrain.value.length && phase.value === "settle") runSettlement();
+    }
+
+    /** 矢志不渝：玩家选择一项属性 +1（共 3 次） */
+    function chooseVigaroAttr(attr: DrainOption) {
+        const state = vigaroSetup.value;
+        if (!state || state.attrLeft <= 0) return;
+        const opt = vigaroAttrOptions().find((entry) => entry.key === attr);
+        if (!opt || opt.disabled) {
+            notify(`无法再增加【${ATTR_CN[attr]}】`);
+            return;
+        }
+        if (attr === "hp") hp.value += 1;
+        else if (attr === "strategy") bonusStrategy.value += 1;
+        else bonusRecover.value += 1;
+        say(`矢志不渝：${ATTR_CN[attr]} +1（现为 ${opt.value + 1}）`);
+        state.attrLeft -= 1;
+        if (state.attrLeft <= 0) state.mode = null;
+    }
+
+    /** 矢志不渝：玩家在「招募 1 颗最弱骰子」与「加强 1 颗骰子」间选择（共 2 次） */
+    function chooseVigaroDiceMode(mode: "recruit" | "upgrade") {
+        const state = vigaroSetup.value;
+        if (!state || state.attrLeft > 0 || state.diceLeft <= 0) return;
+        if (mode === "recruit" && !vigaroRecruitOptions().length) {
+            notify("训练场已空，无法招募");
+            return;
+        }
+        if (mode === "upgrade" && !vigaroUpgradeOptions().length) {
+            notify("没有可以加强的骰子");
+            return;
+        }
+        state.mode = mode;
+    }
+
+    /** 矢志不渝：选定加强的目标骰子（训练场自动换成高一级同色骰） */
+    function chooseVigaroUpgrade(dieId: string) {
+        const state = vigaroSetup.value;
+        if (!state || state.mode !== "upgrade" || state.diceLeft <= 0) return;
+        const die = vigaroUpgradeOptions().find((entry) => entry.id === dieId);
+        if (!die) {
+            notify("这颗骰子无法加强");
+            return;
+        }
+        const next = COLORS[COLORS.indexOf(die.color) + 1]!;
+        const candidate = training.value.find((entry) => entry.color === next);
+        if (!candidate) return;
+        pool.value = pool.value.filter((entry) => entry.id !== die.id);
+        training.value = training.value.filter((entry) => entry.id !== candidate.id);
+        training.value = [...training.value, { ...die, face: null, used: false }];
+        pool.value = [...pool.value, { ...candidate, face: null, used: false }];
+        say(`矢志不渝：加强 ${COLOR_CN[die.color]}色 → ${COLOR_CN[next]}色骰子`);
+        state.diceLeft -= 1;
+        state.mode = null;
+        if (state.diceLeft <= 0) vigaroSetup.value = null;
+    }
+
+    /** 矢志不渝：确认招募训练场最弱的 1 颗骰子 */
+    function chooseVigaroRecruit(dieId: string) {
+        const state = vigaroSetup.value;
+        if (!state || state.mode !== "recruit" || state.diceLeft <= 0) return;
+        const die = vigaroRecruitOptions().find((entry) => entry.id === dieId);
+        if (!die) {
+            notify("招募时必须先拿训练场最弱的骰子");
+            return;
+        }
+        training.value = training.value.filter((entry) => entry.id !== die.id);
+        pool.value = [...pool.value, { ...die, face: null, used: false }];
+        say(`矢志不渝：招募 ${COLOR_CN[die.color]}色骰子`);
+        state.diceLeft -= 1;
+        state.mode = null;
+        if (state.diceLeft <= 0) vigaroSetup.value = null;
     }
 
     function offerReaction(kind: ReactionKind, title: string) {
@@ -1051,10 +1163,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
             if (abolished) say(`Rank ${rank.value}：因此废除 ${abolished} 颗骰子`);
         }
 
-        // 维拉戈「矢志不渝」：开局属性总值 +3，自动加到最低的属性上；再自动招募/加强 2 颗骰子
+        // 维拉戈「矢志不渝」：开局属性总共 +3、招募或加强 2 颗骰子，逐项由玩家决定
         if (talent.value === "attr3") {
-            autoGainAttr(3, "矢志不渝");
-            autoDiceGrant(2, "矢志不渝");
+            vigaroSetup.value = { attrLeft: 3, diceLeft: 2, mode: null };
+            say("矢志不渝：游戏开始时属性值总共 +3，随后招募或加强 2 颗骰子（请逐项选择）");
         }
 
         say(
@@ -4065,6 +4177,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
             regenIgnoreUid: regenIgnoreUid.value,
             spectateState: spectateState.value ? { ...spectateState.value } : null,
             spectateReward: spectateReward.value,
+            vigaroSetup: vigaroSetup.value ? { ...vigaroSetup.value } : null,
         };
     }
 
@@ -4140,6 +4253,7 @@ export const useTgtGame = defineStore("tgtGame", () => {
         regenIgnoreUid.value = state.regenIgnoreUid ?? null;
         spectateState.value = state.spectateState ? { ...state.spectateState } : null;
         spectateReward.value = state.spectateReward ?? false;
+        vigaroSetup.value = state.vigaroSetup ? { ...state.vigaroSetup } : null;
     }
 
     const SAVE_VERSION = 1;
@@ -4662,6 +4776,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         resolveDrain,
         resolveCampPick,
         skipCampPick,
+        chooseVigaroAttr,
+        chooseVigaroDiceMode,
+        chooseVigaroRecruit,
+        chooseVigaroUpgrade,
     };
     const rawApi: Record<string, (...args: any[]) => any> = actionFns;
     const actions = wrapAll(actionFns);
@@ -4745,6 +4863,10 @@ export const useTgtGame = defineStore("tgtGame", () => {
         reactionOffer,
         drainChoice,
         canDrain,
+        vigaroSetup,
+        vigaroAttrOptions,
+        vigaroUpgradeOptions,
+        vigaroRecruitOptions,
         campPick,
         campPickOptions,
         refreshSave,

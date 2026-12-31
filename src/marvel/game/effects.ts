@@ -625,13 +625,13 @@ export const SIMPLIFIED_CARDS: Record<string, string> = {
     "firestorm-ally-the-atom": "「缩小-行动」可重复使用：每次花费 1 点能量资源，原子侠化解 +2（直到回合结束）。",
     "core-ally-hulk": "[物理] 对 1 个敌人造成 2 点伤害；[能量] 对每个角色造成 1 点伤害；[精神] 弃掉绿巨人；[任意] 以上全部。",
     "core-event-relentless-assault": "支付本牌费用时用了物理（或任意）资源，则本次攻击的溢伤由反派承受。",
-    "firestorm-event-spontaneous-combustion": "自动选择点燃标记最多的敌人（数量相同时优先反派）。",
-    "firestorm-upgrade-atomic-reconstruction": "自动附属到反派；被附属角色攻击火风暴且伤害大于 2 时自动移除其 1 个点燃标记，将本次伤害降为 2（每轮 1 次）。",
-    "wonder-woman-event-amazon-charge": "自动弃掉手牌中所有带「亚马逊」特性的牌（不含打出的本牌），每弃 1 张移除 2 点威胁。",
-    "wonder-woman-event-amazon-fury": "自动以反派为目标；伤害 = 弃牌堆中带「亚马逊」特性的牌数（不含正在结算的本牌）。",
-    "wonder-woman-upgrade-demigod-physique": "玩家阶段开始时自动恢复 1 点生命；英雄身份下每轮第一次打出手牌时自动抽 1 张牌。",
-    "wonder-woman-upgrade-lasso-of-truth": "自动附属到反派；按卡面文字：被附属反派密谋时弃掉此牌并击晕反派、攻击时弃掉此牌并困惑反派。",
-    "wonder-woman-support-paradise-island": "弃牌自动选择手牌中面值最低的非亚马逊牌；查找时取牌库中第一张亚马逊牌。",
+    "firestorm-event-spontaneous-combustion": "由玩家点选带点燃标记的敌人，造成等同标记数的伤害并移除 1 个标记。",
+    "firestorm-upgrade-atomic-reconstruction": "由玩家点选附属的敌人；被附属角色攻击火风暴且伤害大于 2 时移除其 1 个点燃标记，将本次伤害降为 2（每轮 1 次）。",
+    "wonder-woman-event-amazon-charge": "由玩家多选要弃掉的亚马逊牌（不含打出的本牌），每弃 1 张移除 2 点威胁。",
+    "wonder-woman-event-amazon-fury": "由玩家点选敌人；伤害 = 弃牌堆中带「亚马逊」特性的牌数（不含正在结算的本牌）。",
+    "wonder-woman-upgrade-demigod-physique": "玩家阶段开始时恢复 1 点生命；英雄身份下每轮第一次打出手牌时抽 1 张牌（无选择项，按卡面自动触发）。",
+    "wonder-woman-upgrade-lasso-of-truth": "由玩家点选附属的敌人；被附属反派密谋时弃掉此牌并击晕反派、攻击时弃掉此牌并困惑反派。",
+    "wonder-woman-support-paradise-island": "由玩家点选要弃掉的手牌与要从牌库查找的亚马逊牌。",
 };
 
 /** 类型中文名 */

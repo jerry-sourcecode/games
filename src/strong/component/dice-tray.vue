@@ -70,7 +70,7 @@ function blockedReason(die: DieState) {
 </script>
 
 <template>
-	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+	<div class="bo-panel p-3">
 		<p
 			class="tracking-wide text-white/45"
 			:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
@@ -91,30 +91,38 @@ function blockedReason(die: DieState) {
 						v-for="die in dice"
 						:key="die.id"
 						type="button"
-						class="grid h-6 w-6 place-items-center rounded border font-bold disabled:opacity-40"
+						class="bo-die grid h-7 w-7 place-items-center overflow-hidden rounded border disabled:opacity-40"
 						:class="DIE_META[color].border"
-						:style="{
-							backgroundColor: DIE_META[color].bg,
-							color: DIE_META[color].fg,
-							fontSize: `calc(${compact ? '14px' : '14.5px'}*var(--ui-fs))`,
-						}"
+						:style="{ backgroundColor: DIE_META[color].bg }"
 						:disabled="!!blockedReason(die)"
-						:title="blockedReason(die) ?? ''"
+						:title="
+							blockedReason(die) ||
+							`${DIE_META[color].label}骰 · ${DIE_META[color].hits} 个命中面`
+						"
 						@click="emit('pool-click', die)">
-						{{ DIE_META[color].hits }}
+						<img
+							:src="dieFaceImage(color, 'hit')"
+							alt=""
+							class="h-7 w-7 object-cover" />
 					</button>
 					<span
 						v-if="!dice.length"
 						class="text-white/20"
 						:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
-						已全部投入
+						—
 					</span>
 				</div>
 			</div>
 		</div>
+		<p
+			v-if="!pool.length"
+			class="mt-1.5 text-white/30"
+			:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
+			骰池已全部投入
+		</p>
 	</div>
 
-	<div class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+	<div class="bo-panel p-3">
 		<p
 			class="tracking-wide text-white/45"
 			:style="{ fontSize: `calc(${small}*var(--ui-fs))` }">
@@ -125,7 +133,7 @@ function blockedReason(die: DieState) {
 				v-for="die in invested"
 				:key="die.id"
 				type="button"
-				class="relative grid h-7 w-7 place-items-center overflow-hidden rounded border"
+				class="bo-die relative grid h-7 w-7 place-items-center overflow-hidden rounded border"
 				:class="[
 					selected.includes(die.id)
 						? 'ring-2 ring-amber-300'

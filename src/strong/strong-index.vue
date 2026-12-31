@@ -369,7 +369,7 @@ function confirmUseItem(index: number) {
 
 <template>
 	<div
-		class="bg-[#05070c] text-white"
+		class="bo-table text-[#f2ead9]"
 		:class="[
 			started ? 'lg:h-full lg:overflow-hidden' : '',
 			replayMode ? 'replay-lock select-none' : '',
@@ -380,8 +380,8 @@ function confirmUseItem(index: number) {
 			<!-- 开局设置 -->
 			<section
 				v-if="!started"
-				class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-				<h1 class="text-[calc(23px*var(--ui-fs))] font-semibold">
+				class="bo-panel p-5">
+				<h1 class="font-serif text-[calc(24px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
 					选择英雄
 				</h1>
 				<div
@@ -394,7 +394,7 @@ function confirmUseItem(index: number) {
 						:class="
 							pickHero === hero.no
 								? 'border-amber-300/70 bg-amber-300/10 ring-2 ring-amber-300/40'
-								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+								: 'border-white/10 bg-white/[0.03] hover:border-amber-300/45'
 						"
 						@click="pickHero = hero.no">
 						<div
@@ -448,7 +448,7 @@ function confirmUseItem(index: number) {
 
 				<div
 					v-if="game.savedInfo"
-					class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/30 bg-sky-400/[0.07] px-3 py-2">
+					class="mt-4 flex flex-wrap items-center gap-3 bo-panel px-3 py-2">
 					<div>
 						<p
 							class="text-[calc(15px*var(--ui-fs))] font-medium text-sky-100">
@@ -468,7 +468,7 @@ function confirmUseItem(index: number) {
 					<div class="ml-auto flex items-center gap-2">
 						<button
 							type="button"
-							class="rounded-full bg-sky-400 px-4 py-1.5 text-[calc(15.5px*var(--ui-fs))] font-semibold text-[#04121c]"
+							class="bo-btn-primary px-4 py-1.5 text-[calc(15.5px*var(--ui-fs))]"
 							@click="resume">
 							继续上局
 						</button>
@@ -483,7 +483,7 @@ function confirmUseItem(index: number) {
 
 				<button
 					type="button"
-					class="mt-4 rounded-full bg-emerald-400 px-5 py-2 text-[calc(16px*var(--ui-fs))] font-semibold text-[#04120c]"
+					class="mt-4 bo-btn-primary px-6 py-2 text-[calc(16px*var(--ui-fs))]"
 					@click="start">
 					开始游戏
 				</button>
@@ -622,7 +622,7 @@ function confirmUseItem(index: number) {
 							<div class="mt-2 flex flex-col gap-1.5">
 								<button
 									type="button"
-									class="rounded-lg bg-sky-400 px-3 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-sky-950 disabled:opacity-35"
+									class="bo-btn-primary px-3 py-1.5 text-[calc(15px*var(--ui-fs))]"
 									:disabled="
 										game.phase !== 'strategy' ||
 										!hasUnapplied ||
@@ -654,7 +654,7 @@ function confirmUseItem(index: number) {
 						<!-- 设置阶段：难度等级带来的两项代价 -->
 						<div
 							v-if="game.phase === 'setup'"
-							class="rounded-xl border border-fuchsia-400/40 bg-fuchsia-400/[0.08] p-2.5">
+							class="bo-panel p-2.5">
 							<p
 								class="text-[calc(15.5px*var(--ui-fs))] font-semibold">
 								设置阶段 · 等级 {{ game.levelInfo.level }}「{{
@@ -749,16 +749,18 @@ function confirmUseItem(index: number) {
 										:style="{
 											backgroundColor:
 												DIE_META[die.color].bg,
-											color: DIE_META[die.color].fg,
 										}"
-										:title="`${DIE_META[die.color].label}色骰`"
+										:title="`${DIE_META[die.color].label}色骰 · ${DIE_META[die.color].hits} 个命中面`"
 										@click="game.toggleSetupDie(die.id)">
-										{{ DIE_META[die.color].hits }}
+										<img
+											:src="dieFaceImage(die.color, 'hit')"
+											alt=""
+											class="h-7 w-7 object-cover" />
 									</button>
 								</div>
 								<button
 									type="button"
-									class="mt-1.5 rounded bg-fuchsia-400 px-2.5 py-1 text-[calc(14px*var(--ui-fs))] font-semibold text-[#1a0512] disabled:opacity-35"
+									class="mt-1.5 bo-btn-primary px-2.5 py-1 text-[calc(14px*var(--ui-fs))]"
 									:disabled="
 										game.setupCostLeft <= 0 ||
 										game.setupPicked.length !==
@@ -775,7 +777,7 @@ function confirmUseItem(index: number) {
 
 							<button
 								type="button"
-								class="mt-2 rounded bg-emerald-400 px-3 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c] disabled:opacity-35"
+								class="mt-2 bo-btn-primary px-3 py-1.5 text-[calc(15px*var(--ui-fs))]"
 								:disabled="!game.setupReady"
 								@click="game.beginGame()">
 								开始第 1 轮
@@ -827,7 +829,7 @@ function confirmUseItem(index: number) {
 										game.settleStep === 4
 									"
 									type="button"
-									class="mt-1.5 rounded bg-emerald-400 px-3 py-1 text-[calc(15px*var(--ui-fs))] font-semibold text-[#04120c]"
+									class="mt-1.5 bo-btn-primary px-3 py-1 text-[calc(15px*var(--ui-fs))]"
 									@click="game.settleNext()">
 									结束恢复阶段
 								</button>
@@ -1061,7 +1063,7 @@ function confirmUseItem(index: number) {
 								<div class="mt-1.5 flex flex-wrap gap-1.5">
 									<button
 										type="button"
-										class="rounded bg-emerald-400 px-2.5 py-1 text-[calc(14px*var(--ui-fs))] font-semibold text-[#04120c] disabled:opacity-35"
+										class="bo-btn-primary px-2.5 py-1 text-[calc(14px*var(--ui-fs))]"
 										:disabled="
 											!game.pendingItems.length ||
 											game.inventory.length +

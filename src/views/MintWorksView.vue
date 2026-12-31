@@ -15,6 +15,7 @@ import {
 import { useMintGame } from "@/mintworks/game/store";
 import MintWorksIndex from "@/mintworks/mintworks-index.vue";
 import { deleteRecordFlow } from "@/utils/recordActions";
+import RecordArchive, { type ArchiveRow } from "@/components/RecordArchive.vue";
 
 const started = ref(false);
 
@@ -26,6 +27,33 @@ const logRecord = ref<MintRecord | null>(null);
 
 /** 最新一局排在最前 */
 const rows = computed(() => [...record.records].reverse());
+
+const archiveRows = computed<ArchiveRow[]>(() =>
+	rows.value.map((item) => ({
+		key: `mint-${item.id}-${item.time}`,
+		time: item.time,
+		deck: "薄荷工厂",
+		hero: item.aiName,
+		opponent: `${item.playerScore} : ${item.aiScore}`,
+		win:
+			item.result === "win"
+				? true
+				: item.result === "lose"
+					? false
+					: null,
+		metric: item.playerScore,
+		extraMetric: item.playerBuildings,
+		detail: `${item.playerScore} : ${item.aiScore} · ${item.aiName} · ${item.rounds} 轮 · 建筑 ${item.playerBuildings} : ${item.aiBuildings}`,
+		hasReplay: Boolean(item.replayV2),
+		hasInspect: Boolean(item.log?.length),
+		inspectLabel: "旧记录",
+		onReplay: () => openReplay(item),
+		onInspect: () => openLog(item),
+		onDelete: () => onDelete(item),
+	})),
+);
+const archiveKpi4 = (items: ArchiveRow[]) =>
+	String(items.reduce((m, r) => Math.max(m, r.metric ?? 0), 0));
 
 /* ---------- 回放 ---------- */
 
@@ -153,104 +181,19 @@ const RESULT_META = {
 
 			<main class="flex-1">
 				<GameIntro v-show="!started" :game="mintworksGame" @start="start">
-					<div
-						class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
-						<div class="flex items-center justify-between gap-2">
-							<p
-								class="text-[calc(13.5px*var(--ui-small-fs))] text-white/35">
-								最近 {{ rows.length }} 局 · 按时间倒序
-							</p>
-							<button
-								v-if="rows.length"
-								type="button"
-								class="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/45 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-								@click="record.clear()">
-								清空记录
-							</button>
-						</div>
-
-						<ul
-							v-if="rows.length"
-							class="mt-2 flex max-h-[268px] flex-col gap-1 overflow-y-auto pr-1">
-							<li
-								v-for="item in rows"
-								:key="item.id"
-								class="flex items-center gap-1">
-								<button
-									type="button"
-									class="flex min-w-0 flex-1 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left text-[calc(14px*var(--ui-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-									:class="
-										item.log?.length
-											? 'cursor-pointer border-white/[0.07] bg-white/[0.02] hover:border-white/20 hover:bg-white/[0.05]'
-											: 'cursor-default border-white/[0.05] bg-white/[0.01]'
-									"
-									:disabled="!item.log?.length"
-									:title="
-										item.log?.length
-											? '查看旧版行动记录（只读）'
-											: '这一局没有旧版行动记录'
-									"
-									@click="openLog(item)">
-									<span
-										class="grid h-5 w-5 shrink-0 place-items-center rounded-md border text-[calc(13px*var(--ui-small-fs))] font-semibold"
-										:class="RESULT_META[item.result].className">
-										{{ RESULT_META[item.result].label }}
-									</span>
-									<span
-										class="shrink-0 text-white/35 tabular-nums">
-										{{ formatTime(item.time) }}
-									</span>
-									<span
-										class="shrink-0 text-white/60 tabular-nums">
-										{{ item.playerScore }}—{{ item.aiScore }}
-									</span>
-									<span
-										class="shrink-0 text-white/30 tabular-nums">
-										{{ item.rounds }} 轮
-									</span>
-									<span
-										class="ml-auto min-w-0 truncate text-[calc(13px*var(--ui-small-fs))] text-white/25">
-										{{ item.aiName }}
-									</span>
-									<span
-										v-if="item.log?.length"
-										class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/45">
-										旧记录
-									</span>
-								</button>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border px-2 py-1.5 text-[calc(13px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/40 focus-visible:outline-none"
-									:class="
-										item.replayV2
-											? 'cursor-pointer border-emerald-300/35 bg-emerald-300/[0.10] text-emerald-200/80 hover:bg-emerald-300/20'
-											: 'cursor-not-allowed border-white/10 bg-white/[0.02] text-white/25'
-									"
-									:disabled="!item.replayV2"
-									:title="
-										item.replayV2
-											? '逐步回放这一局'
-											: '这局没有留下回放'
-									"
-									@click="openReplay(item)">
-									回放
-								</button>
-								<button
-									type="button"
-									class="shrink-0 rounded-lg border border-white/10 px-2 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-bone/40 transition-colors hover:border-rose-400/40 hover:text-rose-200 focus-visible:ring-2 focus-visible:ring-brass-300/50 focus-visible:outline-none"
-									title="删除回放或这条记录"
-									@click="onDelete(item)">
-									删除
-								</button>
-							</li>
-						</ul>
-
-						<p
-							v-else
-							class="py-7 text-center text-[calc(14px*var(--ui-fs))] text-white/25">
-							还没有对局记录，打完一局会出现在这里。
-						</p>
-					</div>
+					<RecordArchive
+						:rows="archiveRows"
+						title="战绩档案"
+						note="按 AI 对手汇总薄荷工厂对局，支持回放与旧记录查看"
+						kpi4-label="最高得分"
+						:kpi4="archiveKpi4"
+						group-label="AI 对手"
+						hero-label="AI 对手"
+						opponent-label="比分"
+						metric-label="我方得分"
+						extra-label="建筑数"
+						show-clear
+						:on-clear="() => record.clear()" />
 				</GameIntro>
 
 				<section

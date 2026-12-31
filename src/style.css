@@ -610,3 +610,222 @@
     background: linear-gradient(180deg, #dcb56b, #a97c36);
     color: #17110a;
 }
+
+/* =========================================================================
+   BoardOL 风格牌桌视觉系统（暖金 / 深棕 / 骨白 / 拱廊背纹）
+   用于《20 强》等对局界面，沿用全站 --ui-fs 字号倍率
+   ========================================================================= */
+:root {
+    --bo-bg: #0b0907;
+    --bo-panel: #17120d;
+    --bo-panel-hi: #201911;
+    --bo-line: rgb(232 178 82 / 0.16);
+    --bo-line-strong: rgb(232 178 82 / 0.36);
+    --bo-gold: #e8a83c;
+    --bo-gold-hi: #f5c96a;
+    --bo-bone: #f2ead9;
+    --bo-muted: rgb(242 234 217 / 0.48);
+}
+
+.bo-table {
+    position: relative;
+    background:
+        radial-gradient(90% 55% at 50% -10%, rgb(232 168 60 / 0.09), transparent 70%),
+        radial-gradient(70% 45% at 50% 110%, rgb(232 168 60 / 0.045), transparent 70%),
+        var(--bo-bg);
+}
+
+.bo-table::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='180' viewBox='0 0 132 180'%3E%3Cpath d='M16 180 V62 A50 50 0 0 1 116 62 V180' fill='none' stroke='%23e8a83c' stroke-opacity='0.085' stroke-width='1'/%3E%3C/svg%3E");
+    background-size: 132px 180px;
+    background-position: center top;
+    mask-image: linear-gradient(180deg, #000 0%, transparent 82%);
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 82%);
+}
+
+.bo-panel {
+    border: 1px solid var(--bo-line);
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgb(36 28 19 / 0.92), rgb(20 16 12 / 0.96));
+    box-shadow:
+        inset 0 1px 0 rgb(255 232 180 / 0.06),
+        0 18px 40px -30px rgb(0 0 0 / 0.9);
+}
+
+.bo-panel-head {
+    border-bottom: 1px solid var(--bo-line);
+    padding-bottom: 0.5rem;
+    color: var(--bo-gold-hi);
+    font-size: calc(14px * var(--ui-fs));
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.bo-eyebrow {
+    color: var(--bo-gold);
+    font-size: calc(11px * var(--ui-small-fs));
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+}
+
+.bo-btn-primary {
+    border: 1px solid rgb(255 226 145 / 0.55);
+    border-radius: 8px;
+    background: linear-gradient(180deg, #f3c260, #d9952c);
+    color: #1c1307;
+    font-weight: 700;
+    box-shadow:
+        0 10px 28px -12px rgb(232 168 60 / 0.6),
+        inset 0 1px 0 rgb(255 255 255 / 0.35);
+    transition: filter 160ms ease, transform 160ms ease;
+}
+.bo-btn-primary:not(:disabled):hover {
+    filter: brightness(1.08);
+}
+.bo-btn-primary:not(:disabled):active {
+    transform: scale(0.98);
+}
+.bo-btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.bo-btn-secondary {
+    border: 1px solid var(--bo-line-strong);
+    border-radius: 8px;
+    background: rgb(232 168 60 / 0.08);
+    color: var(--bo-gold-hi);
+    font-weight: 600;
+    transition: background-color 160ms ease, border-color 160ms ease;
+}
+.bo-btn-secondary:not(:disabled):hover {
+    background: rgb(232 168 60 / 0.16);
+    border-color: rgb(232 178 82 / 0.6);
+}
+.bo-btn-secondary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.bo-die {
+    box-shadow:
+        inset 0 1px 1px rgb(255 255 255 / 0.25),
+        0 2px 6px -2px rgb(0 0 0 / 0.55);
+    transition: transform 140ms ease, filter 140ms ease;
+}
+.bo-die:not(:disabled):hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+}
+
+/* BoardOL 风格决策弹窗 */
+.bo-prompt {
+    border: 1px solid rgb(232 178 82 / 0.28);
+    border-top: 2px solid var(--bo-gold);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #231c15, #17120d 75%);
+    padding: 1.15rem 1.35rem 1.25rem;
+    box-shadow: 0 40px 100px -28px rgb(0 0 0 / 0.95);
+}
+.bo-prompt-eyebrow {
+    color: var(--bo-gold);
+    font-size: calc(11px * var(--ui-small-fs));
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+.bo-prompt-title {
+    margin-top: 0.35rem;
+    color: var(--bo-bone);
+    font-family: var(--font-serif);
+    font-size: calc(18px * var(--ui-fs));
+    font-weight: 700;
+}
+.bo-prompt-count {
+    color: var(--bo-gold);
+    font-family: var(--font-display);
+    font-size: calc(14px * var(--ui-fs));
+    font-weight: 500;
+}
+.bo-prompt-sub {
+    margin-top: 0.35rem;
+    color: var(--bo-muted);
+    font-size: calc(13.5px * var(--ui-small-fs));
+}
+.bo-prompt-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+.bo-prompt-options-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.bo-prompt-opt {
+    display: flex;
+    min-height: 3.1rem;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.15rem;
+    border: 1px solid rgb(242 234 217 / 0.18);
+    border-radius: 7px;
+    background: rgb(12 10 8 / 0.55);
+    padding: 0.55rem 0.75rem;
+    text-align: left;
+    transition: border-color 150ms ease, background-color 150ms ease;
+}
+.bo-prompt-opt:not(:disabled):hover,
+.bo-prompt-opt.is-selected {
+    border-color: var(--bo-gold);
+    background: rgb(232 168 60 / 0.11);
+}
+.bo-prompt-opt:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+.bo-prompt-opt-label {
+    color: var(--bo-bone);
+    font-size: calc(14.5px * var(--ui-fs));
+    font-weight: 600;
+}
+.bo-prompt-opt-sub {
+    color: var(--bo-muted);
+    font-size: calc(12px * var(--ui-small-fs));
+}
+.bo-prompt-dice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin-top: 1rem;
+}
+.bo-prompt-die {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    border: 1px solid rgb(242 234 217 / 0.18);
+    border-radius: 8px;
+    background: rgb(12 10 8 / 0.55);
+    padding: 0.45rem;
+    color: var(--bo-muted);
+    font-size: calc(12px * var(--ui-small-fs));
+}
+.bo-prompt-die:not(:disabled):hover,
+.bo-prompt-die.is-selected {
+    border-color: var(--bo-gold);
+    background: rgb(232 168 60 / 0.11);
+    color: var(--bo-bone);
+}
+.bo-prompt-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.15rem;
+}
+.bo-prompt-actions .bo-btn-primary {
+    padding: 0.55rem 1.35rem;
+    font-size: calc(14.5px * var(--ui-fs));
+}

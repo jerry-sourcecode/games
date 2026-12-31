@@ -53,6 +53,15 @@ watch(
 );
 
 const props = defineProps<{ replayMode?: boolean }>();
+
+/** 维拉戈「矢志不渝」弹窗当前点选项 */
+const vigaroPick = ref<string | null>(null);
+watch(
+	() => [game.vigaroSetup?.attrLeft, game.vigaroSetup?.diceLeft, game.vigaroSetup?.mode],
+	() => {
+		vigaroPick.value = null;
+	},
+);
 const replayMode = computed(() => Boolean(props.replayMode));
 const started = ref(false);
 
@@ -337,7 +346,7 @@ function useItem(uid: string) {
 
 <template>
 	<div
-		class="bg-[#05070c] text-white"
+		class="bo-table text-[#f2ead9]"
 		:class="[
 			started ? 'lg:h-full lg:overflow-hidden' : '',
 			replayMode ? 'replay-lock select-none' : '',
@@ -348,8 +357,10 @@ function useItem(uid: string) {
 			<!-- 开局设置 -->
 			<section
 				v-if="!started"
-				class="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-				<h1 class="text-[calc(23px*var(--ui-fs))] font-semibold">
+				class="bo-panel p-5">
+				<p class="bo-eyebrow">HOPLOMACHUS · VICTORUM</p>
+				<h1
+					class="mt-1 font-serif text-[calc(26px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
 					崇高胜利 · 开局设置
 				</h1>
 				<p class="mt-1 text-[calc(14px*var(--ui-fs))] text-white/40">
@@ -518,7 +529,7 @@ function useItem(uid: string) {
 
 				<div
 					v-if="game.savedInfo"
-					class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-sky-400/30 bg-sky-400/[0.07] px-3 py-2">
+					class="mt-4 flex flex-wrap items-center gap-3 bo-panel px-3 py-2">
 					<div>
 						<p
 							class="text-[calc(15px*var(--ui-fs))] font-medium text-sky-100">
@@ -550,7 +561,7 @@ function useItem(uid: string) {
 
 				<button
 					type="button"
-					class="mt-4 rounded-full bg-emerald-400 px-5 py-2 text-[calc(16px*var(--ui-fs))] font-semibold text-[#04120c] disabled:opacity-40"
+					class="bo-btn-primary mt-4 px-6 py-2 text-[calc(16px*var(--ui-fs))]"
 					:disabled="!pickHero"
 					@click="start">
 					开始游戏
@@ -631,7 +642,7 @@ function useItem(uid: string) {
 							<div class="mt-2 flex flex-col gap-1.5">
 								<button
 									type="button"
-									class="rounded-lg bg-sky-400 px-3 py-1.5 text-[calc(15px*var(--ui-fs))] font-semibold text-sky-950 disabled:opacity-35"
+									class="bo-btn-primary px-3 py-1.5 text-[calc(15px*var(--ui-fs))]"
 									:disabled="
 										game.phase !== 'strategy' ||
 										game.throwsLeft <= 0 ||
@@ -643,7 +654,7 @@ function useItem(uid: string) {
 								</button>
 								<button
 									type="button"
-									class="rounded-lg border border-amber-300/40 px-3 py-1.5 text-[calc(15px*var(--ui-fs))] text-amber-100 disabled:opacity-35"
+									class="bo-btn-secondary px-3 py-1.5 text-[calc(15px*var(--ui-fs))]"
 									:disabled="game.phase !== 'strategy'"
 									@click="game.toSettlement()">
 									进入结算阶段
@@ -653,7 +664,7 @@ function useItem(uid: string) {
 
 						<!-- 训练场 -->
 						<div
-							class="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+							class="bo-panel p-3">
 							<p
 								class="tracking-wide text-white/45 text-[calc(14px*var(--ui-fs))]">
 								训练场 · {{ game.training.length }} 颗
@@ -662,14 +673,16 @@ function useItem(uid: string) {
 								<span
 									v-for="die in game.training"
 									:key="die.id"
-									class="grid h-6 w-6 place-items-center rounded border text-[calc(13px*var(--ui-small-fs))] font-bold"
+									class="bo-die grid h-7 w-7 place-items-center overflow-hidden rounded border"
 									:class="DIE_META[die.color].border"
 									:style="{
 										backgroundColor: DIE_META[die.color].bg,
-										color: DIE_META[die.color].fg,
 									}"
-									:title="`${COLOR_CN[die.color]}骰`">
-									{{ DIE_META[die.color].hits }}
+									:title="`${COLOR_CN[die.color]}骰 · 普通命中（${DIE_META[die.color].hits} 个命中面）`">
+									<img
+										:src="dieFaceImage(die.color, 'hit')"
+										alt=""
+										class="h-7 w-7 object-cover" />
 								</span>
 								<span
 									v-if="!game.training.length"
@@ -700,7 +713,7 @@ function useItem(uid: string) {
 						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<!-- 阶段提示 -->
 						<div
-							class="rounded-xl border border-sky-400/30 bg-sky-400/[0.07] p-2.5">
+							class="bo-panel p-2.5">
 							<p
 								class="text-[calc(15px*var(--ui-fs))] font-medium">
 								{{ phaseText }}
@@ -820,7 +833,7 @@ function useItem(uid: string) {
 										game.settleStep === 4
 									"
 									type="button"
-									class="rounded bg-emerald-400 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+									class="bo-btn-primary px-3 py-1 text-[calc(14.5px*var(--ui-fs))]"
 									@click="game.settleNext()">
 									结束恢复阶段
 								</button>
@@ -830,7 +843,7 @@ function useItem(uid: string) {
 										game.settleStep === 3
 									"
 									type="button"
-									class="rounded bg-emerald-400 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] font-semibold text-[#04120c]"
+									class="bo-btn-primary px-3 py-1 text-[calc(14.5px*var(--ui-fs))]"
 									@click="game.settleNext()">
 									完成消耗环节
 								</button>
@@ -887,7 +900,7 @@ function useItem(uid: string) {
 						<!-- 反应式物品 / 战术：条件满足时询问 -->
 						<div
 							v-if="game.reactionOffer"
-							class="rounded-xl border border-emerald-400/50 bg-emerald-400/[0.10] p-2.5">
+							class="bo-panel p-2.5">
 							<p
 								class="text-[calc(14.5px*var(--ui-fs))] text-emerald-100/90">
 								{{ game.reactionOffer.title }}
@@ -895,7 +908,7 @@ function useItem(uid: string) {
 							<div class="mt-1 flex flex-wrap gap-1.5">
 								<button
 									type="button"
-									class="rounded bg-emerald-400 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] font-semibold text-[#04120c]"
+									class="bo-btn-primary px-2.5 py-0.5 text-[calc(14px*var(--ui-fs))]"
 									@click="game.acceptReaction()">
 									使用
 								</button>
@@ -1026,15 +1039,16 @@ function useItem(uid: string) {
 									v-for="color in game.spectateRollColors"
 									:key="color"
 									type="button"
-									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-small-fs))] font-bold disabled:opacity-40"
+									class="bo-die grid h-7 w-7 place-items-center overflow-hidden rounded border disabled:opacity-40"
 									:class="DIE_META[color].border"
-									:style="{
-										backgroundColor: DIE_META[color].bg,
-										color: DIE_META[color].fg,
-									}"
+									:style="{ backgroundColor: DIE_META[color].bg }"
+									:title="`${COLOR_CN[color]}骰 · ${DIE_META[color].hits} 个命中面`"
 									:disabled="game.spectateRolling"
 									@click="game.spectateRoll(color)">
-									{{ DIE_META[color].hits }}
+									<img
+										:src="dieFaceImage(color, 'hit')"
+										alt=""
+										class="h-7 w-7 object-cover" />
 								</button>
 							</div>
 						</div>
@@ -1079,14 +1093,14 @@ function useItem(uid: string) {
 						<!-- 观战后的二选一 -->
 						<div
 							v-if="game.spectateReward"
-							class="flex flex-wrap items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-400/[0.08] p-2.5">
+							class="flex flex-wrap items-center gap-1.5 bo-panel p-2.5">
 							<span
 								class="text-[calc(14.5px*var(--ui-fs))] text-emerald-100/85">
 								观战补给（二选一）
 							</span>
 							<button
 								type="button"
-								class="rounded bg-emerald-400 px-2 py-0.5 text-[calc(14px*var(--ui-fs))] font-semibold text-[#04120c]"
+								class="bo-btn-primary px-2.5 py-0.5 text-[calc(14px*var(--ui-fs))]"
 								@click="game.takeSpectateReward('recover')">
 								恢复 1 颗骰子
 							</button>
@@ -1106,7 +1120,7 @@ function useItem(uid: string) {
 
 						<!-- 火山营地 -->
 						<div
-							class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+							class="bo-panel p-2.5">
 							<button
 								type="button"
 								class="flex w-full items-center justify-between text-[calc(14px*var(--ui-fs))] text-white/45"
@@ -1364,7 +1378,7 @@ function useItem(uid: string) {
 							v-if="
 								game.phase === 'settle' && game.settleStep === 4
 							"
-							class="rounded-xl border border-emerald-400/30 bg-emerald-400/[0.07] p-2.5">
+							class="bo-panel p-2.5">
 							<p
 								class="text-[calc(14px*var(--ui-fs))] text-emerald-100/80">
 								恢复：还可恢复
@@ -1376,14 +1390,17 @@ function useItem(uid: string) {
 									v-for="die in game.spent"
 									:key="die.id"
 									type="button"
-									class="grid h-7 w-7 place-items-center rounded border text-[calc(12.5px*var(--ui-small-fs))] font-bold"
+									class="bo-die grid h-7 w-7 place-items-center overflow-hidden rounded border"
 									:class="DIE_META[die.color].border"
 									:style="{
 										backgroundColor: DIE_META[die.color].bg,
-										color: DIE_META[die.color].fg,
 									}"
+									:title="`${COLOR_CN[die.color]}骰 · ${DIE_META[die.color].hits} 个命中面`"
 									@click="game.recoverPick(die.id)">
-									{{ DIE_META[die.color].hits }}
+									<img
+										:src="dieFaceImage(die.color, 'hit')"
+										alt=""
+										class="h-7 w-7 object-cover" />
 								</button>
 								<span
 									v-if="!game.spent.length"
@@ -1400,7 +1417,7 @@ function useItem(uid: string) {
 								game.markMoveItem ||
 								game.extraMove
 							"
-							class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+							class="bo-panel p-2.5">
 							<template v-if="game.campPick">
 								<p
 									class="text-[calc(13.5px*var(--ui-small-fs))] text-white/55">
@@ -1508,7 +1525,7 @@ function useItem(uid: string) {
 							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<!-- 库存 -->
 							<div
-								class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+								class="bo-panel p-2.5">
 								<p
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 									库存 {{ game.inventory.length }}/{{
@@ -1609,7 +1626,7 @@ function useItem(uid: string) {
 							<!-- 战术区 -->
 							<div
 								v-if="game.tacticArea.length"
-								class="rounded-xl border border-emerald-400/25 bg-emerald-400/[0.06] p-2.5">
+								class="bo-panel p-2.5">
 								<p
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-emerald-200/70">
 									战术区 · {{ game.tacticArea.length }} 张
@@ -1633,7 +1650,7 @@ function useItem(uid: string) {
 
 							<!-- 消耗区 -->
 							<div
-								class="rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+								class="bo-panel p-2.5">
 								<p
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 									消耗区 · {{ game.spent.length }} 颗
@@ -1642,13 +1659,16 @@ function useItem(uid: string) {
 									<span
 										v-for="die in game.spent"
 										:key="die.id"
-										class="grid h-5 w-5 place-items-center rounded text-[calc(11px*var(--ui-small-fs))] font-bold"
+										class="bo-die grid h-6 w-6 place-items-center overflow-hidden rounded"
 										:style="{
 											backgroundColor:
 												DIE_META[die.color].bg,
-											color: DIE_META[die.color].fg,
-										}">
-										{{ DIE_META[die.color].hits }}
+										}"
+										:title="`${COLOR_CN[die.color]}骰 · ${DIE_META[die.color].hits} 个命中面`">
+										<img
+											:src="dieFaceImage(die.color, 'hit')"
+											alt=""
+											class="h-6 w-6 object-cover" />
 									</span>
 								</div>
 							</div>
@@ -1780,5 +1800,180 @@ function useItem(uid: string) {
 				</button>
 			</div>
 		</Transition>
+
+		<!-- 维拉戈「矢志不渝」：属性 +3 与招募/加强 2 颗骰子，全部由玩家点选 -->
+		<div
+			v-if="game.vigaroSetup"
+			class="fixed inset-0 z-[70] grid place-items-center bg-black/75 px-4 backdrop-blur-[3px]">
+			<div class="bo-prompt w-[min(94vw,600px)]">
+				<p class="bo-prompt-eyebrow">需要决策</p>
+				<template v-if="game.vigaroSetup.attrLeft > 0">
+					<h2 class="bo-prompt-title">
+						维拉戈「矢志不渝」属性提升
+						<span class="bo-prompt-count"
+							>({{ 4 - game.vigaroSetup.attrLeft }}/3)</span
+						>
+					</h2>
+					<p class="bo-prompt-sub">游戏开始时将属性值总共 +3。</p>
+					<div class="bo-prompt-options bo-prompt-options-3">
+						<button
+							v-for="opt in game.vigaroAttrOptions()"
+							:key="opt.key"
+							type="button"
+							class="bo-prompt-opt"
+							:class="{ 'is-selected': vigaroPick === opt.key }"
+							:disabled="opt.disabled || replayMode"
+							@click="vigaroPick = opt.key">
+							<span class="bo-prompt-opt-label">{{
+								opt.label
+							}}</span>
+							<span class="bo-prompt-opt-sub"
+								>当前 {{ opt.value }}/{{ opt.cap }}</span
+							>
+						</button>
+					</div>
+					<div class="bo-prompt-actions">
+						<button
+							type="button"
+							class="bo-btn-primary"
+							:disabled="!vigaroPick || replayMode"
+							@click="
+								vigaroPick &&
+									game.chooseVigaroAttr(
+										vigaroPick as 'hp' | 'strategy' | 'recover',
+									)
+							">
+							提升此属性
+						</button>
+					</div>
+				</template>
+
+				<template v-else-if="!game.vigaroSetup.mode">
+					<h2 class="bo-prompt-title">
+						维拉戈「矢志不渝」骰子强化
+						<span class="bo-prompt-count"
+							>({{ 3 - game.vigaroSetup.diceLeft }}/2)</span
+						>
+					</h2>
+					<p class="bo-prompt-sub">
+						选择招募 1 颗骰子或加强 1 颗骰子。
+					</p>
+					<div class="bo-prompt-options">
+						<button
+							type="button"
+							class="bo-prompt-opt"
+							:class="{ 'is-selected': vigaroPick === 'recruit' }"
+							:disabled="
+								!game.vigaroRecruitOptions().length || replayMode
+							"
+							@click="vigaroPick = 'recruit'">
+							<span class="bo-prompt-opt-label"
+								>招募 1 颗最弱骰子</span
+							>
+							<span class="bo-prompt-opt-sub"
+								>从训练场移至骰池</span
+							>
+						</button>
+						<button
+							type="button"
+							class="bo-prompt-opt"
+							:class="{ 'is-selected': vigaroPick === 'upgrade' }"
+							:disabled="
+								!game.vigaroUpgradeOptions().length || replayMode
+							"
+							@click="vigaroPick = 'upgrade'">
+							<span class="bo-prompt-opt-label"
+								>加强 1 颗骰子</span
+							>
+							<span class="bo-prompt-opt-sub"
+								>升一级换取训练场更强骰子</span
+							>
+						</button>
+					</div>
+					<div class="bo-prompt-actions">
+						<button
+							type="button"
+							class="bo-btn-primary"
+							:disabled="!vigaroPick || replayMode"
+							@click="
+								vigaroPick &&
+									game.chooseVigaroDiceMode(
+										vigaroPick as 'recruit' | 'upgrade',
+									)
+							">
+							执行操作
+						</button>
+					</div>
+				</template>
+
+				<template v-else-if="game.vigaroSetup.mode === 'upgrade'">
+					<h2 class="bo-prompt-title">加强 1 颗骰子</h2>
+					<p class="bo-prompt-sub">
+						选择 1 颗骰子升级（与训练场高一级骰子交换）。
+					</p>
+					<div class="bo-prompt-dice">
+						<button
+							v-for="die in game.vigaroUpgradeOptions()"
+							:key="die.id"
+							type="button"
+							class="bo-prompt-die"
+							:class="{ 'is-selected': vigaroPick === die.id }"
+							:disabled="replayMode"
+							@click="vigaroPick = die.id">
+							<img
+								:src="dieFaceImage(die.color, 'hit')"
+								alt=""
+								class="h-10 w-10" />
+							<span>{{ COLOR_CN[die.color] }}色</span>
+						</button>
+					</div>
+					<div class="bo-prompt-actions">
+						<button
+							type="button"
+							class="bo-btn-primary"
+							:disabled="!vigaroPick || replayMode"
+							@click="
+								vigaroPick && game.chooseVigaroUpgrade(vigaroPick)
+							">
+							加强所选
+						</button>
+					</div>
+				</template>
+
+				<template v-else>
+					<h2 class="bo-prompt-title">招募 1 颗骰子</h2>
+					<p class="bo-prompt-sub">
+						从训练场招募最弱的骰子加入骰池。
+					</p>
+					<div class="bo-prompt-dice">
+						<button
+							v-for="die in game.vigaroRecruitOptions()"
+							:key="die.id"
+							type="button"
+							class="bo-prompt-die"
+							:class="{ 'is-selected': vigaroPick === die.id }"
+							:disabled="replayMode"
+							@click="vigaroPick = die.id">
+							<img
+								:src="dieFaceImage(die.color, 'hit')"
+								alt=""
+								class="h-10 w-10" />
+							<span>{{ COLOR_CN[die.color] }}色</span>
+						</button>
+					</div>
+					<div class="bo-prompt-actions">
+						<button
+							type="button"
+							class="bo-btn-primary"
+							:disabled="!vigaroPick || replayMode"
+							@click="
+								vigaroPick && game.chooseVigaroRecruit(vigaroPick)
+							">
+							招募此骰
+						</button>
+					</div>
+				</template>
+			</div>
+		</div>
 	</div>
 </template>

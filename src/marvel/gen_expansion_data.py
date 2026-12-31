@@ -401,7 +401,7 @@ def build_cards(raw_cards: list[dict], csv_rows: dict[str, dict], base_ids: set[
 
 
 # 阶段 2 第一批已接入引擎的英雄包（其余保持 playable=false，仅入库）
-PLAYABLE_HERO_PACKS = {"captain_america", "ms_marvel", "hawkeye"}
+PLAYABLE_HERO_PACKS = {"captain_america", "ms_marvel", "hawkeye", "thor", "hulk", "quicksilver", "black_widow", "gamora", "scarlet_witch"}
 
 
 def build_hero_packs(cards: list[dict]):
