@@ -45,6 +45,8 @@ import {
 	MODULAR_SETS,
 	VILLAIN_SETUPS,
 } from "./data/cards";
+import { EXPANSION_GROUPS } from "./data/expansions";
+import { PLAYABLE_SCENARIOS } from "./data/scenarios";
 import { STATUS_LABEL } from "./game/engine";
 import { REACTIVE_EVENTS, STATUS_CARD_ID } from "./game/effects";
 import { cardOf, genToken, useMarvelGame } from "./game/store";
@@ -131,7 +133,7 @@ const HERO_ACCENT: Record<string, string> = {
 	"black-panther": "#a78bfa",
 	"she-hulk": "#34d399",
 	"captain-america": "#3b82f6",
-	"hawkeye": "#f97316",
+	hawkeye: "#f97316",
 	"ms-marvel": "#ec4899",
 	"black-widow": "#dc2626",
 	gam: "#16a34a",
@@ -175,6 +177,18 @@ const VILLAIN_INFO: Record<string, { level: string; badge: string }> = {
 		level: "困难",
 		badge: "border-fuchsia-300/40 bg-fuchsia-300/10 text-fuchsia-200",
 	},
+	kang: {
+		level: "困难",
+		badge: "border-rose-300/40 bg-rose-300/10 text-rose-200",
+	},
+	"mutagen-formula": {
+		level: "进阶",
+		badge: "border-orange-300/40 bg-orange-300/10 text-orange-200",
+	},
+	wrecker: {
+		level: "进阶",
+		badge: "border-amber-300/40 bg-amber-300/10 text-amber-200",
+	},
 };
 
 const MODULAR_NAME: Record<string, string> = Object.fromEntries(
@@ -202,14 +216,75 @@ const villains = VILLAIN_SETUPS.map((setup) => {
 	return {
 		setup: {
 			...setup,
-			name: card?.set === "risky-business" ? "绿魔（诺曼·奥斯本）" : setup.name,
+			name:
+				card?.set === "risky-business"
+					? "绿魔（诺曼·奥斯本）"
+					: setup.name,
 		},
+		scenarioId:
+			PLAYABLE_SCENARIOS.find((s) => s.villainId === setup.villainId)
+				?.id ?? "",
 		card,
 		info,
 		modularName: MODULAR_NAME[modular] ?? modular,
 		stages: setup.mainSchemes.map((id) => cardOf(id)?.name ?? id),
 	};
 });
+
+/* ---- 按官方扩展分组展示 ---- */
+
+const expansionPick = ref("all");
+
+const expansionTabs = computed(() =>
+	EXPANSION_GROUPS.map((e) => ({
+		id: e.id,
+		code: e.code,
+		name: e.name,
+		heroCount: heroes.filter((h) => e.heroes.includes(h.setup.heroId))
+			.length,
+		scenarioCount: villains.filter((v) =>
+			e.scenarios.includes(v.scenarioId),
+		).length,
+		modularCount: MODULAR_SETS.filter((m) => e.modulars.includes(m.id))
+			.length,
+	})).filter((e) => e.heroCount + e.scenarioCount + e.modularCount > 0),
+);
+
+const heroGroups = computed(() =>
+	EXPANSION_GROUPS.map((e) => ({
+		expansion: e,
+		items: heroes.filter((h) => e.heroes.includes(h.setup.heroId)),
+	})).filter(
+		(g) =>
+			g.items.length > 0 &&
+			(expansionPick.value === "all" ||
+				g.expansion.id === expansionPick.value),
+	),
+);
+
+const villainGroups = computed(() =>
+	EXPANSION_GROUPS.map((e) => ({
+		expansion: e,
+		items: villains.filter((v) => e.scenarios.includes(v.scenarioId)),
+	})).filter(
+		(g) =>
+			g.items.length > 0 &&
+			(expansionPick.value === "all" ||
+				g.expansion.id === expansionPick.value),
+	),
+);
+
+const modularGroups = computed(() =>
+	EXPANSION_GROUPS.map((e) => ({
+		expansion: e,
+		items: MODULAR_SETS.filter((m) => e.modulars.includes(m.id)),
+	})).filter(
+		(g) =>
+			g.items.length > 0 &&
+			(expansionPick.value === "all" ||
+				g.expansion.id === expansionPick.value),
+	),
+);
 
 const heroPick = ref(HERO_SETUPS[0]?.heroId ?? "");
 const villainPick = ref(VILLAIN_SETUPS[0]?.villainId ?? "");
@@ -974,9 +1049,7 @@ watch(
 			return;
 		}
 		openPay({
-			action:
-				req.action ??
-				`紧急联络：支付【${req.name}】的印刷费用`,
+			action: req.action ?? `紧急联络：支付【${req.name}】的印刷费用`,
 			type: "revive",
 			cost: req.cost,
 			need: req.cost,
@@ -1136,7 +1209,10 @@ function onResize() {
 function onReplayClickCapture(event: MouseEvent) {
 	if (!game.replayMode) return;
 	const target = event.target as HTMLElement | null;
-	if (target?.closest?.(".replay-allow, .cursor-zoom-in, [data-zoom-overlay]")) return;
+	if (
+		target?.closest?.(".replay-allow, .cursor-zoom-in, [data-zoom-overlay]")
+	)
+		return;
 	event.preventDefault();
 	event.stopPropagation();
 }
@@ -1176,6 +1252,79 @@ onBeforeUnmount(() => {
 				</h1>
 			</div>
 
+			<!-- 按官方扩展分类筛选 -->
+			<div class="mb-4">
+				<div
+					class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+					<p
+						class="text-[calc(13px*var(--ui-small-fs))] text-bone/45">
+						按扩展分类
+					</p>
+					<p
+						class="text-[calc(13px*var(--ui-small-fs))] text-bone/30">
+						点击扩展可只看该扩展的英雄与剧本
+					</p>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button
+						type="button"
+						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition"
+						:class="
+							expansionPick === 'all'
+								? 'border-brass-300/60 bg-brass-300/[0.1]'
+								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+						"
+						@click="expansionPick = 'all'">
+						<span
+							class="text-[calc(14px*var(--ui-fs))] font-semibold"
+							:class="
+								expansionPick === 'all'
+									? 'text-brass-100'
+									: 'text-bone/75'
+							">
+							全部
+						</span>
+						<span
+							class="ml-2 text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
+							{{ heroes.length }} 英雄 ·
+							{{ villains.length }} 剧本
+						</span>
+					</button>
+					<button
+						v-for="e in expansionTabs"
+						:key="e.id"
+						type="button"
+						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition"
+						:class="
+							expansionPick === e.id
+								? 'border-brass-300/60 bg-brass-300/[0.1]'
+								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+						"
+						@click="
+							expansionPick =
+								expansionPick === e.id ? 'all' : e.id
+						">
+						<span
+							class="mr-1.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-300/80">
+							{{ e.code }}
+						</span>
+						<span
+							class="text-[calc(14px*var(--ui-fs))] font-medium"
+							:class="
+								expansionPick === e.id
+									? 'text-brass-100'
+									: 'text-bone/75'
+							">
+							{{ e.name }}
+						</span>
+						<span
+							class="ml-2 text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
+							{{ e.heroCount }} 英雄 · {{ e.scenarioCount }} 剧本
+						</span>
+					</button>
+				</div>
+			</div>
+
 			<div
 				v-if="game.hasSave()"
 				class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300/25 bg-emerald-400/[0.06] px-4 py-3">
@@ -1199,132 +1348,184 @@ onBeforeUnmount(() => {
 				</button>
 			</div>
 
-			<!-- 英雄 -->
+			<!-- 英雄（按扩展分组） -->
 			<div>
-				<div class="mb-2 flex items-baseline justify-between">
+				<div class="mb-3 flex items-baseline justify-between">
 					<h2
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						英雄
 						<span
 							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
-							>{{ heroes.length }} 位可选</span
+							>{{
+								heroGroups.reduce(
+									(n, g) => n + g.items.length,
+									0,
+								)
+							}}
+							位可选</span
 						>
 					</h2>
 				</div>
 				<div
-					class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+					v-for="g in heroGroups"
+					:key="g.expansion.id"
+					class="mb-5 last:mb-0">
+					<div class="mb-2 flex flex-wrap items-center gap-2">
+						<span
+							class="rounded-md border border-brass-300/35 bg-brass-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-200">
+							{{ g.expansion.code }}
+						</span>
+						<span
+							class="text-[calc(14px*var(--ui-fs))] font-semibold text-bone/85">
+							{{ g.expansion.name }}
+						</span>
+						<span
+							class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
+							{{ g.expansion.kind }} · {{ g.items.length }} 位
+						</span>
+					</div>
 					<div
-						v-for="h in heroes"
-						:key="h.setup.heroId"
-						role="button"
-						tabindex="0"
-						class="group relative flex cursor-pointer flex-col rounded-2xl border p-2.5 text-left transition duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
-						:class="
-							heroPick === h.setup.heroId
-								? 'border-brass-300/70 bg-brass-300/[0.07]'
-								: 'border-white/10 bg-white/[0.02] hover:-translate-y-1 hover:border-white/25'
-						"
-						:style="
-							heroPick === h.setup.heroId
-								? { boxShadow: `0 22px 54px -28px ${h.accent}` }
-								: undefined
-						"
-						@click="heroPick = h.setup.heroId"
-						@keydown.enter.prevent="heroPick = h.setup.heroId"
-						@keydown.space.prevent="heroPick = h.setup.heroId">
+						class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
 						<div
-							class="relative overflow-hidden rounded-xl border border-white/10"
-							@mouseenter="setHoverCard(h.setup.heroId)"
-							@mouseleave="clearHoverCard(h.setup.heroId)">
-							<img
-								:src="cardImage(h.setup.heroId)"
-								:alt="h.hero?.name"
-								class="aspect-[5/7] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-								loading="lazy" />
-							<span
-								v-if="h.hero?.official === false"
-								class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-medium text-amber-200">
-								民间
-							</span>
-							<span
-								v-if="heroPick === h.setup.heroId"
-								class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-200">
-								已选择
-							</span>
-							<MZoomBadge @zoom="openZoom(h.setup.heroId)" />
+							v-for="h in g.items"
+							:key="h.setup.heroId"
+							role="button"
+							tabindex="0"
+							class="group relative flex cursor-pointer flex-col rounded-2xl border p-2.5 text-left transition duration-200 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+							:class="
+								heroPick === h.setup.heroId
+									? 'border-brass-300/70 bg-brass-300/[0.07]'
+									: 'border-white/10 bg-white/[0.02] hover:-translate-y-1 hover:border-white/25'
+							"
+							:style="
+								heroPick === h.setup.heroId
+									? {
+											boxShadow: `0 22px 54px -28px ${h.accent}`,
+										}
+									: undefined
+							"
+							@click="heroPick = h.setup.heroId"
+							@keydown.enter.prevent="heroPick = h.setup.heroId"
+							@keydown.space.prevent="heroPick = h.setup.heroId">
+							<div
+								class="relative overflow-hidden rounded-xl border border-white/10"
+								@mouseenter="setHoverCard(h.setup.heroId)"
+								@mouseleave="clearHoverCard(h.setup.heroId)">
+								<img
+									:src="cardImage(h.setup.heroId)"
+									:alt="h.hero?.name"
+									class="aspect-[5/7] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+									loading="lazy" />
+								<span
+									v-if="h.hero?.official === false"
+									class="absolute top-2 left-2 rounded-full border border-amber-300/50 bg-ink-950/85 px-2 py-0.5 text-[calc(11px*var(--ui-small-fs))] font-medium text-amber-200">
+									民间
+								</span>
+								<span
+									v-if="heroPick === h.setup.heroId"
+									class="pointer-events-none absolute inset-x-0 bottom-2.5 mx-auto w-max rounded-full border border-brass-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-200">
+									已选择
+								</span>
+								<MZoomBadge @zoom="openZoom(h.setup.heroId)" />
+							</div>
 						</div>
 					</div>
 				</div>
 			</div>
 
-			<!-- 反派 -->
+			<!-- 反派（按扩展分组） -->
 			<div class="mt-5">
-				<div class="mb-2 flex items-baseline justify-between">
+				<div class="mb-3 flex items-baseline justify-between">
 					<h2
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
 						反派
 						<span
 							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
-							>{{ villains.length }} 位可选</span
+							>{{
+								villainGroups.reduce(
+									(n, g) => n + g.items.length,
+									0,
+								)
+							}}
+							个剧本可选</span
 						>
 					</h2>
-					<span class="text-[calc(13px*var(--ui-small-fs))] text-bone/30"
-						>含推荐模组组</span
-					>
 				</div>
-				<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-					<div
-						v-for="v in villains"
-						:key="v.setup.villainId"
-						role="button"
-						tabindex="0"
-						class="group relative flex cursor-pointer items-start gap-3 rounded-2xl border p-2.5 text-left transition duration-200 focus-visible:ring-2 focus-visible:ring-rose-300/60 focus-visible:outline-none"
-						:class="
-							villainPick === v.setup.villainId
-								? 'border-rose-300/55 bg-rose-400/[0.07]'
-								: 'border-white/10 bg-white/[0.02] hover:border-white/25'
-						"
-						@click="villainPick = v.setup.villainId"
-						@keydown.enter.prevent="villainPick = v.setup.villainId"
-						@keydown.space.prevent="
-							villainPick = v.setup.villainId
-						">
+				<div
+					v-for="g in villainGroups"
+					:key="g.expansion.id"
+					class="mb-5 last:mb-0">
+					<div class="mb-2 flex flex-wrap items-center gap-2">
+						<span
+							class="rounded-md border border-rose-300/35 bg-rose-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-rose-200">
+							{{ g.expansion.code }}
+						</span>
+						<span
+							class="text-[calc(14px*var(--ui-fs))] font-semibold text-bone/85">
+							{{ g.expansion.name }}
+						</span>
+						<span
+							class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
+							{{ g.expansion.kind }} · {{ g.items.length }} 个剧本
+						</span>
+					</div>
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 						<div
-							class="relative w-[104px] shrink-0 overflow-hidden rounded-xl border border-white/10 sm:w-[112px]"
-							@mouseenter="setHoverCard(v.setup.villainId)"
-							@mouseleave="clearHoverCard(v.setup.villainId)">
-							<img
-								:src="cardImage(v.setup.villainId)"
-								:alt="v.card?.name"
-								class="aspect-[5/7] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
-								loading="lazy" />
-							<span
-								v-if="villainPick === v.setup.villainId"
-								class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-rose-200">
-								已选择
-							</span>
-							<MZoomBadge @zoom="openZoom(v.setup.villainId)" />
-						</div>
-						<div class="min-w-0 flex-1 pt-0.5">
-							<span
-								class="inline-block rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4"
-								:class="v.info.badge">
-								{{ v.info.level }}
-							</span>
-							<p
-								class="mt-2.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
-								推荐模组：{{ v.modularName }}
-							</p>
-							<p
-								class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
-								主线阶段：{{ v.stages.join(" → ") }}
-							</p>
+							v-for="v in g.items"
+							:key="v.setup.villainId"
+							role="button"
+							tabindex="0"
+							class="group relative flex cursor-pointer items-start gap-3 rounded-2xl border p-2.5 text-left transition duration-200 focus-visible:ring-2 focus-visible:ring-rose-300/60 focus-visible:outline-none"
+							:class="
+								villainPick === v.setup.villainId
+									? 'border-rose-300/55 bg-rose-400/[0.07]'
+									: 'border-white/10 bg-white/[0.02] hover:border-white/25'
+							"
+							@click="villainPick = v.setup.villainId"
+							@keydown.enter.prevent="
+								villainPick = v.setup.villainId
+							"
+							@keydown.space.prevent="
+								villainPick = v.setup.villainId
+							">
+							<div
+								class="relative w-[104px] shrink-0 overflow-hidden rounded-xl border border-white/10 sm:w-[112px]"
+								@mouseenter="setHoverCard(v.setup.villainId)"
+								@mouseleave="clearHoverCard(v.setup.villainId)">
+								<img
+									:src="cardImage(v.setup.villainId)"
+									:alt="v.card?.name"
+									class="aspect-[5/7] w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+									loading="lazy" />
+								<span
+									v-if="villainPick === v.setup.villainId"
+									class="pointer-events-none absolute inset-x-0 bottom-2 mx-auto w-max rounded-full border border-rose-300/60 bg-ink-950/90 px-2.5 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-rose-200">
+									已选择
+								</span>
+								<MZoomBadge
+									@zoom="openZoom(v.setup.villainId)" />
+							</div>
+							<div class="min-w-0 flex-1 pt-0.5">
+								<span
+									class="inline-block rounded-full border px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] leading-4"
+									:class="v.info.badge">
+									{{ v.info.level }}
+								</span>
+								<p
+									class="mt-2.5 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
+									推荐模组：{{ v.modularName }}
+								</p>
+								<p
+									class="mt-1 text-[calc(12.5px*var(--ui-small-fs))] leading-5 text-bone/35">
+									主线阶段：{{ v.stages.join(" → ") }}
+								</p>
+							</div>
 						</div>
 					</div>
 				</div>
 			</div>
 
-			<!-- 模组遭遇组 / 专家模式 -->
+			<!-- 模组遭遇组（按扩展分组）/ 专家模式 -->
 			<div
 				class="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
 				<div
@@ -1334,33 +1535,58 @@ onBeforeUnmount(() => {
 						模组遭遇组
 						<span
 							class="ml-1 text-[calc(13px*var(--ui-small-fs))] font-normal text-bone/35"
-							>5 组可选</span
+							>{{
+								modularGroups.reduce(
+									(n, g) => n + g.items.length,
+									0,
+								)
+							}}
+							组可选</span
 						>
 					</h2>
 				</div>
-				<div class="mt-2.5 flex flex-wrap gap-2">
-					<button
-						v-for="m in MODULAR_SETS"
-						:key="m.id"
-						type="button"
-						class="cursor-pointer rounded-xl border px-3 py-2 text-left transition"
-						:class="
-							modularPick === m.id
-								? 'border-brass-300/60 bg-brass-300/[0.1]'
-								: 'border-white/10 bg-white/[0.03] hover:border-white/25'
-						"
-						:title="m.name"
-						@click="modularPick = m.id">
+				<div
+					v-for="g in modularGroups"
+					:key="g.expansion.id"
+					class="mt-3 first:mt-2.5">
+					<div class="mb-2 flex flex-wrap items-center gap-2">
 						<span
-							class="block text-[calc(14px*var(--ui-fs))] font-medium"
+							class="rounded-md border border-brass-300/35 bg-brass-300/10 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] font-medium text-brass-200">
+							{{ g.expansion.code }}
+						</span>
+						<span
+							class="text-[calc(13.5px*var(--ui-fs))] font-medium text-bone/75">
+							{{ g.expansion.name }}
+						</span>
+						<span
+							class="text-[calc(12.5px*var(--ui-small-fs))] text-bone/40">
+							{{ g.items.length }} 组
+						</span>
+					</div>
+					<div class="flex flex-wrap gap-2">
+						<button
+							v-for="m in g.items"
+							:key="m.id"
+							type="button"
+							class="cursor-pointer rounded-xl border px-3 py-2 text-left transition"
 							:class="
 								modularPick === m.id
-									? 'text-brass-100'
-									: 'text-bone/75'
-							">
-							{{ m.name }}
-						</span>
-					</button>
+									? 'border-brass-300/60 bg-brass-300/[0.1]'
+									: 'border-white/10 bg-white/[0.03] hover:border-white/25'
+							"
+							:title="m.name"
+							@click="modularPick = m.id">
+							<span
+								class="block text-[calc(14px*var(--ui-fs))] font-medium"
+								:class="
+									modularPick === m.id
+										? 'text-brass-100'
+										: 'text-bone/75'
+								">
+								{{ m.name }}
+							</span>
+						</button>
+					</div>
 				</div>
 				<div
 					class="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -1601,7 +1827,7 @@ onBeforeUnmount(() => {
 											canPick('villain')
 												? 'gold'
 												: showAttackTargets &&
-														canAttackVillain
+													  canAttackVillain
 													? 'red'
 													: 'none'
 										"
@@ -1820,8 +2046,8 @@ onBeforeUnmount(() => {
 									</div>
 									<div
 										v-if="
-											typeof game.scenarioState.testCounters ===
-											'number'
+											typeof game.scenarioState
+												.testCounters === 'number'
 										"
 										class="mt-1.5 flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
 										title="佐拉主线密谋测试指示物：反派环节步骤一后 +1；满 3 个时从遭遇牌库弃至爪牙并放置进场">
@@ -1830,7 +2056,9 @@ onBeforeUnmount(() => {
 										>
 										<span
 											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
-											{{ game.scenarioState.testCounters }}
+											{{
+												game.scenarioState.testCounters
+											}}
 										</span>
 									</div>
 								</div>
@@ -1848,7 +2076,8 @@ onBeforeUnmount(() => {
 											>环境</span
 										>
 									</div>
-									<div class="flex flex-wrap items-start gap-3">
+									<div
+										class="flex flex-wrap items-start gap-3">
 										<div
 											v-for="env in game.environments"
 											:key="env"
@@ -1862,13 +2091,16 @@ onBeforeUnmount(() => {
 									</div>
 									<div
 										v-if="
-											typeof game.scenarioState.notoriety ===
-											'number' &&
-											game.scenarioState.villainForm !== 'goblin'
+											typeof game.scenarioState
+												.notoriety === 'number' &&
+											game.scenarioState.villainForm !==
+												'goblin'
 										"
 										class="flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
 										title="犯罪集团的恶名指示物：归零时翻面为疯狂病态与绿魔">
-										<span class="text-bone/45">恶名指示物</span>
+										<span class="text-bone/45"
+											>恶名指示物</span
+										>
 										<span
 											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
 											{{ game.scenarioState.notoriety }}
@@ -1876,13 +2108,16 @@ onBeforeUnmount(() => {
 									</div>
 									<div
 										v-if="
-											typeof game.scenarioState.madness ===
-											'number' &&
-											game.scenarioState.villainForm === 'goblin'
+											typeof game.scenarioState
+												.madness === 'number' &&
+											game.scenarioState.villainForm ===
+												'goblin'
 										"
 										class="flex items-center justify-between text-[calc(12.5px*var(--ui-small-fs))]"
 										title="疯狂病态的疯狂指示物：归零时翻面为犯罪集团与诺曼·奥斯本">
-										<span class="text-bone/45">疯狂指示物</span>
+										<span class="text-bone/45"
+											>疯狂指示物</span
+										>
 										<span
 											class="rounded-full border border-amber-300/40 bg-amber-300/10 px-2 py-0.5 text-amber-200">
 											{{ game.scenarioState.madness }}
@@ -1982,9 +2217,7 @@ onBeforeUnmount(() => {
 												v-if="canPick(s.uid)"
 												type="button"
 												class="target-btn target-btn-gold target-btn-sm"
-												@click.stop="
-													choosePick(s.uid)
-												">
+												@click.stop="choosePick(s.uid)">
 												{{ pickLabel }}
 											</button>
 											<button
@@ -2096,7 +2329,11 @@ onBeforeUnmount(() => {
 						class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3">
 						<MPlayerZone
 							:picked="picked"
-							:pick-keys="boardPick ? boardPick.options.map((o) => o.key) : []"
+							:pick-keys="
+								boardPick
+									? boardPick.options.map((o) => o.key)
+									: []
+							"
 							:pick-label="pickLabel"
 							:multi-picks="game.pendingPicks"
 							@select-hero="selectHero"
@@ -2240,7 +2477,8 @@ onBeforeUnmount(() => {
 										:title="
 											handLocked
 												? '正在选择目标，暂不可出牌'
-												: selectedHandReason || undefined
+												: selectedHandReason ||
+													undefined
 										"
 										@click="playSelectedHand">
 										打出
@@ -2263,7 +2501,9 @@ onBeforeUnmount(() => {
 											:interactable="true"
 											:dim="
 												(game.phase !== 'ready' &&
-													isPlayableKind(cardOf(id)) &&
+													isPlayableKind(
+														cardOf(id),
+													) &&
 													!game.canPlayCard(id)) ||
 												handLocked
 											"
@@ -2347,7 +2587,11 @@ onBeforeUnmount(() => {
 						<MPlayerZone
 							v-if="isDesktop"
 							:picked="picked"
-							:pick-keys="boardPick ? boardPick.options.map((o) => o.key) : []"
+							:pick-keys="
+								boardPick
+									? boardPick.options.map((o) => o.key)
+									: []
+							"
 							:pick-label="pickLabel"
 							:multi-picks="game.pendingPicks"
 							@select-hero="selectHero"
@@ -2513,7 +2757,7 @@ onBeforeUnmount(() => {
 						class="pointer-events-auto shrink-0" />
 					<div class="min-w-0 flex-1">
 						<p class="eyebrow text-brass-300/75">
-							{{ game.pendingTarget.eyebrow ?? '选择目标' }}
+							{{ game.pendingTarget.eyebrow ?? "选择目标" }}
 						</p>
 						<h3
 							class="mt-1.5 text-[calc(22px*var(--ui-fs))] font-semibold text-bone">
@@ -2526,7 +2770,8 @@ onBeforeUnmount(() => {
 						</p>
 					</div>
 				</div>
-				<div class="mt-4 flex max-h-[72dvh] flex-col gap-2 overflow-y-auto pr-0.5">
+				<div
+					class="mt-4 flex max-h-[72dvh] flex-col gap-2 overflow-y-auto pr-0.5">
 					<button
 						v-for="opt in game.pendingTarget.options"
 						:key="opt.key"
@@ -2550,7 +2795,11 @@ onBeforeUnmount(() => {
 							class="pointer-events-auto shrink-0" />
 						<span
 							class="flex min-w-0 flex-1 flex-col gap-1"
-							:class="opt.cardId ? '' : 'flex-row items-center justify-between gap-3'">
+							:class="
+								opt.cardId
+									? ''
+									: 'flex-row items-center justify-between gap-3'
+							">
 							<span
 								class="text-[calc(15px*var(--ui-fs))] font-medium text-bone">
 								{{ opt.label }}
@@ -2562,7 +2811,10 @@ onBeforeUnmount(() => {
 							</span>
 						</span>
 						<span
-							v-if="game.pendingTarget.multi && isMultiPicked(opt.key)"
+							v-if="
+								game.pendingTarget.multi &&
+								isMultiPicked(opt.key)
+							"
 							class="shrink-0 rounded-full border border-brass-300/60 bg-brass-300/15 px-2 py-0.5 text-[calc(12px*var(--ui-small-fs))] text-brass-100">
 							已选
 						</span>
@@ -2938,7 +3190,7 @@ onBeforeUnmount(() => {
 				<div class="flex items-start justify-between gap-3">
 					<div class="min-w-0">
 						<p class="eyebrow text-brass-300/75">
-							{{ multiPick.eyebrow ?? '选择目标' }}
+							{{ multiPick.eyebrow ?? "选择目标" }}
 						</p>
 						<h3
 							class="mt-1 text-[calc(18px*var(--ui-fs))] font-semibold text-bone">
@@ -2963,8 +3215,8 @@ onBeforeUnmount(() => {
 						:key="`mp-${key}`"
 						class="rounded-full border border-brass-300/40 bg-brass-300/10 px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-brass-100">
 						{{
-							multiPick.options.find((o) => o.key === key)?.label ??
-							key
+							multiPick.options.find((o) => o.key === key)
+								?.label ?? key
 						}}
 					</span>
 				</div>
