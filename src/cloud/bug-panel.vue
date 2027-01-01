@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { NSelect } from "naive-ui";
 import PalmModal from "@/palm/component/palm-modal.vue";
 import { formatDateTime } from "@/utils/utils";
 import { cloudApi, cloudErrorMessage, type BugReportItem } from "./api";
@@ -9,9 +10,7 @@ const show = defineModel<boolean>("show", { default: false });
 const emit = defineEmits<{ (e: "request-login"): void }>();
 
 const cloud = useCloudSave();
-const isAdmin = computed(
-	() => cloud.loggedIn && cloud.username === "admin",
-);
+const isAdmin = computed(() => cloud.loggedIn && cloud.username === "admin");
 
 type Tab = "submit" | "manage";
 const tab = ref<Tab>("submit");
@@ -29,6 +28,14 @@ const PAGE_OPTIONS = [
 	{ label: "漫威群英传", path: "/marvel" },
 	{ label: "抵抗！", path: "/resist" },
 ];
+
+const extraPages = ref<{ label: string; path: string }[]>([]);
+const pageOptions = computed(() =>
+	[...PAGE_OPTIONS, ...extraPages.value].map((item) => ({
+		label: `${item.label}（${item.path}）`,
+		value: item.path,
+	})),
+);
 
 const title = ref("");
 const content = ref("");
@@ -53,8 +60,10 @@ function sayOk(text: string) {
 
 function currentPage() {
 	const path = typeof window !== "undefined" ? window.location.pathname : "/";
-	if (!PAGE_OPTIONS.some((item) => item.path === path)) {
-		PAGE_OPTIONS.push({ label: path, path });
+	if (
+		![...PAGE_OPTIONS, ...extraPages.value].some((item) => item.path === path)
+	) {
+		extraPages.value.push({ label: path, path });
 	}
 	return path;
 }
@@ -163,14 +172,15 @@ const fieldClass =
 	<PalmModal
 		v-model:show="show"
 		title="Bug 反馈"
-		subtitle="登录后即可提交问题；管理员账号 admin 可查看并清除全部反馈。"
+		subtitle="登录后即可提交问题。"
 		max-width="620px">
 		<div class="space-y-3">
 			<!-- 未登录 -->
 			<div
 				v-if="!cloud.loggedIn"
 				class="rounded-2xl border border-line bg-white/[0.03] px-3 py-4 text-center">
-				<p class="text-[calc(13px*var(--ui-small-fs))] leading-6 text-bone/65">
+				<p
+					class="text-[calc(13px*var(--ui-small-fs))] leading-6 text-bone/65">
 					只有登录用户才能提交 Bug 反馈。
 				</p>
 				<button
@@ -208,7 +218,8 @@ const fieldClass =
 						@click="tab = 'submit'">
 						提交反馈
 					</button>
-					<span class="ml-auto text-[calc(11.5px*var(--ui-small-fs))] text-bone/35">
+					<span
+						class="ml-auto text-[calc(11.5px*var(--ui-small-fs))] text-bone/35">
 						{{ cloud.username }}
 					</span>
 				</div>
@@ -216,18 +227,22 @@ const fieldClass =
 				<!-- 提交表单 -->
 				<div v-if="tab === 'submit'" class="space-y-3">
 					<label class="block">
-						<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
+						<span
+							class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
 							发生页面
 						</span>
-						<select v-model="page" :class="fieldClass">
-							<option v-for="item in PAGE_OPTIONS" :key="item.path" :value="item.path">
-								{{ item.label }}（{{ item.path }}）
-							</option>
-						</select>
+						<n-select
+							v-model:value="page"
+							class="mt-1"
+							size="small"
+							:options="pageOptions"
+							placeholder="选择发生页面"
+							style="font-size: calc(13px * var(--ui-small-fs))" />
 					</label>
 
 					<label class="block">
-						<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
+						<span
+							class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
 							问题标题
 						</span>
 						<input
@@ -240,7 +255,8 @@ const fieldClass =
 					</label>
 
 					<label class="block">
-						<span class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
+						<span
+							class="text-[calc(12px*var(--ui-small-fs))] text-bone/50">
 							详细描述
 						</span>
 						<textarea
@@ -266,7 +282,8 @@ const fieldClass =
 				<!-- 管理员：查看与清除 -->
 				<div v-else class="space-y-3">
 					<div class="flex items-center justify-between gap-2">
-						<p class="text-[calc(12px*var(--ui-small-fs))] text-bone/45">
+						<p
+							class="text-[calc(12px*var(--ui-small-fs))] text-bone/45">
 							共 {{ bugs.length }} 条反馈
 						</p>
 						<div class="flex items-center gap-2">
@@ -291,8 +308,10 @@ const fieldClass =
 					<div
 						v-if="confirmClear"
 						class="rounded-2xl border border-rose-400/35 bg-rose-400/[0.08] px-3 py-2.5">
-						<p class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-rose-100/85">
-							确定清除全部 {{ bugs.length }} 条 Bug 反馈？清除后不可恢复。
+						<p
+							class="text-[calc(12px*var(--ui-small-fs))] leading-5 text-rose-100/85">
+							确定清除全部 {{ bugs.length }} 条 Bug
+							反馈？清除后不可恢复。
 						</p>
 						<div class="mt-2 flex items-center justify-end gap-2">
 							<button
@@ -336,8 +355,11 @@ const fieldClass =
 									</p>
 									<p
 										class="mt-0.5 text-[calc(11px*var(--ui-small-fs))] leading-5 text-bone/40">
-										{{ item.username }} · {{ formatDateTime(item.createdAt) }}
-										<span v-if="item.page"> · {{ item.page }}</span>
+										{{ item.username }} ·
+										{{ formatDateTime(item.createdAt) }}
+										<span v-if="item.page">
+											· {{ item.page }}</span
+										>
 									</p>
 								</div>
 								<button
