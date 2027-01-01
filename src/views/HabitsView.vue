@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import RecordArchive, { type ArchiveRow } from "@/components/RecordArchive.vue";
 import BackHome from "@/components/BackHome.vue";
+import ReplayBar from "@/components/ReplayBar.vue";
 import GameIntro from "@/components/GameIntro.vue";
 import GameRules from "@/components/GameRules.vue";
-import { habitGame } from "@/habits/data/habitData";
+import { habitGame, useHabits } from "@/habits/data/habitData";
 import HabitsIndex from "@/habits/habits-index.vue";
 import { useHabitsRecord } from "@/habits/data/gameRecord";
 import { useCloudSave } from "@/cloud/store";
@@ -37,6 +39,8 @@ const archiveRows = computed<ArchiveRow[]>(() =>
 			metric: item.round,
 			extraMetric: skills.length,
 			detail: `第 ${item.round} 轮 · ${skills.map((s) => s.name).join("、") || "无技能"}`,
+			hasReplay: Boolean(item.replay),
+			onReplay: () => openReplay(item),
 			onDelete: () =>
 				void deleteRecordFlow(
 					habitsRecord.result,
@@ -61,10 +65,47 @@ const archiveKpi4 = (rows: ArchiveRow[]) => {
 
 const started = ref(false);
 const habitsRecord = useHabitsRecord();
+const game = useHabits();
 const cloud = useCloudSave();
 
 // 进游戏前先拉一次云存档，记录列表才是最新的
 void cloud.ready();
+
+/* ---------- 回放 ---------- */
+const replayMode = computed(() => game.replayMode);
+const replayCollapsed = ref(false);
+const replayCount = computed(() => game.replayFrames.length);
+const replayIndex = computed(() => game.replayIndex);
+const replayLabel = computed(() => {
+	const next = game.replayFrames[replayIndex.value + 1];
+	return next ? `下一步：${next.label}` : "本局结束";
+});
+
+/** 从记录进入回放 */
+function openReplay(item: HabitsResultRecord) {
+	if (!item.replay || !game.startReplay(item.replay)) return;
+	replayCollapsed.value = false;
+	started.value = true;
+}
+
+function closeReplay() {
+	game.exitReplay();
+	replayCollapsed.value = false;
+	started.value = false;
+}
+
+const route = useRoute();
+const router = useRouter();
+
+// 从「我的」页面点回放进入：按记录时间定位并自动开始回放
+onMounted(() => {
+	const raw = route.query.replay;
+	if (typeof raw !== "string" || !raw) return;
+	const target = Number(raw);
+	const item = habitsRecord.result.find((rec) => rec.time === target);
+	if (item) void openReplay(item);
+	void router.replace({ path: route.path });
+});
 </script>
 
 <template>
@@ -85,7 +126,7 @@ void cloud.ready();
 					<RecordArchive
 						:rows="archiveRows"
 						title="战绩档案"
-						note="按结果汇总习惯对局，可删除单条记录"
+						note="按结果汇总习惯对局，支持逐步回放与删除"
 						kpi4-label="平均轮次"
 						:kpi4="archiveKpi4"
 						group-label="结果"
@@ -97,7 +138,21 @@ void cloud.ready();
 				</GameIntro>
 
 				<section v-else class="relative">
-					<HabitsIndex @exit="started = false" />
+					<HabitsIndex
+						@exit="replayMode ? closeReplay() : (started = false)" />
+
+					<ReplayBar
+						v-if="replayMode"
+						:collapsed="replayCollapsed"
+						:index="replayIndex"
+						:total="Math.max(0, replayCount - 1)"
+						:label="replayLabel"
+						accent="#34d399"
+						@step="game.stepReplay($event)"
+						@goto="game.showReplayFrame($event)"
+						@collapse="replayCollapsed = true"
+						@expand="replayCollapsed = false"
+						@exit="closeReplay" />
 				</section>
 			</main>
 		</div>

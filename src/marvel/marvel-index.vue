@@ -113,6 +113,8 @@ const picked = ref<Selection | null>(null);
 /** 重整阶段：玩家自选要领弃的手牌（可多选，可为 0 张），离开重整阶段时弃掉并重抽至上限 */
 const readyDiscard = ref<string[]>([]);
 const showLog = ref(false);
+/** 移动端底部抽屉：英雄/盟友/支援区 */
+const mobileDrawer = ref(false);
 const mobileSheet = ref(false);
 const exitShow = ref(false);
 const logRef = ref<HTMLElement | null>(null);
@@ -123,6 +125,9 @@ const handWidth = computed(() =>
 );
 /** PC 端（≥1024px）：悬浮预览 + 右侧栏玩家区域；移动端保留点选底部弹层 */
 const isDesktop = computed(() => viewportW.value >= 1024);
+/** 窄屏选人页：英雄 / 反派 / 模组分区切换，避免一次铺开上万像素 */
+const isNarrowSetup = computed(() => viewportW.value < 768);
+const setupTab = ref<"hero" | "villain" | "modular">("hero");
 
 /* ---------------------------------------------------------- 选人界面 */
 
@@ -537,6 +542,10 @@ const showThwartTargets = computed(
 		!game.pendingTarget &&
 		actorActive.value &&
 		(actor.value?.thwart ?? 0) > 0,
+);
+/** 移动端：选择目标期间（含选中英雄/盟友后的攻击与化解目标）隐藏手牌区 */
+const hideHandForTarget = computed(
+	() => !isDesktop.value && (!!game.pendingTarget || actorActive.value),
 );
 
 /** 点击敌人卡：效果点选优先，其次才是攻击 */
@@ -1252,6 +1261,29 @@ onBeforeUnmount(() => {
 				</h1>
 			</div>
 
+			<!-- 窄屏分区切换：英雄 / 反派 / 模组 -->
+			<div
+				v-if="isNarrowSetup"
+				class="mb-3 grid grid-cols-3 gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+				<button
+					v-for="tab in [
+						{ id: 'hero', label: '英雄' },
+						{ id: 'villain', label: '反派' },
+						{ id: 'modular', label: '模组' },
+					] as const"
+					:key="tab.id"
+					type="button"
+					class="cursor-pointer rounded-lg py-1.5 text-[calc(14px*var(--ui-fs))] font-semibold transition"
+					:class="
+						setupTab === tab.id
+							? 'bg-brass-300/20 text-brass-100'
+							: 'text-bone/55'
+					"
+					@click="setupTab = tab.id">
+					{{ tab.label }}
+				</button>
+			</div>
+
 			<!-- 按官方扩展分类筛选 -->
 			<div class="mb-4">
 				<div
@@ -1265,10 +1297,10 @@ onBeforeUnmount(() => {
 						点击扩展可只看该扩展的英雄与剧本
 					</p>
 				</div>
-				<div class="flex flex-wrap gap-2">
+				<div class="setup-expansion-row flex flex-wrap gap-2">
 					<button
 						type="button"
-						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition"
+						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition whitespace-nowrap"
 						:class="
 							expansionPick === 'all'
 								? 'border-brass-300/60 bg-brass-300/[0.1]'
@@ -1294,7 +1326,7 @@ onBeforeUnmount(() => {
 						v-for="e in expansionTabs"
 						:key="e.id"
 						type="button"
-						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition"
+						class="cursor-pointer rounded-xl border px-3 py-1.5 text-left transition whitespace-nowrap"
 						:class="
 							expansionPick === e.id
 								? 'border-brass-300/60 bg-brass-300/[0.1]'
@@ -1349,7 +1381,7 @@ onBeforeUnmount(() => {
 			</div>
 
 			<!-- 英雄（按扩展分组） -->
-			<div>
+			<div v-if="!isNarrowSetup || setupTab === 'hero'">
 				<div class="mb-3 flex items-baseline justify-between">
 					<h2
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
@@ -1385,7 +1417,7 @@ onBeforeUnmount(() => {
 						</span>
 					</div>
 					<div
-						class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+						class="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-4">
 						<div
 							v-for="h in g.items"
 							:key="h.setup.heroId"
@@ -1434,7 +1466,7 @@ onBeforeUnmount(() => {
 			</div>
 
 			<!-- 反派（按扩展分组） -->
-			<div class="mt-5">
+			<div v-if="!isNarrowSetup || setupTab === 'villain'" class="mt-5">
 				<div class="mb-3 flex items-baseline justify-between">
 					<h2
 						class="text-[calc(15px*var(--ui-fs))] font-semibold tracking-wide text-bone/80">
@@ -1527,6 +1559,7 @@ onBeforeUnmount(() => {
 
 			<!-- 模组遭遇组（按扩展分组）/ 专家模式 -->
 			<div
+				v-if="!isNarrowSetup || setupTab === 'modular'"
 				class="mt-5 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
 				<div
 					class="flex flex-wrap items-baseline justify-between gap-2">
@@ -1625,7 +1658,7 @@ onBeforeUnmount(() => {
 
 			<!-- 开始栏 -->
 			<div
-				class="mt-5 flex flex-col gap-3 rounded-2xl border border-brass-300/25 bg-gradient-to-b from-brass-300/[0.09] to-transparent p-4 sm:flex-row sm:items-center sm:justify-between">
+				class="setup-start-bar mt-5 flex flex-col gap-3 rounded-2xl border border-brass-300/25 bg-gradient-to-b from-brass-300/[0.09] to-transparent p-4 sm:flex-row sm:items-center sm:justify-between">
 				<div class="min-w-0">
 					<p class="eyebrow text-brass-300/75">当前选择</p>
 					<p
@@ -1644,6 +1677,7 @@ onBeforeUnmount(() => {
 						{{ expertPick ? "专家模式" : "标准模式" }}
 					</p>
 					<p
+						v-if="!isNarrowSetup"
 						class="mt-0.5 text-[calc(13px*var(--ui-small-fs))] leading-5 text-bone/35">
 						主线阶段：{{ pickedVillain?.stages.join(" → ") }}
 					</p>
@@ -1782,10 +1816,10 @@ onBeforeUnmount(() => {
 			</header>
 
 			<div
-				class="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1fr)_352px]">
+				class="mv-layout grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-3 overflow-hidden lg:grid-cols-[minmax(0,1fr)_352px]">
 				<!-- 主牌桌（左栏：独立滚动） -->
 				<div
-					class="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto pr-1 pb-1">
+					class="mv-main flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto pr-1 pb-1">
 					<!-- 反派区域 -->
 					<section
 						class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.035] to-white/[0.01] p-3 shadow-[0_20px_50px_-40px_rgba(0,0,0,0.9)]">
@@ -2323,31 +2357,10 @@ onBeforeUnmount(() => {
 						</div>
 					</section>
 
-					<!-- 玩家区域（移动端保留在主牌桌；PC 端位于右侧栏） -->
-					<section
-						v-if="!isDesktop"
-						class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3">
-						<MPlayerZone
-							:picked="picked"
-							:pick-keys="
-								boardPick
-									? boardPick.options.map((o) => o.key)
-									: []
-							"
-							:pick-label="pickLabel"
-							:multi-picks="game.pendingPicks"
-							@select-hero="selectHero"
-							@select-ally="selectAlly"
-							@select-upgrade="selectUpgrade"
-							@select-support="selectSupport"
-							@select-status="selectStatus"
-							@select-obligation="selectObligation"
-							@pick="choosePick"
-							@pay="openPay" />
-					</section>
-
-					<!-- 提示条 + 手牌（内容不满时贴底，避免左栏下方大片留白） -->
-					<div class="mt-auto flex flex-col gap-3">
+					<!-- 提示条 + 手牌（移动端选择目标期间隐藏，给目标卡让出空间） -->
+					<div
+						v-if="!hideHandForTarget"
+						class="mv-hand-dock mt-auto flex flex-col gap-3">
 						<!-- 行动者提示条 -->
 						<div
 							v-if="actor && actorActive"
@@ -2635,6 +2648,58 @@ onBeforeUnmount(() => {
 					</section>
 				</aside>
 			</div>
+
+			<!-- 移动端：英雄/盟友/支援区抽屉 -->
+			<div
+				v-if="!isDesktop"
+				class="mv-drawer"
+				:class="{ 'is-open': mobileDrawer }">
+				<button
+					type="button"
+					class="mv-drawer-close replay-allow"
+					@click="mobileDrawer = false">
+					收起 ✕
+				</button>
+				<section
+					class="relative rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.01] p-3">
+					<MPlayerZone
+						:picked="picked"
+						:pick-keys="
+							boardPick ? boardPick.options.map((o) => o.key) : []
+						"
+						:pick-label="pickLabel"
+						:multi-picks="game.pendingPicks"
+						@select-hero="selectHero"
+						@select-ally="selectAlly"
+						@select-upgrade="selectUpgrade"
+						@select-support="selectSupport"
+						@select-status="selectStatus"
+						@select-obligation="selectObligation"
+						@pick="choosePick"
+						@pay="openPay" />
+				</section>
+			</div>
+
+			<!-- 移动端底部工具栏 -->
+			<div v-if="!isDesktop" class="mv-mobile-bar shrink-0">
+				<button
+					type="button"
+					class="replay-allow flex-1 rounded-xl border border-brass-300/25 bg-brass-300/[0.08] px-3 py-2 text-[calc(14px*var(--ui-fs))] text-brass-100"
+					:class="{ 'is-active': mobileDrawer }"
+					@click="mobileDrawer = !mobileDrawer">
+					🦸 英雄区
+				</button>
+				<button
+					type="button"
+					class="replay-allow flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-[calc(14px*var(--ui-fs))] text-bone/70"
+					@click="showLog = true">
+					📜 日志
+				</button>
+			</div>
+			<div
+				v-if="mobileDrawer"
+				class="mv-mobile-mask replay-allow"
+				@click="mobileDrawer = false" />
 		</section>
 
 		<!-- ============================== 移动端：详情底部弹层 ============================== -->
@@ -3556,5 +3621,115 @@ onBeforeUnmount(() => {
 	color: #fbf3dc;
 	white-space: nowrap;
 	box-shadow: 0 12px 26px -14px rgb(0 0 0 / 0.9);
+}
+
+/* 窄屏选人页：扩展筛选横滑单行 + 开始栏常驻底部，减少纵向滚动 */
+@media (max-width: 767px) {
+	.setup-expansion-row {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-bottom: 4px;
+		scrollbar-width: none;
+	}
+	.setup-expansion-row::-webkit-scrollbar {
+		display: none;
+	}
+	.setup-expansion-row > button {
+		flex: none;
+	}
+	.setup-start-bar {
+		position: sticky;
+		bottom: 0;
+		z-index: 20;
+		background: linear-gradient(180deg, rgb(26 21 14 / 0.94), rgb(11 9 7 / 0.98));
+		backdrop-filter: blur(12px);
+		box-shadow: 0 -10px 30px -18px rgb(0 0 0 / 0.9);
+	}
+}
+
+/* 移动端游戏界面：主牌桌单区滚动，英雄区收进底部抽屉 */
+@media (min-width: 1024px) {
+	.mv-drawer,
+	.mv-mobile-bar,
+	.mv-mobile-mask {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.mv-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.mv-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.mv-hand-dock {
+		position: sticky;
+		bottom: 0;
+		z-index: 15;
+		background: linear-gradient(180deg, rgb(11 9 7 / 0.7), rgb(11 9 7 / 0.98) 22%);
+		padding-top: 0.5rem;
+	}
+	.mv-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 1rem;
+		border: 1px solid rgb(238 208 143 / 0.28);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #13100c;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.mv-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.mv-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: inline-flex;
+		margin-bottom: 0.5rem;
+		margin-left: auto;
+		border: 1px solid rgb(238 208 143 / 0.35);
+		border-radius: 999px;
+		background: rgb(19 16 12 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: #fbf3dc;
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+	.mv-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+	}
+	.mv-mobile-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(238 208 143 / 0.18);
+	}
+	.mv-mobile-bar .is-active {
+		border-color: rgb(238 208 143 / 0.7);
+		background: rgb(238 208 143 / 0.18);
+	}
 }
 </style>

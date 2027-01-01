@@ -301,7 +301,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 		class="relative"
 		:class="
 			inGame
-				? 'overflow-hidden lg:h-dvh'
+				? 'h-dvh overflow-hidden'
 				: 'min-h-dvh overflow-hidden'
 		">
 		<div class="page-backdrop" style="--lamp: 240 180 41" aria-hidden="true" />
@@ -310,7 +310,7 @@ const rulesSection = computed(() => moduleId.value ?? "general");
 			class="relative mx-auto flex w-full flex-col"
 			:class="
 				inGame
-					? 'max-w-7xl px-1.5 pt-3 pb-3 sm:px-2.5 lg:h-full lg:min-h-0 lg:pb-0'
+					? 'h-full min-h-0 max-w-7xl px-1.5 pt-3 pb-3 sm:px-2.5 lg:pb-0'
 					: started
 						? 'min-h-dvh max-w-6xl px-5 py-3 sm:px-6'
 						: 'min-h-dvh max-w-5xl px-5 py-3 sm:px-6'

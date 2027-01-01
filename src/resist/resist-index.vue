@@ -90,27 +90,6 @@ const canPlayNow = computed(
 		!game.result,
 );
 
-const STEP_CHIPS: { key: Step; label: string }[] = [
-	{ key: "plan", label: "筹划" },
-	{ key: "attack", label: "攻击" },
-	{ key: "targets", label: "目标" },
-	{ key: "aftermath", label: "后果" },
-];
-
-const stepOrder: Step[] = ["plan", "attack", "targets", "aftermath", "over"];
-const stepIndex = computed(() => stepOrder.indexOf(game.step));
-
-function stepChipClass(key: Step): string {
-	const idx = STEP_CHIPS.findIndex((s) => s.key === key);
-	if (idx < stepIndex.value) {
-		return "border-emerald-300/25 bg-emerald-400/10 text-emerald-100/70";
-	}
-	if (idx === stepIndex.value) {
-		return "border-[#f1a66a]/70 bg-[#f1a66a]/20 text-[#ffe3c8]";
-	}
-	return "border-white/10 bg-white/[0.02] text-white/35";
-}
-
 const phaseHint = computed(() => {
 	switch (game.step) {
 		case "plan":
@@ -694,6 +673,8 @@ function saveReplay() {
 
 const exitShow = ref(false);
 const logShow = ref(false);
+/** 移动端底部抽屉：board 场上 / hand 手牌 */
+const mobileDrawer = ref<"board" | "hand" | null>(null);
 
 function backToSetup() {
 	exitShow.value = false;
@@ -796,7 +777,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 		class="relative min-h-dvh"
 		:class="
 			game.stage === 'play'
-				? 'lg:flex lg:h-dvh lg:max-h-dvh lg:flex-col lg:overflow-hidden'
+				? 'flex h-dvh max-h-dvh flex-col overflow-hidden'
 				: ''
 		">
 		<div
@@ -863,7 +844,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							张组成招募牌库。直接开始，适合熟悉流程或想马上进入对局。
 						</p>
 						<ul
-							class="mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
+							class="resist-mode-detail mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
 							<li>· 隐匿牌库 12 张（混入 3 张间谍）</li>
 							<li>· 招募牌库 12 张</li>
 							<li>· 初始可用任务 4 张 · 任务牌库 6 张</li>
@@ -894,7 +875,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 							对，每对二选一：选中的进入隐匿牌库，另一张进入招募牌库。你可以按自己的战术偏好塑造两副牌库。
 						</p>
 						<ul
-							class="mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
+							class="resist-mode-detail mt-3 space-y-1 text-[calc(13px*var(--ui-small-fs))] leading-5 text-white/40">
 							<li>· 12 轮二选一，直到两边各 12 张</li>
 							<li>· 适合针对任务与行动搭配做取舍</li>
 							<li>· 其余开局、流程与结算同标准模式</li>
@@ -938,7 +919,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						独立剧本
 					</p>
 					<div
-						class="mt-1.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+						class="resist-scenario-grid mt-1.5 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
 						<button
 							v-for="def in STANDALONE_SCENARIOS"
 							:key="def.id"
@@ -960,12 +941,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									{{ def.title }}
 								</span>
 								<span
-									class="block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
+									class="resist-scenario-sub block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
 									{{ def.tagline }}
 								</span>
 							</span>
 							<span
-								class="shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45">
+								class="resist-scenario-tag shrink-0 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[calc(11px*var(--ui-small-fs))] text-white/45">
 								{{ def.tag }}
 							</span>
 						</button>
@@ -975,7 +956,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						class="mt-4 text-[calc(12px*var(--ui-small-fs))] tracking-[0.16em] text-[#f1a66a]/70">
 						历史战役
 					</p>
-					<div class="mt-1.5 grid gap-1.5 sm:grid-cols-3">
+					<div
+						class="resist-campaign-grid mt-1.5 grid gap-1.5 sm:grid-cols-3">
 						<button
 							v-for="def in HISTORICAL_SCENARIOS"
 							:key="def.id"
@@ -1007,7 +989,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 									{{ def.title }}
 								</span>
 								<span
-									class="block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
+									class="resist-scenario-sub block truncate text-[calc(12px*var(--ui-small-fs))] text-white/40">
 									{{
 										scenarioLocked(def)
 											? `需先通关：${scenarioRequiresTitle(def)}`
@@ -1412,24 +1394,10 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 						</span>
 					</div>
 
-					<ol class="flex flex-wrap items-center gap-1">
-						<li
-							v-for="(chip, i) in STEP_CHIPS"
-							:key="chip.key"
-							class="flex items-center gap-1">
-							<span
-								v-if="i > 0"
-								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/20"
-								aria-hidden="true">
-								›
-							</span>
-							<span
-								class="rounded-full border px-2 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] leading-4 transition-colors"
-								:class="stepChipClass(chip.key)">
-								{{ chip.label }}
-							</span>
-						</li>
-					</ol>
+					<span
+						class="shrink-0 rounded-full border border-[#f1a66a]/70 bg-[#f1a66a]/20 px-2.5 py-0.5 text-[calc(13px*var(--ui-small-fs))] leading-4 font-semibold text-[#ffe3c8]">
+						{{ phaseHint.title }}
+					</span>
 
 					<dl
 						class="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-[calc(13px*var(--ui-small-fs))]">
@@ -1494,9 +1462,6 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 			<!-- 阶段提示 -->
 			<div
 				class="phase-hint mb-3 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-[calc(13.5px*var(--ui-small-fs))] leading-5 text-white/45">
-				<span class="font-medium text-[#ffd9b8]/90">{{
-					phaseHint.title
-				}}</span>
 				<span>{{ phaseHint.text }}</span>
 				<span
 					v-if="game.ignoreMissionCard"
@@ -1520,350 +1485,420 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 				</span>
 			</div>
 
-			<!-- 选择任务（未选定）：大图任务网格 -->
-			<section
-				v-if="!game.selectedMission"
-				class="shrink-0"
-				aria-label="可用任务">
-				<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-					<button
-						v-for="m in game.missions"
-						:key="m.uid"
-						type="button"
-						class="group relative block cursor-pointer rounded-2xl text-left transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/80 focus-visible:outline-none disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0"
-						:disabled="game.step !== 'plan' || game.isBusy"
-						:aria-label="`查看任务 ${missionCardOf(m)?.name ?? ''}`"
-						@mouseenter="
-							hoverCardEnter(
-								$event,
-								missionImage(m.cardId),
-								missionCardOf(m)?.name ?? '任务',
-								ASPECT.mission,
-							)
-						"
-						@mouseleave="hoverCardLeave"
-						@click="onPickMission(m.uid)">
-						<img
-							:src="missionImage(m.cardId)"
-							:alt="missionCardOf(m)?.name ?? '任务'"
-							draggable="false"
-							class="block w-full rounded-2xl border border-white/10 object-cover shadow-[0_18px_38px_-20px_rgba(0,0,0,0.95)] transition-shadow duration-200 group-hover:shadow-[0_24px_46px_-18px_rgba(241,166,106,0.45)]" />
-						<ResistZoomBadge
-							@zoom="
-								openZoom(
-									missionImage(m.cardId),
-									missionCardOf(m)?.name ?? '任务',
-								)
-							" />
-					</button>
-				</div>
-				<p
-					v-if="!game.missions.length"
-					class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
-					当前没有可用任务。
-				</p>
-				<p
-					v-else
-					class="mt-1.5 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
-					点击任务卡预览并确认袭击
-				</p>
-			</section>
-
-			<!-- 已选定任务：隐藏其他任务，放大面对的敌人 -->
-			<section v-else class="shrink-0" aria-label="当前任务与敌人">
-				<div
-					class="flex flex-col items-start gap-4 md:flex-row md:gap-6">
-					<div
-						class="board-mission card-mission relative w-full shrink-0"
-						@mouseenter="
-							hoverCardEnter(
-								$event,
-								missionImage(game.selectedMission.cardId),
-								missionCardOf(game.selectedMission)?.name ??
-									'任务',
-								ASPECT.mission,
-							)
-						"
-						@mouseleave="hoverCardLeave">
-						<img
-							:src="missionImage(game.selectedMission.cardId)"
-							:alt="
-								missionCardOf(game.selectedMission)?.name ??
-								'任务'
-							"
-							draggable="false"
-							class="block w-full rounded-2xl border border-[#f1a66a]/40 object-cover shadow-[0_18px_38px_-18px_rgba(0,0,0,0.95)]" />
-						<span
-							v-if="
-								game.missionDefense(game.selectedMission) !==
-								(missionCardOf(game.selectedMission)?.defense ??
-									0)
-							"
-							class="absolute top-1.5 left-1.5 rounded-full border border-rose-300/55 bg-rose-950/90 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] leading-4 font-semibold text-rose-100 tabular-nums backdrop-blur-sm">
-							防御 {{ game.missionDefense(game.selectedMission) }}
-						</span>
-						<ResistZoomBadge
-							@zoom="
-								openZoom(
-									missionImage(game.selectedMission.cardId),
-									missionCardOf(game.selectedMission)?.name ??
-										'任务',
-								)
-							" />
-					</div>
-
-					<div class="min-w-0 flex-1">
-						<div class="flex items-baseline gap-2">
-							<h2
-								class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
-								面对的敌人
-							</h2>
-							<span
-								class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
-								{{ game.selectedMission.enemies.length }} 张
-							</span>
-						</div>
-						<div
-							v-if="game.selectedMission.enemies.length"
-							class="enemy-row mt-3 flex flex-wrap items-start gap-3">
-							<div
-								v-for="e in game.selectedMission.enemies"
-								:key="e.uid"
-								class="board-enemy card-enemy relative shrink-0"
-								:title="enemyTitle(e)"
-								@mouseenter="
-									e.faceUp &&
-									hoverCardEnter(
-										$event,
-										enemyImage(e.typeId),
-										enemyCardOf(e)?.name ?? '敌人',
-										ASPECT.enemy,
-									)
-								"
-								@mouseleave="hoverCardLeave">
-								<img
-									:src="
-										e.faceUp
-											? enemyImage(e.typeId)
-											: BACK.enemy
-									"
-									:alt="
-										e.faceUp
-											? (enemyCardOf(e)?.name ?? '敌人')
-											: '暗置的敌人'
-									"
-									draggable="false"
-									class="block w-full rounded-xl border border-white/10 object-cover shadow-[0_12px_28px_-16px_rgba(0,0,0,0.95)]"
-									:class="e.faceUp ? '' : 'opacity-85'" />
-								<span
-									v-if="e.faceUp"
-									class="absolute top-1.5 left-1.5 rounded-full border px-2 py-0.5 text-[calc(14px*var(--ui-fs))] leading-4 font-semibold tabular-nums backdrop-blur-sm"
-									:class="
-										e.benigno
-											? 'border-emerald-300/55 bg-emerald-950/90 text-emerald-100'
-											: 'border-rose-300/55 bg-rose-950/90 text-rose-100'
-									">
-									{{ enemyDefOf(e, game.selectedMission) }}
-								</span>
-								<ResistZoomBadge
-									v-if="e.faceUp"
-									@zoom="
-										openZoom(
-											enemyImage(e.typeId),
-											enemyCardOf(e)?.name ?? '敌人',
-										)
-									" />
-							</div>
-						</div>
-						<p
-							v-else
-							class="mt-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
-							此任务没有敌人。
-						</p>
-					</div>
-				</div>
-			</section>
-
-			<!-- 场上 -->
-			<section
-				class="mt-5 shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4 lg:mt-3 lg:p-3">
-				<div class="flex flex-wrap items-center justify-between gap-2">
-					<div
-						class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-						<h2
-							class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
-							场上
-						</h2>
-						<span
-							class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
-							隐匿
-							{{ game.playArea.length - revealedPlayedCount }} /
-							现身 {{ revealedPlayedCount }}
-						</span>
-					</div>
-					<div
-						class="flex items-center gap-2 rounded-xl border border-[#f1a66a]/30 bg-[#f1a66a]/[0.08] px-3 py-1.5">
-						<span
-							class="text-[calc(12.5px*var(--ui-small-fs))] tracking-wider text-white/50">
-							本轮攻击强度
-						</span>
-						<span
-							class="text-[calc(22px*var(--ui-fs))] leading-none font-semibold text-[#ffd9b8] tabular-nums">
-							{{ game.attackStrength }}
-						</span>
-					</div>
-				</div>
-
-				<div
-					v-if="playedList.length"
-					class="card-row mt-3 flex flex-wrap gap-3 lg:flex-nowrap lg:overflow-x-auto lg:pb-1">
-					<div
-						v-for="p in playedList"
-						:key="p.uid"
-						class="played-card board-played card-hand shrink-0"
-						:class="
-							p.persona === 'hidden' ? 'is-hidden' : 'is-revealed'
-						"
-						:title="playedTitle(p)"
-						@mouseenter="
-							hoverCardEnter(
-								$event,
-								p.image,
-								p.name,
-								ASPECT.maquis,
-							)
-						"
-						@mouseleave="hoverCardLeave">
-						<img
-							:src="p.image"
-							:alt="`${p.name} · ${p.personaLabel}`"
-							draggable="false"
-							class="block w-full" />
-						<span class="played-half left" aria-hidden="true" />
-						<span class="played-half right" aria-hidden="true" />
-						<span
-							class="absolute top-1.5 left-1.5 rounded-full border px-2 py-0.5 text-[calc(14.5px*var(--ui-fs))] leading-4 font-semibold tabular-nums backdrop-blur-sm"
-							:class="
-								p.persona === 'revealed'
-									? 'border-orange-300/70 bg-[#3a1608]/90 text-[#ffd9b8]'
-									: 'border-sky-300/70 bg-[#0b1a2e]/90 text-sky-100'
-							">
-							{{ p.total }}
-						</span>
-						<ResistZoomBadge @zoom="openZoom(p.image, p.name)" />
-					</div>
-				</div>
-				<p
-					v-else
-					class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
-					还没有游击队员在场。从下方手牌打出一张开始筹划。
-				</p>
-
-				<div
-					v-if="game.step === 'attack'"
-					class="attack-start-row mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-					<button
-						type="button"
-						class="rounded-xl px-4 py-2 text-[calc(14.5px*var(--ui-fs))] font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:outline-none"
-						:class="
-							game.canFinishAttack
-								? 'cursor-pointer bg-[#f1a66a] text-[#1c0f09] hover:-translate-y-0.5'
-								: 'cursor-not-allowed border border-white/10 bg-white/[0.03] text-white/30'
-						"
-						:disabled="!game.canFinishAttack"
-						@click="onStartTargets">
-						开始目标结算（攻击强度 {{ game.attackStrength }}）
-					</button>
-					<span
-						class="text-[calc(13px*var(--ui-small-fs))] leading-4 text-white/40">
-						{{
-							game.canFinishAttack
-								? "用攻击强度逐个解决任务与敌人。"
-								: `还需打出 ${game.handMaquis.length} 张手牌中的游击队牌。`
-						}}
-					</span>
-				</div>
-			</section>
-
-			<!-- 手牌 -->
-			<section
-				class="mt-3 shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4 lg:p-3">
-				<div
-					class="flex flex-wrap items-baseline justify-between gap-2">
-					<div
-						class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-						<h2
-							class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
-							手牌
-						</h2>
-					</div>
-					<p
-						v-if="canPlayNow"
-						class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
-						点击游击队员选择身份与行动
-					</p>
-				</div>
-
-				<div
-					class="card-row mt-3 flex flex-wrap items-start gap-3 lg:flex-nowrap lg:overflow-x-auto lg:pb-1">
-					<template v-for="id in game.hand" :key="id">
-						<div
-							v-if="isSpyId(id)"
-							class="hand-spy card-hand relative shrink-0 overflow-hidden rounded-xl border border-white/10 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.95)]"
+			<div class="resist-main">
+				<!-- 选择任务（未选定）：大图任务网格 -->
+				<section
+					v-if="!game.selectedMission"
+					class="shrink-0"
+					aria-label="可用任务">
+					<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+						<button
+							v-for="m in game.missions"
+							:key="m.uid"
+							type="button"
+							class="group relative block cursor-pointer rounded-2xl text-left transition-transform duration-200 hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/80 focus-visible:outline-none disabled:cursor-default disabled:opacity-50 disabled:hover:translate-y-0"
+							:disabled="game.step !== 'plan' || game.isBusy"
+							:aria-label="`查看任务 ${missionCardOf(m)?.name ?? ''}`"
 							@mouseenter="
 								hoverCardEnter(
 									$event,
-									spyImage(id),
-									'间谍',
-									ASPECT.spy,
+									missionImage(m.cardId),
+									missionCardOf(m)?.name ?? '任务',
+									ASPECT.mission,
+								)
+							"
+							@mouseleave="hoverCardLeave"
+							@click="onPickMission(m.uid)">
+							<img
+								:src="missionImage(m.cardId)"
+								:alt="missionCardOf(m)?.name ?? '任务'"
+								draggable="false"
+								class="block w-full rounded-2xl border border-white/10 object-cover shadow-[0_18px_38px_-20px_rgba(0,0,0,0.95)] transition-shadow duration-200 group-hover:shadow-[0_24px_46px_-18px_rgba(241,166,106,0.45)]" />
+							<ResistZoomBadge
+								@zoom="
+									openZoom(
+										missionImage(m.cardId),
+										missionCardOf(m)?.name ?? '任务',
+									)
+								" />
+						</button>
+					</div>
+					<p
+						v-if="!game.missions.length"
+						class="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
+						当前没有可用任务。
+					</p>
+					<p
+						v-else
+						class="mt-1.5 text-center text-[calc(13px*var(--ui-small-fs))] text-white/30">
+						点击任务卡预览并确认袭击
+					</p>
+				</section>
+
+				<!-- 已选定任务：隐藏其他任务，放大面对的敌人 -->
+				<section v-else class="shrink-0" aria-label="当前任务与敌人">
+					<div
+						class="flex flex-col items-start gap-4 md:flex-row md:gap-6">
+						<div
+							class="board-mission card-mission relative w-full shrink-0"
+							@mouseenter="
+								hoverCardEnter(
+									$event,
+									missionImage(game.selectedMission.cardId),
+									missionCardOf(game.selectedMission)?.name ??
+										'任务',
+									ASPECT.mission,
 								)
 							"
 							@mouseleave="hoverCardLeave">
 							<img
-								:src="spyImage(id)"
-								alt="间谍"
+								:src="missionImage(game.selectedMission.cardId)"
+								:alt="
+									missionCardOf(game.selectedMission)?.name ??
+									'任务'
+								"
 								draggable="false"
-								class="block w-full" />
-							<ResistZoomBadge
-								@zoom="openZoom(spyImage(id), '间谍')" />
-						</div>
-						<button
-							v-else
-							type="button"
-							class="hand-card card-hand group relative shrink-0 cursor-pointer rounded-xl border border-white/10 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#f1a66a]/60 hover:shadow-[0_18px_36px_-16px_rgba(241,166,106,0.45)] focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/80 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
-							:disabled="!canPlayNow"
-							:aria-label="`打出手牌 ${maquisOf(id)?.name ?? id}`"
-							@mouseenter="
-								hoverCardEnter(
-									$event,
-									maquisImage(id),
-									maquisOf(id)?.name ?? id,
-									ASPECT.maquis,
-								)
-							"
-							@mouseleave="hoverCardLeave"
-							@click="openPlayDialog(id)">
-							<img
-								:src="maquisImage(id)"
-								:alt="maquisOf(id)?.name ?? id"
-								draggable="false"
-								class="block w-full rounded-xl" />
+								class="block w-full rounded-2xl border border-[#f1a66a]/40 object-cover shadow-[0_18px_38px_-18px_rgba(0,0,0,0.95)]" />
+							<span
+								v-if="
+									game.missionDefense(
+										game.selectedMission,
+									) !==
+									(missionCardOf(game.selectedMission)
+										?.defense ?? 0)
+								"
+								class="absolute top-1.5 left-1.5 rounded-full border border-rose-300/55 bg-rose-950/90 px-2 py-0.5 text-[calc(13.5px*var(--ui-small-fs))] leading-4 font-semibold text-rose-100 tabular-nums backdrop-blur-sm">
+								防御
+								{{ game.missionDefense(game.selectedMission) }}
+							</span>
 							<ResistZoomBadge
 								@zoom="
 									openZoom(
-										maquisImage(id),
-										maquisOf(id)?.name ?? id,
+										missionImage(
+											game.selectedMission.cardId,
+										),
+										missionCardOf(game.selectedMission)
+											?.name ?? '任务',
 									)
 								" />
-						</button>
-					</template>
+						</div>
+
+						<div class="min-w-0 flex-1">
+							<div class="flex items-baseline gap-2">
+								<h2
+									class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
+									面对的敌人
+								</h2>
+								<span
+									class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
+									{{ game.selectedMission.enemies.length }} 张
+								</span>
+							</div>
+							<div
+								v-if="game.selectedMission.enemies.length"
+								class="enemy-row mt-3 flex flex-wrap items-start gap-3">
+								<div
+									v-for="e in game.selectedMission.enemies"
+									:key="e.uid"
+									class="board-enemy card-enemy relative shrink-0"
+									:title="enemyTitle(e)"
+									@mouseenter="
+										e.faceUp &&
+										hoverCardEnter(
+											$event,
+											enemyImage(e.typeId),
+											enemyCardOf(e)?.name ?? '敌人',
+											ASPECT.enemy,
+										)
+									"
+									@mouseleave="hoverCardLeave">
+									<img
+										:src="
+											e.faceUp
+												? enemyImage(e.typeId)
+												: BACK.enemy
+										"
+										:alt="
+											e.faceUp
+												? (enemyCardOf(e)?.name ??
+													'敌人')
+												: '暗置的敌人'
+										"
+										draggable="false"
+										class="block w-full rounded-xl border border-white/10 object-cover shadow-[0_12px_28px_-16px_rgba(0,0,0,0.95)]"
+										:class="e.faceUp ? '' : 'opacity-85'" />
+									<span
+										v-if="e.faceUp"
+										class="absolute top-1.5 left-1.5 rounded-full border px-2 py-0.5 text-[calc(14px*var(--ui-fs))] leading-4 font-semibold tabular-nums backdrop-blur-sm"
+										:class="
+											e.benigno
+												? 'border-emerald-300/55 bg-emerald-950/90 text-emerald-100'
+												: 'border-rose-300/55 bg-rose-950/90 text-rose-100'
+										">
+										{{
+											enemyDefOf(e, game.selectedMission)
+										}}
+									</span>
+									<ResistZoomBadge
+										v-if="e.faceUp"
+										@zoom="
+											openZoom(
+												enemyImage(e.typeId),
+												enemyCardOf(e)?.name ?? '敌人',
+											)
+										" />
+								</div>
+							</div>
+							<p
+								v-else
+								class="mt-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
+								此任务没有敌人。
+							</p>
+						</div>
+					</div>
+				</section>
+			</div>
+
+			<!-- 场上 -->
+			<div
+				class="resist-drawer"
+				:class="{ 'is-open': mobileDrawer === 'board' }">
+				<button
+					type="button"
+					class="resist-drawer-close replay-allow"
+					@click="mobileDrawer = null">
+					收起 ✕
+				</button>
+				<section
+					class="mt-5 shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4 lg:mt-3 lg:p-3">
+					<div
+						class="flex flex-wrap items-center justify-between gap-2">
+						<div
+							class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+							<h2
+								class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
+								场上
+							</h2>
+							<span
+								class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
+								隐匿
+								{{
+									game.playArea.length - revealedPlayedCount
+								}}
+								/ 现身 {{ revealedPlayedCount }}
+							</span>
+						</div>
+						<div
+							class="flex items-center gap-2 rounded-xl border border-[#f1a66a]/30 bg-[#f1a66a]/[0.08] px-3 py-1.5">
+							<span
+								class="text-[calc(12.5px*var(--ui-small-fs))] tracking-wider text-white/50">
+								本轮攻击强度
+							</span>
+							<span
+								class="text-[calc(22px*var(--ui-fs))] leading-none font-semibold text-[#ffd9b8] tabular-nums">
+								{{ game.attackStrength }}
+							</span>
+						</div>
+					</div>
+
+					<div
+						v-if="playedList.length"
+						class="card-row mt-3 flex flex-wrap gap-3 lg:flex-nowrap lg:overflow-x-auto lg:pb-1">
+						<div
+							v-for="p in playedList"
+							:key="p.uid"
+							class="played-card board-played card-hand shrink-0"
+							:class="
+								p.persona === 'hidden'
+									? 'is-hidden'
+									: 'is-revealed'
+							"
+							:title="playedTitle(p)"
+							@mouseenter="
+								hoverCardEnter(
+									$event,
+									p.image,
+									p.name,
+									ASPECT.maquis,
+								)
+							"
+							@mouseleave="hoverCardLeave">
+							<img
+								:src="p.image"
+								:alt="`${p.name} · ${p.personaLabel}`"
+								draggable="false"
+								class="block w-full" />
+							<span class="played-half left" aria-hidden="true" />
+							<span
+								class="played-half right"
+								aria-hidden="true" />
+							<span
+								class="absolute top-1.5 left-1.5 rounded-full border px-2 py-0.5 text-[calc(14.5px*var(--ui-fs))] leading-4 font-semibold tabular-nums backdrop-blur-sm"
+								:class="
+									p.persona === 'revealed'
+										? 'border-orange-300/70 bg-[#3a1608]/90 text-[#ffd9b8]'
+										: 'border-sky-300/70 bg-[#0b1a2e]/90 text-sky-100'
+								">
+								{{ p.total }}
+							</span>
+							<ResistZoomBadge
+								@zoom="openZoom(p.image, p.name)" />
+						</div>
+					</div>
 					<p
-						v-if="!game.hand.length"
-						class="py-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
-						手牌为空。
+						v-else
+						class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
+						还没有游击队员在场。从下方手牌打出一张开始筹划。
 					</p>
-				</div>
-			</section>
+
+					<div
+						v-if="game.step === 'attack'"
+						class="attack-start-row mt-3 flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+						<button
+							type="button"
+							class="rounded-xl px-4 py-2 text-[calc(14.5px*var(--ui-fs))] font-semibold transition-all duration-200 focus-visible:ring-2 focus-visible:ring-white/55 focus-visible:outline-none"
+							:class="
+								game.canFinishAttack
+									? 'cursor-pointer bg-[#f1a66a] text-[#1c0f09] hover:-translate-y-0.5'
+									: 'cursor-not-allowed border border-white/10 bg-white/[0.03] text-white/30'
+							"
+							:disabled="!game.canFinishAttack"
+							@click="onStartTargets">
+							开始目标结算（攻击强度 {{ game.attackStrength }}）
+						</button>
+						<span
+							class="text-[calc(13px*var(--ui-small-fs))] leading-4 text-white/40">
+							{{
+								game.canFinishAttack
+									? "用攻击强度逐个解决任务与敌人。"
+									: `还需打出 ${game.handMaquis.length} 张手牌中的游击队牌。`
+							}}
+						</span>
+					</div>
+				</section>
+			</div>
+
+			<!-- 手牌 -->
+			<div
+				class="resist-drawer"
+				:class="{ 'is-open': mobileDrawer === 'hand' }">
+				<button
+					type="button"
+					class="resist-drawer-close replay-allow"
+					@click="mobileDrawer = null">
+					收起 ✕
+				</button>
+				<section
+					class="mt-3 shrink-0 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4 lg:p-3">
+					<div
+						class="flex flex-wrap items-baseline justify-between gap-2">
+						<div
+							class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+							<h2
+								class="text-[calc(15px*var(--ui-fs))] font-semibold text-white/85">
+								手牌
+							</h2>
+						</div>
+						<p
+							v-if="canPlayNow"
+							class="text-[calc(13px*var(--ui-small-fs))] text-white/35">
+							点击游击队员选择身份与行动
+						</p>
+					</div>
+
+					<div
+						class="resist-hand-row card-row mt-3 flex flex-wrap items-start gap-3 lg:flex-nowrap lg:overflow-x-auto lg:pb-1">
+						<template v-for="id in game.hand" :key="id">
+							<div
+								v-if="isSpyId(id)"
+								class="hand-spy card-hand relative shrink-0 overflow-hidden rounded-xl border border-white/10 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.95)]"
+								@mouseenter="
+									hoverCardEnter(
+										$event,
+										spyImage(id),
+										'间谍',
+										ASPECT.spy,
+									)
+								"
+								@mouseleave="hoverCardLeave">
+								<img
+									:src="spyImage(id)"
+									alt="间谍"
+									draggable="false"
+									class="block w-full" />
+								<ResistZoomBadge
+									@zoom="openZoom(spyImage(id), '间谍')" />
+							</div>
+							<button
+								v-else
+								type="button"
+								class="hand-card card-hand group relative shrink-0 cursor-pointer rounded-xl border border-white/10 text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#f1a66a]/60 hover:shadow-[0_18px_36px_-16px_rgba(241,166,106,0.45)] focus-visible:ring-2 focus-visible:ring-[#ffd9b8]/80 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0"
+								:disabled="!canPlayNow"
+								:aria-label="`打出手牌 ${maquisOf(id)?.name ?? id}`"
+								@mouseenter="
+									hoverCardEnter(
+										$event,
+										maquisImage(id),
+										maquisOf(id)?.name ?? id,
+										ASPECT.maquis,
+									)
+								"
+								@mouseleave="hoverCardLeave"
+								@click="openPlayDialog(id)">
+								<img
+									:src="maquisImage(id)"
+									:alt="maquisOf(id)?.name ?? id"
+									draggable="false"
+									class="block w-full rounded-xl" />
+								<ResistZoomBadge
+									@zoom="
+										openZoom(
+											maquisImage(id),
+											maquisOf(id)?.name ?? id,
+										)
+									" />
+							</button>
+						</template>
+						<p
+							v-if="!game.hand.length"
+							class="py-3 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
+							手牌为空。
+						</p>
+					</div>
+				</section>
+			</div>
+
+			<!-- 移动端底部工具栏：主操作区常驻，场上/手牌抽屉展开 -->
+			<div class="resist-mobile-bar shrink-0">
+				<button
+					type="button"
+					class="replay-allow flex-1 rounded-xl border border-white/12 bg-white/5 px-2 py-2 text-[calc(14px*var(--ui-fs))] text-white/70"
+					:class="{ 'is-active': mobileDrawer === 'board' }"
+					@click="
+						mobileDrawer = mobileDrawer === 'board' ? null : 'board'
+					">
+					🃏 场上
+				</button>
+				<button
+					type="button"
+					class="replay-allow flex-1 rounded-xl border border-white/12 bg-white/5 px-2 py-2 text-[calc(14px*var(--ui-fs))] text-white/70"
+					:class="{ 'is-active': mobileDrawer === 'hand' }"
+					@click="
+						mobileDrawer = mobileDrawer === 'hand' ? null : 'hand'
+					">
+					✋ 手牌 {{ game.hand.length }}
+				</button>
+				<button
+					type="button"
+					class="replay-allow flex-1 rounded-xl border border-white/12 bg-white/5 px-2 py-2 text-[calc(14px*var(--ui-fs))] text-white/70"
+					@click="logShow = true">
+					📜 日志
+				</button>
+			</div>
+			<div
+				v-if="mobileDrawer"
+				class="resist-mobile-mask replay-allow"
+				@click="mobileDrawer = null" />
 		</div>
 
 		<!-- 任务预览（非模态，点四周取消） -->
@@ -2688,6 +2723,106 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
 	}
 	.card-enemy {
 		width: 136px;
+	}
+}
+@media (max-width: 639px) {
+	.resist-mode-detail,
+	.resist-scenario-sub,
+	.resist-scenario-tag {
+		display: none;
+	}
+	.resist-scenario-grid,
+	.resist-campaign-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (min-width: 1024px) {
+	.resist-mobile-bar,
+	.resist-mobile-mask,
+	.resist-drawer-close {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.resist-board {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+		overflow: hidden;
+		padding-bottom: 0;
+	}
+	.resist-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding-bottom: 0.75rem;
+	}
+	.resist-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		max-height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 5rem;
+		border: 1px solid rgb(241 166 106 / 0.3);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #17120d;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.resist-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.resist-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: inline-flex;
+		margin-bottom: 0.5rem;
+		margin-left: auto;
+		border: 1px solid rgb(241 166 106 / 0.35);
+		border-radius: 999px;
+		background: rgb(23 18 13 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: #ffe3c8;
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+	.resist-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+	}
+	.resist-mobile-bar {
+		position: sticky;
+		bottom: 0;
+		z-index: 80;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(241 166 106 / 0.2);
+		background: rgb(10 8 7 / 0.96);
+	}
+	.resist-mobile-bar .is-active {
+		border-color: rgb(241 166 106 / 0.7);
+		background: rgb(241 166 106 / 0.16);
+		color: #ffe3c8;
+	}
+	/* 手牌占满整行宽度 */
+	.resist-hand-row > .card-hand {
+		width: 100%;
 	}
 }
 </style>

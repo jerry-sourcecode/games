@@ -153,7 +153,7 @@ function toggleStep(index: number) {
 		<div
 			class="relative mx-auto flex min-h-dvh w-full flex-col px-4 py-3 sm:px-5"
 			:class="started ? 'max-w-[1560px]' : 'max-w-5xl'">
-			<div class="mb-2 flex items-center">
+			<div v-if="!started" class="mb-2 flex items-center">
 				<BackHome />
 			</div>
 			<main class="flex-1">

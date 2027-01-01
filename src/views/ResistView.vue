@@ -171,8 +171,14 @@ watch(
 		<div class="page-backdrop" style="--lamp: 224 112 90" aria-hidden="true" />
 
 		<div
-			class="relative mx-auto flex min-h-dvh w-full flex-col"
-			:class="started ? 'max-w-[1720px]' : 'max-w-5xl px-4 py-3 sm:px-5'">
+			class="relative mx-auto flex w-full flex-col"
+			:class="
+				started && game.stage === 'play'
+					? 'h-dvh min-h-0 max-w-[1720px]'
+					: started
+						? 'min-h-dvh max-w-[1720px]'
+						: 'min-h-dvh max-w-5xl px-4 py-3 sm:px-5'
+			">
 			<div
 				v-if="!started || game.stage !== 'play'"
 				class="mb-2 flex items-center justify-start"
@@ -180,7 +186,12 @@ watch(
 				<BackHome />
 			</div>
 
-			<main class="flex-1">
+			<main
+				:class="
+					started && game.stage === 'play'
+						? 'min-h-0 flex-1'
+						: 'flex-1'
+				">
 				<GameIntro v-show="!started" :game="resistGame" @start="start">
 					<RecordArchive
 						:rows="archiveRows"

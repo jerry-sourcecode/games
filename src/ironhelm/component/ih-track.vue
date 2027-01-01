@@ -10,7 +10,7 @@ const eyesPct = computed(() => Math.min(100, Math.round((props.eyes / 10) * 100)
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-3 py-2">
+    <div class="ih-track flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-white/10 bg-white/[0.025] px-3 py-2">
         <div class="flex items-center gap-2">
             <span class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">层</span>
             <div class="flex items-center gap-1">
@@ -32,7 +32,7 @@ const eyesPct = computed(() => Math.min(100, Math.round((props.eyes / 10) * 100)
 
         <div class="flex items-center gap-2">
             <span class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">回合</span>
-            <div class="flex items-center gap-1">
+            <div class="ih-track-bar flex items-center gap-1">
                 <span
                     v-for="n in turns"
                     :key="n"
@@ -44,9 +44,9 @@ const eyesPct = computed(() => Math.min(100, Math.round((props.eyes / 10) * 100)
             </span>
         </div>
 
-        <div class="ml-auto flex items-center gap-2">
+        <div class="ih-track-eyes ml-auto flex items-center gap-2">
             <span class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">眼睛</span>
-            <div class="relative h-1.5 w-24 overflow-hidden rounded-full bg-white/10">
+            <div class="ih-track-bar relative h-1.5 w-24 overflow-hidden rounded-full bg-white/10">
                 <div
                     class="absolute inset-y-0 left-0 rounded-full bg-gradient-to-r from-violet-400 to-fuchsia-400 transition-all"
                     :style="{ width: `${eyesPct}%` }" />
@@ -57,3 +57,19 @@ const eyesPct = computed(() => Math.min(100, Math.round((props.eyes / 10) * 100)
         </div>
     </div>
 </template>
+
+<style scoped>
+@media (max-width: 767px) {
+    .ih-track {
+        flex-wrap: nowrap;
+        gap: 0.5rem 0.75rem;
+        padding: 0.45rem 0.6rem;
+    }
+    .ih-track-bar {
+        display: none;
+    }
+    .ih-track-eyes {
+        margin-left: 0;
+    }
+}
+</style>

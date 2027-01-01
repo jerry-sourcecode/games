@@ -38,6 +38,8 @@ const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
 /** 移动端战报弹层 */
 const logShow = ref(false);
+/** 移动端底部抽屉：left 骰池/英雄，right 背包/日志 */
+const mobileDrawer = ref<"left" | "right" | null>(null);
 
 const game = useTmbGame();
 const message = useMessage();
@@ -70,7 +72,8 @@ const LEVEL_NAMES = [
 const levelMarks = Object.fromEntries(
 	LEVEL_NAMES.map((name, index) => [index + 1, name]),
 ) as Record<number, string>;
-const levelTooltip = (value: number) => `等级 ${value}「${LEVEL_NAMES[value - 1]}」`;
+const levelTooltip = (value: number) =>
+	`等级 ${value}「${LEVEL_NAMES[value - 1]}」`;
 const selected = ref<string[]>([]);
 const zoom = ref<string | null>(null);
 // 回放：不需要点开局，直接展示对局画面并锁定交互
@@ -397,10 +400,9 @@ onUnmounted(() => {
 			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
 			:class="started ? 'lg:h-full lg:min-h-0' : ''">
 			<!-- 开局设置 -->
-			<section
-				v-if="!started"
-				class="bo-panel p-5">
-				<h1 class="font-serif text-[calc(24px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
+			<section v-if="!started" class="bo-panel p-5">
+				<h1
+					class="font-serif text-[calc(24px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
 					选择英雄
 				</h1>
 				<div
@@ -542,7 +544,8 @@ onUnmounted(() => {
 					@click="start">
 					开始游戏
 				</button>
-				<p class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
+				<p
+					class="mt-2 text-[calc(13.5px*var(--ui-small-fs))] text-white/30">
 					<button
 						type="button"
 						class="underline decoration-white/20 underline-offset-2 hover:text-white/60"
@@ -610,11 +613,6 @@ onUnmounted(() => {
 							@click="logShow = true">
 							战报
 						</button>
-						<span
-							v-if="!replayMode"
-							class="text-[calc(13.5px*var(--ui-small-fs))] text-white/25"
-							>已自动存档</span
-						>
 						<button
 							type="button"
 							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(14.5px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none"
@@ -633,10 +631,17 @@ onUnmounted(() => {
 				</div>
 
 				<div
-					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[260px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+					class="strong-layout grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[260px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 备用计划 + 骰池 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-drawer strong-drawer-left replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto"
+						:class="{ 'is-open': mobileDrawer === 'left' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<HeroSummary
 							:image="heroArt()"
 							:name="game.hero.name"
@@ -811,7 +816,7 @@ onUnmounted(() => {
 
 					<!-- 中：天数 + 牌堆 + 激活区 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-main replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<div
 							class="space-y-1.5 rounded-xl border p-2.5"
 							:class="
@@ -2014,7 +2019,14 @@ onUnmounted(() => {
 
 					<!-- 右：上（解锁遭遇 + 背包 + 独裁者）/ 下（战斗日志，固定 30% 高） -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
+						class="strong-drawer strong-drawer-right flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
+						:class="{ 'is-open': mobileDrawer === 'right' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<div
 							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<div
@@ -2141,7 +2153,9 @@ onUnmounted(() => {
 										alt=""
 										class="block w-full" />
 									<ZoomBadge
-										@zoom="zoom = bossArt(game.dictator.no)" />
+										@zoom="
+											zoom = bossArt(game.dictator.no)
+										" />
 								</div>
 								<button
 									type="button"
@@ -2191,11 +2205,43 @@ onUnmounted(() => {
 						</div>
 					</section>
 				</div>
+
+				<!-- 移动端底部工具栏：主操作区常驻，左右栏按需抽屉展开 -->
+				<div class="strong-mobile-bar shrink-0">
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'left' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'left' ? null : 'left'
+						">
+						🎲 骰池/英雄
+					</button>
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'right' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'right' ? null : 'right'
+						">
+						🎒 背包/日志
+					</button>
+				</div>
+				<div
+					v-if="mobileDrawer"
+					class="strong-mobile-mask replay-allow"
+					@click="mobileDrawer = null" />
 			</template>
 		</div>
 
 		<DiceTable v-if="started" />
-		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log" reversed />
+		<StrongLogModal
+			v-model:show="logShow"
+			title="战报"
+			:lines="game.log"
+			reversed />
 
 		<!-- 对局结束 -->
 		<div
@@ -2276,3 +2322,85 @@ onUnmounted(() => {
 			@home="exitToHome" />
 	</div>
 </template>
+
+<style scoped>
+.strong-drawer-close {
+	display: none;
+}
+@media (min-width: 1024px) {
+	.strong-mobile-bar,
+	.strong-mobile-mask {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.strong-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.strong-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.strong-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 1rem;
+		border: 1px solid rgb(232 178 82 / 0.28);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #17120d;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.strong-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.strong-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: inline-flex;
+		align-self: flex-end;
+		flex: none;
+		border: 1px solid rgb(232 178 82 / 0.35);
+		border-radius: 999px;
+		background: rgb(23 18 13 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: var(--bo-gold-hi);
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+	.strong-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+	}
+	.strong-mobile-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(232 178 82 / 0.18);
+	}
+	.strong-mobile-bar .is-active {
+		border-color: var(--bo-gold);
+		background: rgb(232 168 60 / 0.16);
+	}
+}
+</style>

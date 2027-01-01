@@ -9,6 +9,7 @@ import {
 	watch,
 } from "vue";
 import { useCloudSave } from "@/cloud/store";
+import BackHome from "@/components/BackHome.vue";
 import GameExitDialog from "@/components/GameExitDialog.vue";
 import PalmCardArea from "./component/palm-card-area.vue";
 import PalmCost from "./component/palm-cost.vue";
@@ -963,8 +964,7 @@ defineExpose({ resetToSetup });
 								class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/40">
 								勾选的功绩牌会洗入牌库（相当于额外卡牌）。不勾选则保持标准牌库。
 							</p>
-							<div
-								class="mt-2 grid grid-cols-1 gap-1 sm:grid-cols-2">
+							<div class="mt-2 grid grid-cols-2 gap-1.5">
 								<label
 									v-for="no in achievementNos"
 									:key="no"
@@ -992,7 +992,7 @@ defineExpose({ resetToSetup });
 											}}
 										</span>
 										<span
-											class="mt-0.5 block text-[calc(11px*var(--ui-small-fs))] leading-4 text-white/35">
+											class="mt-0.5 hidden text-[calc(11px*var(--ui-small-fs))] leading-4 text-white/35 sm:block">
 											<PalmRichText
 												:value="ACHIEVEMENT_HINT[no]" />
 										</span>
@@ -1034,7 +1034,8 @@ defineExpose({ resetToSetup });
 					</div>
 				</div>
 
-				<div class="mt-4 flex flex-wrap items-center gap-2">
+				<div
+					class="palm-setup-actions mt-4 flex flex-wrap items-center gap-2">
 					<button
 						type="button"
 						class="rounded-full px-5 py-2 text-[calc(14px*var(--ui-fs))] font-semibold text-[#031420] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
@@ -1055,7 +1056,9 @@ defineExpose({ resetToSetup });
 		<template v-if="started">
 			<header
 				class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur">
-				<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+				<div
+					class="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-x-5">
+					<BackHome />
 					<div class="flex items-baseline gap-1.5">
 						<span
 							class="text-[calc(11px*var(--ui-small-fs))] tracking-[0.16em] text-white/30">
@@ -1089,15 +1092,6 @@ defineExpose({ resetToSetup });
 				</div>
 
 				<div class="flex items-center gap-1.5">
-					<span
-						v-if="palmSave.savedAt && !palm.gameOver"
-						:title="`存档时间 ${new Date(palmSave.savedAt).toLocaleTimeString()}`"
-						class="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-2.5 py-1 text-[calc(11.5px*var(--ui-small-fs))] text-emerald-200/80 sm:inline-flex">
-						<span
-							aria-hidden="true"
-							class="h-1 w-1 rounded-full bg-emerald-400" />
-						已自动存档
-					</span>
 					<button
 						type="button"
 						class="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/60 transition-colors enabled:hover:border-white/25 enabled:hover:text-white focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35"
@@ -1582,7 +1576,8 @@ defineExpose({ resetToSetup });
 						</div>
 
 						<!-- 查看牌库顺序 / 全部牌：纯查看操作，回放模式也允许点击（父级 pointer-events-none，这里显式放开） -->
-						<div class="pointer-events-auto mt-2.5 grid cursor-default grid-cols-2 gap-1.5">
+						<div
+							class="pointer-events-auto mt-2.5 grid cursor-default grid-cols-2 gap-1.5">
 							<button
 								type="button"
 								class="cursor-pointer rounded-xl border border-white/12 bg-white/[0.04] px-2.5 py-1.5 text-[calc(12px*var(--ui-small-fs))] text-white/55 transition-colors hover:border-sky-400/40 hover:text-sky-200 focus-visible:ring-2 focus-visible:ring-sky-400/40 focus-visible:outline-none"
@@ -2267,5 +2262,19 @@ defineExpose({ resetToSetup });
 .sheet-leave-to {
 	opacity: 0;
 	transform: translateY(16px);
+}
+@media (max-width: 767px) {
+	.palm-setup-actions {
+		position: sticky;
+		bottom: 0;
+		z-index: 20;
+		padding: 0.6rem 0;
+		background: linear-gradient(
+			180deg,
+			rgb(7 8 10 / 0),
+			rgb(7 8 10 / 0.96) 25%
+		);
+		backdrop-filter: blur(6px);
+	}
 }
 </style>

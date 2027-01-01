@@ -122,12 +122,20 @@ const creationSkills = computed(() => {
 /** 星座初始装备悬浮预览：非金币选项悬浮时在屏幕左侧中间显示 1~2 张装备卡 */
 const hoverEquipIds = ref<string[]>([]);
 const isDesktop = ref(true);
+const viewportWidth = ref(
+	typeof window === "undefined" ? 1280 : window.innerWidth,
+);
+const isPhone = computed(() => viewportWidth.value < 768);
+/** 手机端默认折叠扩展包列表，减少开局页的纵向滚动 */
+const expansionsOpen = ref(false);
 function onHoverResize() {
 	isDesktop.value = window.innerWidth >= 1024;
+	viewportWidth.value = window.innerWidth;
 	if (!isDesktop.value) hoverEquipIds.value = [];
 }
 onMounted(() => {
 	isDesktop.value = window.innerWidth >= 1024;
+	viewportWidth.value = window.innerWidth;
 	window.addEventListener("resize", onHoverResize);
 });
 onBeforeUnmount(() => window.removeEventListener("resize", onHoverResize));
@@ -442,9 +450,18 @@ watch(
 /** 商店货架缩略卡宽度（开局采购与商人共用） */
 const SHOP_CARD_W = 92;
 
-/** 抽牌阶段两张卡的尺寸 */
-const PAIR_W = 250;
-const PAIR_H = Math.round(PAIR_W * 1.399);
+/** 抽牌阶段两张场景（地牢）卡的尺寸：移动端收窄，保证两张并排不溢出 */
+const PAIR_W = computed(() =>
+	viewportWidth.value < 640
+		? Math.max(
+				132,
+				Math.min(160, Math.floor((viewportWidth.value - 60) / 2)),
+			)
+		: 250,
+);
+const PAIR_H = computed(() => Math.round(PAIR_W.value * 1.399));
+/** 翻开后的场景卡宽度 */
+const REVEAL_W = computed(() => (viewportWidth.value < 640 ? 150 : 224));
 /** 第 index 张在牌对里的代号 */
 const sideOf = (index: number): "a" | "b" => (index === 0 ? "a" : "b");
 
@@ -1036,12 +1053,22 @@ function useBagItem(id: string) {
 								class="text-[calc(12.5px*var(--ui-small-fs))] text-white/55">
 								扩展包
 							</p>
-							<p
-								v-if="game.pendingExpansions.length"
-								class="text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/80 tabular-nums">
-								已启用 {{ game.pendingExpansions.length }}
-							</p>
+							<div class="flex items-center gap-3">
+								<p
+									v-if="game.pendingExpansions.length"
+									class="text-[calc(11.5px*var(--ui-small-fs))] text-amber-200/80 tabular-nums">
+									已启用 {{ game.pendingExpansions.length }}
+								</p>
+								<button
+									v-if="isPhone"
+									type="button"
+									class="cursor-pointer rounded-full border border-white/15 bg-white/[0.04] px-2.5 py-0.5 text-[calc(11.5px*var(--ui-small-fs))] text-white/70"
+									@click="expansionsOpen = !expansionsOpen">
+									{{ expansionsOpen ? "收起" : "选择扩展" }}
+								</button>
+							</div>
 						</div>
+						<template v-if="!isPhone || expansionsOpen">
 						<div
 							v-for="(group, groupIndex) in expansionGroups"
 							:key="group.id"
@@ -1127,6 +1154,7 @@ function useBagItem(id: string) {
 								</button>
 							</div>
 						</div>
+						</template>
 					</div>
 
 					<div class="mt-4 flex flex-wrap justify-center gap-3">
@@ -1166,7 +1194,7 @@ function useBagItem(id: string) {
 					</div>
 
 					<div
-						class="mt-4 flex flex-wrap items-center justify-center gap-2">
+						class="ih-setup-start mt-4 flex flex-wrap items-center justify-center gap-2">
 						<button
 							type="button"
 							class="rounded-full bg-amber-300 px-6 py-2 text-[calc(13.5px*var(--ui-small-fs))] font-semibold text-[#14060f] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0"
@@ -1406,16 +1434,7 @@ function useBagItem(id: string) {
 							v-if="game.phase === 'draw'"
 							class="rounded-2xl border border-white/10 bg-white/[0.025] p-3">
 							<div
-								class="flex flex-wrap items-center justify-between gap-2">
-								<p
-									class="text-[calc(11.5px*var(--ui-small-fs))] text-white/30 tabular-nums">
-									牌堆 {{ game.dungeonDeck.length }} · 弃牌
-									{{ game.dungeonDiscard.length }}
-								</p>
-							</div>
-
-							<div
-								class="mt-3 flex flex-wrap items-start justify-center gap-5">
+								class="mt-3 flex flex-wrap items-start justify-center gap-3 sm:gap-5">
 								<div
 									v-for="(id, index) in pairCards"
 									:key="index"
@@ -1530,18 +1549,6 @@ function useBagItem(id: string) {
 										class="h-[18px] text-[calc(10.5px*var(--ui-small-fs))] text-white/18">
 										已弃掉
 									</span>
-									<span
-										v-else-if="
-											game.picked === sideOf(index)
-										"
-										class="rounded-full bg-amber-300 px-2 py-0.5 text-[calc(10.5px*var(--ui-small-fs))] font-semibold text-[#14060f]">
-										第 {{ game.pickedOrder }} 张
-									</span>
-									<span
-										v-else
-										class="h-[18px] text-[calc(10.5px*var(--ui-small-fs))] text-white/22"
-										>点这张</span
-									>
 								</div>
 							</div>
 
@@ -1592,10 +1599,11 @@ function useBagItem(id: string) {
 							<div class="flex flex-wrap items-start gap-3">
 								<IhCard
 									:id="game.revealed.id"
-									:width="224"
+									:width="REVEAL_W"
 									:badge="`${revealedDef?.code ?? ''} · 第${game.revealed.order}张`"
 									@zoom="zoomId = $event" />
-								<div class="min-w-[220px] flex-1 space-y-2">
+								<div
+									class="min-w-0 flex-1 space-y-2 sm:min-w-[220px]">
 									<p
 										class="text-[calc(16px*var(--ui-fs))] font-semibold text-amber-200">
 										{{ revealedDef?.name }}
@@ -2977,6 +2985,16 @@ function useBagItem(id: string) {
 @media (prefers-reduced-motion: reduce) {
 	.item-showcase-enter-active img {
 		animation: none;
+	}
+}
+@media (max-width: 767px) {
+	.ih-setup-start {
+		position: sticky;
+		bottom: 0;
+		z-index: 20;
+		padding: 0.6rem 0;
+		background: linear-gradient(180deg, rgb(16 18 22 / 0), rgb(16 18 22 / 0.96) 24%);
+		backdrop-filter: blur(6px);
 	}
 }
 </style>

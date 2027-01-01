@@ -73,7 +73,9 @@ const canResume = ref(false);
 
 /** 当前对局的难度（界面顶部展示用） */
 const difficultyDef = computed(() => findDifficulty(game.state.difficulty));
-const selectedDifficulty = computed(() => findDifficulty(setupDifficulty.value));
+const selectedDifficulty = computed(() =>
+	findDifficulty(setupDifficulty.value),
+);
 
 /** 难度预览：AI 实际开局薄荷（始终按人格起始值，不随难度变化） */
 function difficultyAiMints(): string {
@@ -107,6 +109,8 @@ const tempSupply = ref<string | null>(null);
 
 const logShow = ref(false);
 const exitShow = ref(false);
+/** 移动端底部抽屉：left 玩家/供应，right 对手/日志 */
+const mobileDrawer = ref<"left" | "right" | null>(null);
 const inspect = ref<{
 	card: CardInstance;
 	owner: "player" | "ai";
@@ -500,7 +504,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<div
-		class="relative flex min-h-dvh flex-col overflow-hidden lg:h-dvh"
+		class="relative flex h-dvh flex-col overflow-hidden"
 		:class="replayMode ? 'pointer-events-none' : ''">
 		<div class="pointer-events-none absolute inset-0">
 			<div
@@ -521,10 +525,6 @@ onBeforeUnmount(() => {
 						@click="emit('exit')">
 						返回游戏主页
 					</button>
-					<span
-						class="rounded-full border border-emerald-300/25 bg-emerald-400/10 px-2.5 py-1 text-[calc(12.5px*var(--ui-small-fs))] text-emerald-200/80">
-						单人模式
-					</span>
 				</div>
 			</header>
 
@@ -564,7 +564,7 @@ onBeforeUnmount(() => {
 					</button>
 				</div>
 
-				<div class="mt-2 grid gap-2.5 sm:grid-cols-2">
+				<div class="mw-ai-grid mt-2 grid gap-2.5 sm:grid-cols-2">
 					<button
 						v-for="ai in AI_PERSONAS"
 						:key="ai.id"
@@ -616,7 +616,7 @@ onBeforeUnmount(() => {
 									class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-white/45">
 									{{ aiPriorityText(ai) }}
 								</p>
-								<ul class="mt-1 space-y-0.5">
+								<ul class="mw-ai-traits mt-1 space-y-0.5">
 									<li
 										v-for="trait in ai.traits"
 										:key="trait"
@@ -665,10 +665,10 @@ onBeforeUnmount(() => {
 					class="mt-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/30">
 					放在大乐透之后，双方都可以使用；随机会从下列高级地点中抽取一张。
 				</p>
-				<div class="mt-2 flex flex-wrap items-stretch gap-2">
+				<div class="mw-advanced-row mt-2 flex flex-wrap items-stretch gap-2">
 					<button
 						type="button"
-						class="flex w-36 items-center justify-center self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
+						class="flex w-36 shrink-0 items-center justify-center self-stretch rounded-xl border border-dashed px-3 py-2 text-center text-[calc(12.5px*var(--ui-small-fs))] transition-colors focus-visible:ring-2 focus-visible:ring-emerald-300/60 focus-visible:outline-none"
 						:class="
 							setupAdvanced === null
 								? 'border-emerald-300/60 bg-emerald-400/10 text-emerald-200'
@@ -818,11 +818,20 @@ onBeforeUnmount(() => {
 			</header>
 
 			<div
-				class="grid min-h-0 flex-1 gap-3 lg:grid-cols-[230px_minmax(0,1fr)_270px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[260px_minmax(0,1fr)_300px]">
+				class="mw-layout grid min-h-0 flex-1 gap-3 lg:grid-cols-[230px_minmax(0,1fr)_270px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[260px_minmax(0,1fr)_300px]">
 				<!-- 左栏：玩家数据（回放时保持可滚动、可点开卡牌详情 / 放大图） -->
 				<section
-					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
-					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
+					class="mw-drawer mw-drawer-left flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
+					:class="[
+						{ 'is-open': mobileDrawer === 'left' },
+						replayMode ? 'pointer-events-auto cursor-default' : '',
+					]">
+					<button
+						type="button"
+						class="mw-drawer-close"
+						@click="mobileDrawer = null">
+						收起 ✕
+					</button>
 					<MintPlayerPanel
 						:mints="game.state.player.mints"
 						:score="game.playerScore"
@@ -868,8 +877,10 @@ onBeforeUnmount(() => {
 
 				<!-- 中栏：游戏版图（回放时允许滚动查看版图） -->
 				<section
-					class="flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
-					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
+					class="mw-main flex min-h-0 flex-col gap-2.5 lg:overflow-y-auto lg:pr-1"
+					:class="
+						replayMode ? 'pointer-events-auto cursor-default' : ''
+					">
 					<div
 						class="rounded-2xl border border-white/10 bg-white/[0.025] p-2">
 						<div
@@ -920,7 +931,9 @@ onBeforeUnmount(() => {
 										? 'bg-emerald-300 text-[#04120c] hover:-translate-y-0.5'
 										: 'cursor-not-allowed bg-white/10 text-white/30'
 								"
-								:disabled="!game.canAct || aiThinking || replayMode"
+								:disabled="
+									!game.canAct || aiThinking || replayMode
+								"
 								title="跳过这次行动：对手行动后还会轮到你；双方都跳过才结束本轮"
 								@click="doPass">
 								跳过
@@ -933,7 +946,9 @@ onBeforeUnmount(() => {
 										? 'border-amber-300/45 bg-amber-400/10 text-amber-100 hover:-translate-y-0.5 hover:bg-amber-400/20'
 										: 'cursor-not-allowed border-white/10 bg-white/5 text-white/30'
 								"
-								:disabled="!game.canAct || aiThinking || replayMode"
+								:disabled="
+									!game.canAct || aiThinking || replayMode
+								"
 								title="跳过本轮剩余行动：对手继续行动直到本轮结束，下一轮再轮到你"
 								@click="doSkipRound">
 								跳过本轮
@@ -944,8 +959,17 @@ onBeforeUnmount(() => {
 
 				<!-- 右栏：敌人数据与战报（回放时可滚动、可点开 AI 卡牌详情 / 放大图） -->
 				<aside
-					class="flex min-h-0 flex-col gap-2.5 lg:overflow-hidden"
-					:class="replayMode ? 'pointer-events-auto cursor-default' : ''">
+					class="mw-drawer mw-drawer-right flex min-h-0 flex-col gap-2.5 lg:overflow-hidden"
+					:class="[
+						{ 'is-open': mobileDrawer === 'right' },
+						replayMode ? 'pointer-events-auto cursor-default' : '',
+					]">
+					<button
+						type="button"
+						class="mw-drawer-close"
+						@click="mobileDrawer = null">
+						收起 ✕
+					</button>
 					<div
 						class="flex min-h-0 flex-col gap-2.5 lg:flex-1 lg:overflow-y-auto lg:pr-1">
 						<MintAiPanel
@@ -967,6 +991,32 @@ onBeforeUnmount(() => {
 					</div>
 				</aside>
 			</div>
+
+			<!-- 移动端底部工具栏：主操作区常驻，左右栏按需抽屉展开 -->
+			<div class="mw-mobile-bar shrink-0">
+				<button
+					type="button"
+					class="flex-1 rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-[calc(14px*var(--ui-fs))] text-white/70"
+					:class="{ 'is-active': mobileDrawer === 'left' }"
+					@click="
+						mobileDrawer = mobileDrawer === 'left' ? null : 'left'
+					">
+					👤 玩家/供应
+				</button>
+				<button
+					type="button"
+					class="flex-1 rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-[calc(14px*var(--ui-fs))] text-white/70"
+					:class="{ 'is-active': mobileDrawer === 'right' }"
+					@click="
+						mobileDrawer = mobileDrawer === 'right' ? null : 'right'
+					">
+					🤖 对手/日志
+				</button>
+			</div>
+			<div
+				v-if="mobileDrawer"
+				class="mw-mobile-mask"
+				@click="mobileDrawer = null" />
 		</div>
 
 		<!-- 地点行动 -->
@@ -1505,7 +1555,11 @@ onBeforeUnmount(() => {
 
 			<div class="mt-4 flex items-center justify-between gap-2">
 				<button
-					v-if="game.lastRecord && game.actions.length && !saveReplayDone"
+					v-if="
+						game.lastRecord &&
+						game.actions.length &&
+						!saveReplayDone
+					"
 					type="button"
 					class="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-3.5 py-1.5 text-[calc(13px*var(--ui-small-fs))] text-emerald-200 transition-colors hover:bg-emerald-400/20"
 					@click="saveReplay">
@@ -1561,7 +1615,8 @@ onBeforeUnmount(() => {
 					<div class="mint-curtain-glow" />
 					<div class="mint-curtain-grid" />
 					<div class="mint-curtain-sweep" />
-					<div class="relative flex flex-col items-center gap-3 px-6 text-center">
+					<div
+						class="relative flex flex-col items-center gap-3 px-6 text-center">
 						<p class="mint-curtain-kicker">
 							ROUND {{ roundCurtain.round }}
 						</p>
@@ -1671,8 +1726,8 @@ onBeforeUnmount(() => {
 	letter-spacing: 0.62em;
 	text-indent: 0.62em;
 	color: rgb(167 243 208 / 0.75);
-	animation: mint-curtain-kicker 0.7s 0.16s
-		cubic-bezier(0.22, 0.68, 0.36, 1) both;
+	animation: mint-curtain-kicker 0.7s 0.16s cubic-bezier(0.22, 0.68, 0.36, 1)
+		both;
 }
 .mint-curtain-ring {
 	position: relative;
@@ -1866,6 +1921,106 @@ onBeforeUnmount(() => {
 		animation-duration: 0.01ms !important;
 		animation-delay: 0ms !important;
 		animation-iteration-count: 1 !important;
+	}
+}
+@media (max-width: 639px) {
+	.mw-ai-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.5rem;
+	}
+	.mw-ai-traits {
+		display: none;
+	}
+	.mw-advanced-row {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-bottom: 4px;
+		scrollbar-width: none;
+	}
+	.mw-advanced-row::-webkit-scrollbar {
+		display: none;
+	}
+	.mw-advanced-row > button {
+		flex: none;
+	}
+}
+@media (min-width: 1024px) {
+	.mw-mobile-bar,
+	.mw-mobile-mask,
+	.mw-drawer-close {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.mw-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.mw-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.mw-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 1rem;
+		border: 1px solid rgb(52 211 153 / 0.28);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #0d1512;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.mw-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.mw-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		align-self: flex-end;
+		flex: none;
+		border: 1px solid rgb(52 211 153 / 0.35);
+		border-radius: 999px;
+		background: rgb(13 21 18 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: #86efac;
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+	.mw-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+		pointer-events: auto;
+	}
+	.mw-mobile-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(52 211 153 / 0.18);
+		pointer-events: auto;
+	}
+	.mw-mobile-bar .is-active {
+		border-color: rgb(52 211 153 / 0.7);
+		background: rgb(52 211 153 / 0.16);
+		color: #d1fae5;
 	}
 }
 </style>

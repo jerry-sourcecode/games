@@ -1,9 +1,18 @@
 import habitCover from '/habits/index.webp'
 import habitGameplay from '@/habits/content/habitGameplay.md?raw'
 import type { GameDetail } from '@/types/game'
-import { HabitStates, type EffectRanges, type HabitCard, type SkillLoadout } from '../modal/habitModal'
+import {
+    HabitCard,
+    HabitStates,
+    type EffectRanges,
+    type HabitsFrameCard,
+    type HabitsFrameState,
+    type HabitsReplay,
+    type HabitsReplayFrame,
+    type SkillLoadout,
+} from '../modal/habitModal'
 import { defineStore } from 'pinia'
-import { type Ref, computed, ref } from 'vue'
+import { type Ref, computed, ref, watch } from 'vue'
 import { randint } from '@/utils/utils'
 import { drawSkillCandidates, getSkill, type SkillKey } from './skills'
 
@@ -926,6 +935,262 @@ export const useHabits = defineStore('habits', () => {
         loadout.value = next;
     }
 
+    /* ---------------- 回放帧 ---------------- */
+    const replayFrames = ref<HabitsReplayFrame[]>([]);
+    const replayIndex = ref(0);
+    const replayMode = ref(false);
+    /** 由 game.ts 在阶段切换前写入的帧说明，消费后清空 */
+    const replayNote = ref<string | null>(null);
+    /** 3D 骰子动画期间暂停录制，避免把逐帧滚动写入回放 */
+    const replayRecordEnabled = ref(true);
+    const MAX_LIVE_FRAMES = 400;
+    const MAX_RECORD_FRAMES = 160;
+    let frameSig = "";
+    let prevFrameState: HabitsFrameState | null = null;
+
+    function captureFrameState(): HabitsFrameState {
+        const cards: HabitsFrameCard[] = [];
+        for (let i = 1; i <= 9; i++) {
+            const c = states.value.getCard(i);
+            cards.push(c ? {
+                attu: c.attu,
+                variety: c.variety,
+                protected: c.protected,
+                protectTurns: c.protectTurns,
+                isTaged: c.isTaged,
+                important: c.important,
+                importantTurns: c.importantTurns,
+            } : {
+                attu: "Good", variety: 0, protected: false,
+                protectTurns: 0, isTaged: false, important: false, importantTurns: 0,
+            });
+        }
+        return {
+            tag: states.value.tag,
+            cards,
+            step: step.value,
+            round: round.value,
+            result: result.value,
+            dices: [...dices.value],
+            dicesLeft: [...dicesLeft.value],
+            selectedIdx: selectedIdx.value,
+            swapFrom: swapFrom.value,
+            swapPaid: swapPaid.value ? [...swapPaid.value] as [number, number] : null,
+            hasActed: hasActed.value,
+            swapCount: swapCount.value,
+            allInUsed: allInUsed.value,
+            allInResult: allInResult.value,
+            coverFrom: coverFrom.value,
+            rerollLeft: rerollLeft.value,
+            feintLeft: feintLeft.value,
+            enemySkip: enemySkip.value,
+            feintPending: feintPending.value,
+            feintResult: feintResult.value,
+            anchorLeft: anchorLeft.value,
+            anchorTarget: anchorTarget.value,
+            anchorPaid: anchorPaid.value ? [...anchorPaid.value] as [number, number] : null,
+            anchorNotice: anchorNotice.value,
+            strategyPoints: strategyPoints.value,
+            tacticsAUsed: tacticsAUsed.value,
+            tacticsBUsed: tacticsBUsed.value,
+            surgeRage: surgeRage.value,
+            surgeNotice: surgeNotice.value,
+            markPicking: markPicking.value,
+            markPicked: [...markPicked.value],
+            markFlipPending: markFlipPending.value,
+            markFlipNature: markFlipNature.value,
+            markNotice: markNotice.value,
+            morale: morale.value,
+            moraleWaiting: moraleWaiting.value,
+            moraleNotice: moraleNotice.value,
+            vigilNotice: vigilNotice.value,
+            swapBadLeft: swapBadLeft.value,
+            loadout: loadout.value ? JSON.parse(JSON.stringify(loadout.value)) as SkillLoadout : null,
+        };
+    }
+
+    function inferFrameLabel(prev: HabitsFrameState | null, next: HabitsFrameState): string {
+        if (!prev) return next.loadout ? "开局" : "准备";
+        if (next.result) return next.result === "win" ? "对局结束 · 胜利" : "对局结束 · 失败";
+        if (next.round !== prev.round) return `第 ${next.round} 轮开始`;
+        if (next.step !== prev.step) {
+            const names = ["", "转移标记", "触发坏习惯", "行动阶段", "结束回合 · 结算"];
+            return names[next.step] ?? `阶段 ${next.step}`;
+        }
+        if (next.dices.join() !== prev.dices.join()) return `掷骰 ${next.dices.join(" + ")}`;
+        if (next.dicesLeft.join() !== prev.dicesLeft.join()) return "调整骰子点数";
+        if (next.tag !== prev.tag) return "转移坏习惯标记";
+        if (next.cards.some((c, i) => c.attu !== prev.cards[i]!.attu)) return "翻面习惯卡";
+        if (next.cards.some((c, i) => c.protected !== prev.cards[i]!.protected)) return "保护习惯卡";
+        if (next.cards.some((c, i) => c.variety !== prev.cards[i]!.variety)) return "交换习惯卡";
+        if (next.cards.some((c, i) => c.important !== prev.cards[i]!.important)) return "标要 · 指定重要习惯";
+        if (next.moraleWaiting !== prev.moraleWaiting) return "骄兵必败 · 选择士气";
+        if (next.markPicking !== prev.markPicking) return "标要 · 挑选候选";
+        if (next.markFlipPending !== prev.markFlipPending) return "标要 · 选择翻面";
+        if (next.anchorTarget !== prev.anchorTarget) return "预言 · 指定落点";
+        if (next.selectedIdx !== prev.selectedIdx) {
+            return next.selectedIdx == null ? "取消选中" : `选中第 ${next.selectedIdx} 格`;
+        }
+        if (next.swapFrom !== prev.swapFrom) return "交换 · 选择首张牌";
+        if (next.coverFrom !== prev.coverFrom) return "协防 · 保护第二张牌";
+        return "使用技能 / 状态更新";
+    }
+
+    /** 记录一帧回放（按状态签名去重） */
+    function pushReplayFrame(label?: string) {
+        if (replayMode.value || !replayRecordEnabled.value) return;
+        if (!loadout.value) return;
+        const state = captureFrameState();
+        const sig = JSON.stringify(state);
+        if (sig === frameSig) return;
+        frameSig = sig;
+        const text = label ?? replayNote.value ?? inferFrameLabel(prevFrameState, state);
+        replayNote.value = null;
+        prevFrameState = state;
+        replayFrames.value.push({ label: text, state });
+        if (replayFrames.value.length > MAX_LIVE_FRAMES) {
+            replayFrames.value.splice(1, replayFrames.value.length - MAX_LIVE_FRAMES);
+        }
+    }
+
+    /** 状态变化自动录制一帧；flush: post 让同一批改动合并成一帧 */
+    watch(
+        () => captureFrameState(),
+        () => pushReplayFrame(),
+        { flush: "post" },
+    );
+
+    function applyFrameState(state: HabitsFrameState) {
+        const cards = state.cards.map((c) =>
+            Object.assign(new HabitCard(c.attu, c.variety), {
+                protected: c.protected,
+                protectTurns: c.protectTurns,
+                isTaged: c.isTaged,
+                important: c.important,
+                importantTurns: c.importantTurns,
+            }),
+        );
+        states.value.restore(cards, state.tag);
+        step.value = state.step;
+        round.value = state.round;
+        result.value = state.result;
+        dices.value = [...state.dices];
+        dicesLeft.value = [...state.dicesLeft];
+        selectedIdx.value = state.selectedIdx;
+        swapFrom.value = state.swapFrom;
+        swapPaid.value = state.swapPaid ? [...state.swapPaid] : null;
+        hasActed.value = state.hasActed;
+        swapCount.value = state.swapCount;
+        allInUsed.value = state.allInUsed;
+        allInResult.value = state.allInResult;
+        coverFrom.value = state.coverFrom;
+        rerollLeft.value = state.rerollLeft;
+        feintLeft.value = state.feintLeft;
+        enemySkip.value = state.enemySkip;
+        feintPending.value = state.feintPending;
+        feintResult.value = state.feintResult;
+        anchorLeft.value = state.anchorLeft;
+        anchorTarget.value = state.anchorTarget;
+        anchorPaid.value = state.anchorPaid ? [...state.anchorPaid] : null;
+        anchorNotice.value = state.anchorNotice;
+        strategyPoints.value = state.strategyPoints;
+        tacticsAUsed.value = state.tacticsAUsed;
+        tacticsBUsed.value = state.tacticsBUsed;
+        surgeRage.value = state.surgeRage;
+        surgeNotice.value = state.surgeNotice;
+        markPicking.value = state.markPicking;
+        markPicked.value = [...state.markPicked];
+        markFlipPending.value = state.markFlipPending;
+        markFlipNature.value = state.markFlipNature;
+        markNotice.value = state.markNotice;
+        morale.value = state.morale;
+        moraleWaiting.value = state.moraleWaiting;
+        moraleNotice.value = state.moraleNotice;
+        vigilNotice.value = state.vigilNotice;
+        swapBadLeft.value = state.swapBadLeft;
+        loadout.value = state.loadout
+            ? JSON.parse(JSON.stringify(state.loadout)) as SkillLoadout
+            : null;
+        prevFrameState = state;
+        frameSig = JSON.stringify(state);
+    }
+
+    /** 导出并抽稀过长的回放，控制本地存储体积 */
+    function exportReplay(): HabitsReplay | null {
+        if (!replayFrames.value.length) return null;
+        let frames = replayFrames.value;
+        if (frames.length > MAX_RECORD_FRAMES) {
+            const step = frames.length / MAX_RECORD_FRAMES;
+            const out: HabitsReplayFrame[] = [];
+            for (let i = 0; i < MAX_RECORD_FRAMES; i++) {
+                out.push(frames[Math.floor(i * step)]!);
+            }
+            const last = frames[frames.length - 1]!;
+            if (out[out.length - 1] !== last) out.push(last);
+            frames = out;
+        }
+        return {
+            version: 1,
+            savedAt: Date.now(),
+            frames: frames.map((f) => ({
+                label: f.label,
+                state: JSON.parse(JSON.stringify(f.state)) as HabitsFrameState,
+            })),
+        };
+    }
+
+    /** 开新局前清空录制帧，避免串局 */
+    function resetReplayFrames() {
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        frameSig = "";
+        prevFrameState = null;
+        replayNote.value = null;
+        replayRecordEnabled.value = true;
+    }
+
+    function startReplay(replay: HabitsReplay): boolean {
+        if (
+            !replay ||
+            replay.version !== 1 ||
+            !Array.isArray(replay.frames) ||
+            !replay.frames.length
+        ) {
+            return false;
+        }
+        replayMode.value = true;
+        replayFrames.value = replay.frames.map((f) => ({
+            label: f.label,
+            state: JSON.parse(JSON.stringify(f.state)) as HabitsFrameState,
+        }));
+        replayIndex.value = 0;
+        replayNote.value = null;
+        replayRecordEnabled.value = true;
+        showReplayFrame(0);
+        return true;
+    }
+
+    function showReplayFrame(index: number) {
+        const frames = replayFrames.value;
+        if (!frames.length) return;
+        const i = Math.max(0, Math.min(index, frames.length - 1));
+        replayIndex.value = i;
+        applyFrameState(frames[i]!.state);
+    }
+
+    function stepReplay(delta: number) {
+        showReplayFrame(replayIndex.value + delta);
+    }
+
+    function exitReplay() {
+        replayMode.value = false;
+        replayFrames.value = [];
+        replayIndex.value = 0;
+        replayNote.value = null;
+        frameSig = "";
+        prevFrameState = null;
+    }
+
     /** 重新开始技能选取（重开对局时保留已有配置，只有显式调用才清空） */
     function clearLoadout() {
         loadout.value = null;
@@ -1036,7 +1301,20 @@ export const useHabits = defineStore('habits', () => {
         beginSkillSelection,
         loadoutSummary,
         setLoadout,
-        clearLoadout
+        clearLoadout,
+        replayFrames,
+        replayIndex,
+        replayMode,
+        replayNote,
+        replayRecordEnabled,
+        captureFrameState,
+        pushReplayFrame,
+        exportReplay,
+        resetReplayFrames,
+        startReplay,
+        showReplayFrame,
+        stepReplay,
+        exitReplay
     }
 })
 

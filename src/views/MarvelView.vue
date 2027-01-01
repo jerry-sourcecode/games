@@ -130,13 +130,17 @@ watch(
 			aria-hidden="true" />
 
 		<div
-			class="relative mx-auto flex min-h-dvh w-full flex-col"
-			:class="started ? 'max-w-[1360px]' : 'max-w-5xl px-4 py-3 sm:px-5'">
+			class="relative mx-auto flex w-full flex-col"
+			:class="
+				started
+					? 'h-dvh min-h-0 max-w-[1360px]'
+					: 'min-h-dvh max-w-5xl px-4 py-3 sm:px-5'
+			">
 			<div v-if="!started" class="mb-2 flex items-center">
 				<BackHome />
 			</div>
 
-			<main class="flex-1">
+			<main :class="started ? 'min-h-0 flex-1' : 'flex-1'">
 				<GameIntro v-show="!started" :game="marvelGame" @start="start">
 					<RecordArchive
 						:rows="archiveRows"

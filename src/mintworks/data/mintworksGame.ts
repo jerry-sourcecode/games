@@ -26,7 +26,7 @@ export const mintworksGame: GameDetail = {
     author: {
         name: "Justin Blaske",
         role: "《薄荷工厂》原版设计师",
-        bio: "《薄荷工厂》（Mint Works）是一款轻量级工人放置游戏，由 Justin Blaske 设计、Five24 Labs 出版。本站实现了单人模式，包含四位固定路线的 AI 对手。",
+        bio: "《薄荷工厂》（Mint Works）是一款轻量级工人放置游戏，由 Justin Blaske 设计、Five24 Labs 出版。",
         links: [
             {
                 label: "BoardGameGeek",

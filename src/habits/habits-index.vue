@@ -60,8 +60,8 @@ const emit = defineEmits<{ exit: [] }>();
 const resultShow = ref(false);
 /** 尚未选取技能时弹出选取框，选定后才开始对局 */
 const skillShow = ref(false);
-/** 是否已进入对局（false 时显示开局设置页） */
-const inGame = ref(false);
+/** 是否已进入对局（false 时显示开局设置页）；从回放进入时直接展示棋盘 */
+const inGame = ref(habitsStates.replayMode);
 /** 退出确认弹窗 */
 const exitShow = ref(false);
 
@@ -75,10 +75,15 @@ const counts = computed(() => {
 	return { good, bad };
 });
 
+/** 当前悬停的卡牌下标，用于预览影响范围 */
+const hoverIdx = ref<number | null>(null);
+
 watch(
 	() => habitsStates.result,
 	(result) => {
-		if (result) {
+		if (result && !habitsStates.replayMode) {
+			// 终局帧先落盘，再写入本局回放快照
+			habitsStates.pushReplayFrame();
 			const habitsRecord = useHabitsRecord();
 			habitsRecord.result.push(
 				new HabitsResultRecord(
@@ -86,6 +91,7 @@ watch(
 					habitsStates.round,
 					habitsStates.result!,
 					habitsStates.loadoutSummary(),
+					habitsStates.exportReplay() ?? undefined,
 				),
 			);
 			useCloudSave().markDirty();
@@ -94,8 +100,30 @@ watch(
 	},
 );
 
-/** 当前悬停的卡牌下标，用于预览影响范围 */
-const hoverIdx = ref<number | null>(null);
+/** 回放模式：直接展示棋盘，并随帧刷新九宫格 */
+watch(
+	() => habitsStates.replayMode,
+	(on) => {
+		if (!on) return;
+		resultShow.value = false;
+		skillShow.value = false;
+		exitShow.value = false;
+		inGame.value = true;
+		hoverIdx.value = null;
+		refreshCells();
+		void nextTick(attachBoard);
+	},
+	{ immediate: true },
+);
+
+watch(
+	() => habitsStates.replayIndex,
+	() => {
+		if (!habitsStates.replayMode) return;
+		hoverIdx.value = null;
+		refreshCells();
+	},
+);
 
 /** 下标 → 该牌影响到的其他牌的 TONE */
 const affectedTones = computed(() => {
@@ -265,7 +293,7 @@ const onSkillsReady = () => {
 </script>
 
 <template>
-	<div>
+	<div :class="habitsStates.replayMode ? 'pointer-events-none select-none' : ''">
 		<!-- 开局设置 -->
 		<div v-if="!inGame" class="mx-auto max-w-2xl px-1 py-2">
 			<div

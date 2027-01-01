@@ -47,8 +47,15 @@ const activePdfId = ref(rulePdfs.value[0]?.id ?? "");
 function onKeydown(event: KeyboardEvent) {
 	if (event.key === "Escape") fullscreenPdfOpen.value = false;
 }
-onMounted(() => window.addEventListener("keydown", onKeydown));
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown));
+onMounted(() => {
+	onViewportChange();
+	window.addEventListener("keydown", onKeydown);
+	window.addEventListener("resize", onViewportChange);
+});
+onBeforeUnmount(() => {
+	window.removeEventListener("keydown", onKeydown);
+	window.removeEventListener("resize", onViewportChange);
+});
 const activePdf = computed(
 	() =>
 		rulePdfs.value.find((item) => item.id === activePdfId.value) ??
@@ -124,6 +131,57 @@ const renderMarkdown = (text: string) =>
 	DOMPurify.sanitize(marked.parse(text, { async: false, gfm: true, breaks: true }));
 
 const gameplayHtml = computed(() => renderMarkdown(activeMarkdown.value));
+
+/* ---------- 移动端长文分节：避免一次铺开上万像素的纵向滚动 ---------- */
+const isMobile = ref(false);
+function onViewportChange() {
+	isMobile.value = window.matchMedia("(max-width: 767px)").matches;
+}
+
+interface ProseChapter {
+	label: string;
+	html: string;
+}
+
+const mobileChapters = computed<ProseChapter[]>(() => {
+	if (!isMobile.value) return [];
+	const doc = new DOMParser().parseFromString(gameplayHtml.value, "text/html");
+	const nodes = [...doc.body.children];
+	const allHeadings = nodes.filter((el) => ["H2", "H3", "H4"].includes(el.tagName));
+	if (allHeadings.length < 2) return [];
+	// 优先按 h2 分节；h2 不足 2 个时再退到 h3 / h4
+	const level = ["H2", "H3", "H4"].find(
+		(tag) => allHeadings.filter((el) => el.tagName === tag).length >= 2,
+	);
+	if (!level) return [];
+	const chapters: ProseChapter[] = [];
+	let current: ProseChapter | null = null;
+	for (const el of nodes) {
+		if (el.tagName === level) {
+			current = {
+				label: (el.textContent ?? "").trim().slice(0, 14) || `第 ${chapters.length + 1} 节`,
+				html: "",
+			};
+			chapters.push(current);
+		}
+		if (!current) {
+			current = { label: "概述", html: "" };
+			chapters.push(current);
+		}
+		current.html += el.outerHTML;
+	}
+	return chapters.length > 1 ? chapters : [];
+});
+
+const activeChapter = ref(0);
+watch(mobileChapters, () => {
+	activeChapter.value = 0;
+});
+const visibleGameplayHtml = computed(() =>
+	mobileChapters.value.length
+		? (mobileChapters.value[activeChapter.value]?.html ?? "")
+		: gameplayHtml.value,
+);
 
 const authorInitial = computed(
 	() =>
@@ -346,7 +404,41 @@ const onCoverLeave = () => {
 					</button>
 				</div>
 
-				<div class="game-prose" v-html="gameplayHtml" />
+				<div v-if="mobileChapters.length > 1" class="chapter-bar" role="tablist" aria-label="玩法章节">
+					<button
+						v-for="(chapter, i) in mobileChapters"
+						:key="chapter.label + i"
+						type="button"
+						role="tab"
+						:aria-selected="activeChapter === i"
+						class="chapter-chip"
+						:class="{ 'is-active': activeChapter === i }"
+						@click="activeChapter = i">
+						{{ chapter.label }}
+					</button>
+				</div>
+
+				<div class="game-prose" v-html="visibleGameplayHtml" />
+
+				<div v-if="mobileChapters.length > 1" class="chapter-nav">
+					<button
+						type="button"
+						class="press cursor-pointer rounded-full border border-line px-4 py-1.5 disabled:opacity-35"
+						:disabled="activeChapter === 0"
+						@click="activeChapter--">
+						上一节
+					</button>
+					<span class="text-[calc(12.5px*var(--ui-small-fs))] text-[var(--mute)]">
+						{{ activeChapter + 1 }} / {{ mobileChapters.length }}
+					</span>
+					<button
+						type="button"
+						class="press cursor-pointer rounded-full border border-line px-4 py-1.5 disabled:opacity-35"
+						:disabled="activeChapter === mobileChapters.length - 1"
+						@click="activeChapter++">
+						下一节
+					</button>
+				</div>
 				</template>
 			</div>
 
@@ -891,6 +983,50 @@ const onCoverLeave = () => {
 	font-size: calc(15px * var(--ui-fs));
 	line-height: 1.6;
 	color: var(--mute);
+}
+
+/* ---------- 移动端长文分节导航 ---------- */
+
+.chapter-bar {
+	display: flex;
+	gap: 8px;
+	margin-top: 20px;
+	padding-bottom: 4px;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+.chapter-bar::-webkit-scrollbar {
+	display: none;
+}
+.chapter-chip {
+	flex: none;
+	padding: 6px 13px;
+	border: 1px solid var(--tone-line, rgb(242 239 231 / 0.12));
+	border-radius: 999px;
+	background: rgb(255 255 255 / 0.03);
+	color: var(--mute);
+	font: inherit;
+	font-size: calc(13.5px * var(--ui-small-fs));
+	line-height: 1.5;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.chapter-chip.is-active {
+	border-color: var(--accent);
+	background: var(--tone-strong);
+	color: var(--bone);
+	font-weight: 600;
+}
+.chapter-nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-top: 20px;
+	padding-top: 14px;
+	border-top: 1px solid rgb(242 239 231 / 0.1);
+	color: var(--soft);
+	font-size: calc(13.5px * var(--ui-small-fs));
 }
 
 /* ---------- 正文（Markdown 渲染） ---------- */

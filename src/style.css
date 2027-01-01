@@ -829,3 +829,42 @@
     padding: 0.55rem 1.35rem;
     font-size: calc(14.5px * var(--ui-fs));
 }
+
+/* =========================================================================
+   移动端阅读优化：全站字号放大后，固定像素 leading 与 tight 行距会挤压文字。
+   在窄屏统一抬升正文/说明文字的行距，保持标题与单行控件紧凑。
+   ========================================================================= */
+@media (max-width: 767px) {
+    body {
+        line-height: 1.65;
+    }
+
+    .leading-3,
+    .leading-4,
+    .leading-5,
+    .leading-tight,
+    .leading-snug,
+    .leading-none {
+        line-height: 1.6 !important;
+    }
+
+    .leading-6 {
+        line-height: 1.55 !important;
+    }
+
+    /* 无 leading 类的说明文字与预格式文本兜底 */
+    p:not([class*="leading-"]),
+    li:not([class*="leading-"]),
+    dd:not([class*="leading-"]),
+    dt:not([class*="leading-"]),
+    .whitespace-pre-wrap,
+    .whitespace-pre-line {
+        line-height: 1.65 !important;
+    }
+
+    .eyebrow,
+    .bo-eyebrow {
+        line-height: 1.5 !important;
+    }
+}
+

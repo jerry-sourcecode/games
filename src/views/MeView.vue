@@ -140,7 +140,8 @@ const habitGame = computed<MeGame>(() => {
 					: "未选择技能",
 				metric: item.round,
 				extraMetric: item.skills?.length ?? 0,
-				hasReplay: false,
+				hasReplay: Boolean(item.replay),
+				replayKey: String(item.time),
 				onDelete: () =>
 					deleteRecordFlow(
 						habitStore.result,

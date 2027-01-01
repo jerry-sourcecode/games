@@ -38,6 +38,8 @@ const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
 /** 移动端战报弹层 */
 const logShow = ref(false);
+/** 移动端抽屉：左栏（骰池/英雄）或右栏（物品/任务/战报） */
+const mobileDrawer = ref<"left" | "right" | null>(null);
 
 // 需要额外激活随从 / 仆从时弹一条提醒
 watch(
@@ -58,7 +60,8 @@ const pickLevel = ref(game.level);
 const levelMarks = Object.fromEntries(
 	STRONG_LEVELS.map((item) => [item.level, item.title]),
 ) as Record<number, string>;
-const levelTooltip = (value: number) => `等级 ${value}「${STRONG_LEVELS[value - 1]?.title}」`;
+const levelTooltip = (value: number) =>
+	`等级 ${value}「${STRONG_LEVELS[value - 1]?.title}」`;
 /** 已选中、待一次性应用的骰子 */
 const selectedDice = ref<string[]>([]);
 /** 盖尔「自动标枪」：已勾选的暴击骰 */
@@ -113,7 +116,6 @@ function onZoomKeydown(event: KeyboardEvent) {
 	event.preventDefault();
 	zoom.value = null;
 }
-
 
 /** 三叠冲突卡牌是否展开：交战（策略/结算）时默认折叠，省出纵向空间 */
 const pilesOpen = ref(true);
@@ -219,6 +221,10 @@ function exitToHome() {
 }
 
 const hasUnapplied = computed(() => game.invested.some((die) => !die.used));
+/** 投掷完成后可直接用于攻击的骰子：命中/暴击且尚未应用 */
+const usableDice = computed(() =>
+	game.invested.filter((die) => !die.used && damageOf(die.face) > 0),
+);
 const selectedInfo = computed(() => {
 	const dice = game.invested.filter(
 		(die) =>
@@ -294,6 +300,8 @@ function onPileClick(index: number) {
 }
 
 function roll() {
+	selectedDice.value = [];
+	blockedHint.value = null;
 	void game.rollInvested();
 }
 
@@ -371,17 +379,16 @@ function confirmUseItem(index: number) {
 	<div
 		class="bo-table text-[#f2ead9]"
 		:class="[
-			started ? 'lg:h-full lg:overflow-hidden' : '',
+			started ? 'h-full min-h-0 overflow-hidden' : '',
 			replayMode ? 'replay-lock select-none' : '',
 		]">
 		<div
 			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
-			:class="started ? 'lg:h-full lg:min-h-0' : ''">
+			:class="started ? 'h-full min-h-0' : ''">
 			<!-- 开局设置 -->
-			<section
-				v-if="!started"
-				class="bo-panel p-5">
-				<h1 class="font-serif text-[calc(24px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
+			<section v-if="!started" class="bo-panel p-5">
+				<h1
+					class="font-serif text-[calc(24px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
 					选择英雄
 				</h1>
 				<div
@@ -433,7 +440,8 @@ function confirmUseItem(index: number) {
 						class="mt-1 text-[calc(13.5px*var(--ui-small-fs))] text-white/45">
 						等级 {{ pickLevel }}「{{
 							STRONG_LEVELS[pickLevel - 1]?.title
-						}}」 · 抽 {{ STRONG_LEVELS[pickLevel - 1]?.draw }} 张任务 · 完成
+						}}」 · 抽
+						{{ STRONG_LEVELS[pickLevel - 1]?.draw }} 张任务 · 完成
 						{{ STRONG_LEVELS[pickLevel - 1]?.complete }} 张
 						<span class="text-rose-300/80">
 							· 设置时削减骰子 {{ pickLevel - 1 }} 次
@@ -499,16 +507,16 @@ function confirmUseItem(index: number) {
 
 			<template v-else>
 				<div
-					class="flex flex-wrap items-center gap-2 text-[calc(15px*var(--ui-fs))] text-white/50">
-					<span>
+					class="strong-status-bar flex flex-wrap items-center gap-2 text-[calc(15px*var(--ui-fs))] text-white/50">
+					<span class="strong-status-round">
 						{{
 							game.phase === "setup"
 								? "准备中"
 								: `第 ${game.round} 轮`
 						}}
 					</span>
-					<span class="text-white/15">|</span>
-					<span>
+					<span class="strong-status-round text-white/15">|</span>
+					<span class="strong-status-redundant">
 						{{
 							game.phase === "setup"
 								? `设置 · 等级 ${game.levelInfo.level}`
@@ -521,16 +529,19 @@ function confirmUseItem(index: number) {
 											: "结束"
 						}}
 					</span>
-					<span class="text-white/15">|</span>
-					<span class="text-rose-300">♥ {{ game.hp }}</span>
-					<span class="text-white/15">|</span>
-					<span
+					<span class="strong-status-redundant text-white/15">|</span>
+					<span class="strong-status-redundant text-rose-300"
+						>♥ {{ game.hp }}</span
+					>
+					<span class="strong-status-redundant text-white/15">|</span>
+					<span class="strong-status-redundant"
 						>骰池 {{ game.pool.length }} · 投入区
 						{{ game.invested.length }} · 消耗区
 						{{ game.spent.length }}</span
 					>
 					<span v-if="game.endgame" class="text-amber-300">终局</span>
-					<div class="ml-auto flex items-center gap-1.5">
+					<div
+						class="strong-status-tools ml-auto flex items-center gap-1.5">
 						<button
 							type="button"
 							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none lg:hidden"
@@ -538,12 +549,6 @@ function confirmUseItem(index: number) {
 							@click="logShow = true">
 							战报
 						</button>
-						<span
-							v-if="game.savedInfo && !replayMode"
-							class="text-[calc(14px*var(--ui-fs))] text-white/25"
-							title="对局状态会自动保存到本地，刷新页面后可继续">
-							已自动存档
-						</span>
 						<button
 							type="button"
 							class="replay-allow press cursor-pointer rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[calc(15px*var(--ui-fs))] hover:border-white/25 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-amber-300/50 focus-visible:outline-none"
@@ -570,10 +575,17 @@ function confirmUseItem(index: number) {
 				</div>
 
 				<div
-					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+					class="strong-layout grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[250px_minmax(0,1fr)_260px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 骰子 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-drawer strong-drawer-left replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto"
+						:class="{ 'is-open': mobileDrawer === 'left' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<HeroSummary
 							:image="heroImage(game.hero.no)"
 							:name="game.hero.name"
@@ -650,7 +662,62 @@ function confirmUseItem(index: number) {
 
 					<!-- 中：牌堆 + 激活区 + 结算 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-main replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						<!-- 移动端：投掷完成后悬浮的可用骰子，点选后可多选，再点敌人攻击 -->
+						<div
+							v-if="
+								game.phase === 'strategy' &&
+								!diceRolling &&
+								usableDice.length
+							"
+							class="strong-dice-float">
+							<div
+								class="flex items-center justify-between gap-2">
+								<p
+									class="text-[calc(13px*var(--ui-small-fs))] text-amber-100/75">
+									{{
+										selectedInfo.count
+											? `已选 ${selectedInfo.count} 颗共 ${selectedInfo.damage} 伤，点敌人攻击`
+											: "可用骰子"
+									}}
+								</p>
+								<button
+									v-if="selectedInfo.count"
+									type="button"
+									class="shrink-0 rounded border border-white/15 px-1.5 py-0.5 text-[calc(12.5px*var(--ui-small-fs))] text-white/55"
+									@click="selectedDice = []">
+									清空
+								</button>
+							</div>
+							<div class="mt-1.5 flex flex-wrap gap-1.5">
+								<button
+									v-for="die in usableDice"
+									:key="die.id"
+									type="button"
+									class="bo-die relative grid h-9 w-9 place-items-center overflow-hidden rounded-lg border transition-transform"
+									:class="
+										selectedDice.includes(die.id)
+											? 'ring-2 ring-amber-300 scale-105'
+											: DIE_META[die.color].border
+									"
+									:style="{
+										backgroundColor: DIE_META[die.color].bg,
+									}"
+									:title="`${DIE_META[die.color].label}骰 · ${die.face === 'crit' ? '暴击 2 伤' : '命中 1 伤'}`"
+									@click="onInvestedClick(die)">
+									<img
+										:src="faceIcon(die)"
+										alt=""
+										class="h-9 w-9 object-cover" />
+								</button>
+							</div>
+							<p
+								v-if="blockedHint"
+								class="mt-1 text-[calc(13px*var(--ui-small-fs))] text-rose-300">
+								⚠ {{ blockedHint }}
+							</p>
+						</div>
+
 						<!-- 设置阶段：难度等级带来的两项代价 -->
 						<div
 							v-if="game.phase === 'setup'"
@@ -753,7 +820,9 @@ function confirmUseItem(index: number) {
 										:title="`${DIE_META[die.color].label}色骰 · ${DIE_META[die.color].hits} 个命中面`"
 										@click="game.toggleSetupDie(die.id)">
 										<img
-											:src="dieFaceImage(die.color, 'hit')"
+											:src="
+												dieFaceImage(die.color, 'hit')
+											"
 											alt=""
 											class="h-7 w-7 object-cover" />
 									</button>
@@ -1179,10 +1248,10 @@ function confirmUseItem(index: number) {
 							</button>
 						</div>
 
-						<!-- 折叠态：一行看全三堆顶部 -->
+						<!-- 折叠态：桌面端一行看全三堆顶部；移动端不显示任何牌 -->
 						<div
 							v-if="!pilesOpen"
-							class="grid gap-1.5 sm:grid-cols-3">
+							class="hidden gap-1.5 lg:grid sm:grid-cols-3">
 							<button
 								v-for="(top, index) in game.pileTops"
 								:key="index"
@@ -1244,7 +1313,8 @@ function confirmUseItem(index: number) {
 										:src="enemyImage(top.no)"
 										alt=""
 										class="block w-full rounded border border-white/10" />
-									<ZoomBadge @zoom="zoom = enemyImage(top.no)" />
+									<ZoomBadge
+										@zoom="zoom = enemyImage(top.no)" />
 									<p
 										class="mt-1.5 truncate text-[calc(13.5px*var(--ui-small-fs))] text-white/70">
 										{{ top.name }}
@@ -1397,7 +1467,14 @@ function confirmUseItem(index: number) {
 					<!-- 右：上（物品 + 任务 + 头目）/ 下（战斗日志，固定 30% 高） -->
 
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
+						class="strong-drawer strong-drawer-right flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
+						:class="{ 'is-open': mobileDrawer === 'right' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<div
 							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<!-- 库存 -->
@@ -1535,7 +1612,9 @@ function confirmUseItem(index: number) {
 										alt=""
 										class="block w-full" />
 									<ZoomBadge
-										@zoom="zoom = bossImage(game.boss.no)" />
+										@zoom="
+											zoom = bossImage(game.boss.no)
+										" />
 								</div>
 								<p
 									class="mt-1 text-[calc(15.5px*var(--ui-fs))]">
@@ -1595,11 +1674,43 @@ function confirmUseItem(index: number) {
 						再来一局
 					</button>
 				</div>
+
+				<!-- 移动端底部工具栏：主操作区常驻，左右栏按需以抽屉展开 -->
+				<div class="strong-mobile-bar shrink-0">
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'left' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'left' ? null : 'left'
+						">
+						🎲 骰池
+					</button>
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'right' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'right' ? null : 'right'
+						">
+						🎒 任务/物品
+					</button>
+				</div>
+				<div
+					v-if="mobileDrawer"
+					class="strong-mobile-mask replay-allow"
+					@click="mobileDrawer = null" />
 			</template>
 		</div>
 
 		<DiceTable v-if="started" />
-		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log" reversed />
+		<StrongLogModal
+			v-model:show="logShow"
+			title="战报"
+			:lines="game.log"
+			reversed />
 
 		<GameExitDialog
 			:show="exitShow && !replayMode"
@@ -1639,3 +1750,114 @@ function confirmUseItem(index: number) {
 		</Transition>
 	</div>
 </template>
+
+<style scoped>
+.strong-drawer-close,
+.strong-dice-float {
+	display: none;
+}
+@media (min-width: 1024px) {
+	.strong-mobile-bar,
+	.strong-mobile-mask {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.strong-status-bar {
+		flex-wrap: wrap;
+		gap: 0.15rem 0.45rem;
+		white-space: normal;
+	}
+	.strong-status-redundant {
+		display: none;
+	}
+	.strong-status-tools {
+		margin-left: auto;
+		gap: 0.35rem;
+	}
+	.strong-status-tools button {
+		padding: 0.2rem 0.6rem;
+	}
+	.strong-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.strong-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.strong-dice-float {
+		position: sticky;
+		top: 0;
+		z-index: 30;
+		display: block;
+		flex: none;
+		border: 1px solid rgb(232 178 82 / 0.38);
+		border-radius: 14px;
+		background: rgb(23 18 13 / 0.94);
+		backdrop-filter: blur(8px);
+		padding: 0.55rem 0.65rem;
+		box-shadow: 0 12px 30px -14px rgb(0 0 0 / 0.9);
+	}
+	.strong-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 1rem;
+		border: 1px solid rgb(232 178 82 / 0.28);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #17120d;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.strong-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.strong-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+	}
+	.strong-mobile-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(232 178 82 / 0.18);
+	}
+	.strong-mobile-bar .is-active {
+		border-color: var(--bo-gold);
+		background: rgb(232 168 60 / 0.16);
+	}
+	.strong-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: inline-flex;
+		align-self: flex-end;
+		flex: none;
+		border: 1px solid rgb(232 178 82 / 0.35);
+		border-radius: 999px;
+		background: rgb(23 18 13 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: var(--bo-gold-hi);
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+}
+</style>

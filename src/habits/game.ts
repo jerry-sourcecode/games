@@ -51,6 +51,7 @@ export function resetGame() {
     habits.swapBadLeft = 0;
     habits.dices = [1, 1];
     habits.dicesLeft = [1, 1];
+    habits.resetReplayFrames();
 }
 
 /** 重开一局 */
@@ -71,6 +72,7 @@ export async function gameStart() {
     habits.feintLeft = habits.feintLimit();
     habits.anchorLeft = habits.anchorLimit();
     while (alive()) {
+        habits.replayNote = "回合开始";
         habits.round++;
         // 狂战士：回合开始时的怒气衰减判定
         habits.surgeRoundStart();
@@ -83,6 +85,7 @@ export async function gameStart() {
         const col = habits.states.idxToPos(habits.states.tag)[1];
 
         habits.vigilNotice = null;
+        habits.replayNote = habits.enemySkip > 0 ? "诈降 · 敌方跳过行动" : "敌方行动";
         // 诈降：敌人跳过其下一个行动回合
         if (habits.enemySkip > 0) {
             habits.enemySkip--;
@@ -99,17 +102,20 @@ export async function gameStart() {
         if (!alive()) return;
 
         // 标要：敌方行动之后、我方行动之前倒数重要习惯，到期转为普通并翻面
+        habits.replayNote = "重要习惯倒数";
         habits.tickImportant();
 
         habits.step = 2;
         await wait(500);
         if (!alive()) return;
         // 保护回合数 −1，归零的牌解除保护
+        habits.replayNote = "保护回合 −1";
         habits.tickProtection();
         await wait(500);
         if (!alive()) return;
 
         // 掷骰：游戏随机构造点数，交给 3D 骰盘滚出来，结果以桌上真实面为准
+        habits.replayRecordEnabled = false;
         const values = habits.dices.map(() => randint(1, 6));
         const rolled = await rollDiceTable(values, (landed) => {
             // 停稳即同步状态（此时骰盘还没关，界面仍显示占位）
@@ -126,6 +132,8 @@ export async function gameStart() {
             }
             if (!alive()) return;
         }
+        habits.replayRecordEnabled = true;
+        habits.replayNote = `掷骰 ${habits.dices.join(" + ")}`;
         habits.dicesLeft = [...habits.dices];
         // 诈降：本次投掷的改骰
         habits.applyFeintDice();
@@ -142,6 +150,7 @@ export async function gameStart() {
         habits.tacticsBUsed = false;
         habits.anchorNotice = null;
         habits.step = 3;
+        habits.pushReplayFrame();
         // 玩家结束回合，或对局因任意原因提前结束
         await wait(() => habits.step == 4 || habits.result != null || !alive());
         if (!alive()) return;
@@ -169,6 +178,7 @@ export async function gameStart() {
         habits.step = 0;
         await wait(1000);
         if (!alive()) return;
+        habits.replayNote = "转移标记";
         // 转移标记：预言指定的落点合法时优先，不合法则取消技能并返还费用
         const anchorTarget = habits.anchorTarget;
         if (anchorTarget == null) {

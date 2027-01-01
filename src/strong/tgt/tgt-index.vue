@@ -44,6 +44,8 @@ const emit = defineEmits<{ playing: [boolean]; exit: [] }>();
 const exitShow = ref(false);
 /** 移动端战报弹层 */
 const logShow = ref(false);
+/** 移动端底部抽屉：left 骰池/英雄，right 库存/日志 */
+const mobileDrawer = ref<"left" | "right" | null>(null);
 
 watch(
 	() => game.notice,
@@ -57,14 +59,17 @@ const props = defineProps<{ replayMode?: boolean }>();
 /** 维拉戈「矢志不渝」弹窗当前点选项 */
 const vigaroPick = ref<string | null>(null);
 watch(
-	() => [game.vigaroSetup?.attrLeft, game.vigaroSetup?.diceLeft, game.vigaroSetup?.mode],
+	() => [
+		game.vigaroSetup?.attrLeft,
+		game.vigaroSetup?.diceLeft,
+		game.vigaroSetup?.mode,
+	],
 	() => {
 		vigaroPick.value = null;
 	},
 );
 const replayMode = computed(() => Boolean(props.replayMode));
 const started = ref(false);
-
 
 /* ---------- 开局设置 ---------- */
 const pickScion = ref(1);
@@ -355,9 +360,7 @@ function useItem(uid: string) {
 			class="mx-auto flex max-w-7xl flex-col gap-3 px-3 py-3"
 			:class="started ? 'lg:h-full lg:min-h-0' : ''">
 			<!-- 开局设置 -->
-			<section
-				v-if="!started"
-				class="bo-panel p-5">
+			<section v-if="!started" class="bo-panel p-5">
 				<p class="bo-eyebrow">HOPLOMACHUS · VICTORUM</p>
 				<h1
 					class="mt-1 font-serif text-[calc(26px*var(--ui-fs))] font-bold tracking-wide text-[#f5c96a]">
@@ -591,11 +594,6 @@ function useItem(uid: string) {
 							@click="logShow = true">
 							战报
 						</button>
-						<span
-							v-if="game.savedInfo && !replayMode"
-							class="text-[calc(14px*var(--ui-fs))] text-white/25">
-							已自动存档
-						</span>
 						<button
 							v-if="!replayMode"
 							type="button"
@@ -607,10 +605,17 @@ function useItem(uid: string) {
 				</div>
 
 				<div
-					class="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[236px_minmax(0,1fr)_262px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
+					class="strong-layout grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[236px_minmax(0,1fr)_262px] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden">
 					<!-- 左：英雄 + 骰子 + 训练场 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-drawer strong-drawer-left replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto"
+						:class="{ 'is-open': mobileDrawer === 'left' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<HeroSummary
 							:image="heroImage(game.hero.no)"
 							:name="game.hero.name"
@@ -663,8 +668,7 @@ function useItem(uid: string) {
 						</DiceTray>
 
 						<!-- 训练场 -->
-						<div
-							class="bo-panel p-3">
+						<div class="bo-panel p-3">
 							<p
 								class="tracking-wide text-white/45 text-[calc(14px*var(--ui-fs))]">
 								训练场 · {{ game.training.length }} 颗
@@ -710,10 +714,9 @@ function useItem(uid: string) {
 
 					<!-- 中：火山 + 敌人 + 结算 -->
 					<section
-						class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
+						class="strong-main replay-scroll flex flex-col gap-2 lg:min-h-0 lg:overflow-y-auto">
 						<!-- 阶段提示 -->
-						<div
-							class="bo-panel p-2.5">
+						<div class="bo-panel p-2.5">
 							<p
 								class="text-[calc(15px*var(--ui-fs))] font-medium">
 								{{ phaseText }}
@@ -898,9 +901,7 @@ function useItem(uid: string) {
 						</div>
 
 						<!-- 反应式物品 / 战术：条件满足时询问 -->
-						<div
-							v-if="game.reactionOffer"
-							class="bo-panel p-2.5">
+						<div v-if="game.reactionOffer" class="bo-panel p-2.5">
 							<p
 								class="text-[calc(14.5px*var(--ui-fs))] text-emerald-100/90">
 								{{ game.reactionOffer.title }}
@@ -1041,7 +1042,9 @@ function useItem(uid: string) {
 									type="button"
 									class="bo-die grid h-7 w-7 place-items-center overflow-hidden rounded border disabled:opacity-40"
 									:class="DIE_META[color].border"
-									:style="{ backgroundColor: DIE_META[color].bg }"
+									:style="{
+										backgroundColor: DIE_META[color].bg,
+									}"
 									:title="`${COLOR_CN[color]}骰 · ${DIE_META[color].hits} 个命中面`"
 									:disabled="game.spectateRolling"
 									@click="game.spectateRoll(color)">
@@ -1119,8 +1122,7 @@ function useItem(uid: string) {
 						</div>
 
 						<!-- 火山营地 -->
-						<div
-							class="bo-panel p-2.5">
+						<div class="bo-panel p-2.5">
 							<button
 								type="button"
 								class="flex w-full items-center justify-between text-[calc(14px*var(--ui-fs))] text-white/45"
@@ -1137,12 +1139,8 @@ function useItem(uid: string) {
 								<div
 									v-hover-preview="
 										game.endgameReady
-											? scionRulesImage(
-													game.scion.no,
-												)
-											: scionImage(
-													game.scion.no,
-												)
+											? scionRulesImage(game.scion.no)
+											: scionImage(game.scion.no)
 									"
 									class="relative col-span-2 col-start-4 row-start-1 min-w-0">
 									<button
@@ -1520,12 +1518,18 @@ function useItem(uid: string) {
 
 					<!-- 右：库存 + 战术 + 消耗 + 头目 + 影响 + 日志 -->
 					<section
-						class="flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden">
+						class="strong-drawer strong-drawer-right flex flex-col gap-2 lg:min-h-0 lg:overflow-hidden"
+						:class="{ 'is-open': mobileDrawer === 'right' }">
+						<button
+							type="button"
+							class="strong-drawer-close replay-allow"
+							@click="mobileDrawer = null">
+							收起 ✕
+						</button>
 						<div
 							class="replay-scroll flex flex-col gap-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
 							<!-- 库存 -->
-							<div
-								class="bo-panel p-2.5">
+							<div class="bo-panel p-2.5">
 								<p
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 									库存 {{ game.inventory.length }}/{{
@@ -1591,7 +1595,8 @@ function useItem(uid: string) {
 														aria-hidden="true">
 														<path
 															d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-														<path d="M10 11v5M14 11v5" />
+														<path
+															d="M10 11v5M14 11v5" />
 													</svg>
 												</button>
 											</div>
@@ -1649,8 +1654,7 @@ function useItem(uid: string) {
 							</div>
 
 							<!-- 消耗区 -->
-							<div
-								class="bo-panel p-2.5">
+							<div class="bo-panel p-2.5">
 								<p
 									class="text-[calc(14px*var(--ui-fs))] tracking-wide text-white/45">
 									消耗区 · {{ game.spent.length }} 颗
@@ -1666,7 +1670,9 @@ function useItem(uid: string) {
 										}"
 										:title="`${COLOR_CN[die.color]}骰 · ${DIE_META[die.color].hits} 个命中面`">
 										<img
-											:src="dieFaceImage(die.color, 'hit')"
+											:src="
+												dieFaceImage(die.color, 'hit')
+											"
 											alt=""
 											class="h-6 w-6 object-cover" />
 									</span>
@@ -1681,7 +1687,9 @@ function useItem(uid: string) {
 									头目 · {{ game.scion.name }}
 								</p>
 								<div
-									v-hover-preview="scionRulesImage(game.scion.no)"
+									v-hover-preview="
+										scionRulesImage(game.scion.no)
+									"
 									class="relative mt-1 overflow-hidden rounded-lg border border-rose-300/30">
 									<img
 										:src="scionRulesImage(game.scion.no)"
@@ -1758,11 +1766,42 @@ function useItem(uid: string) {
 						</div>
 					</section>
 				</div>
+
+				<!-- 移动端底部工具栏：主操作区常驻，左右栏按需抽屉展开 -->
+				<div class="strong-mobile-bar shrink-0">
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'left' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'left' ? null : 'left'
+						">
+						🎲 骰池/英雄
+					</button>
+					<button
+						type="button"
+						class="replay-allow bo-btn-secondary flex-1 px-3 py-2 text-[calc(14px*var(--ui-fs))]"
+						:class="{ 'is-active': mobileDrawer === 'right' }"
+						@click="
+							mobileDrawer =
+								mobileDrawer === 'right' ? null : 'right'
+						">
+						🎒 库存/日志
+					</button>
+				</div>
+				<div
+					v-if="mobileDrawer"
+					class="strong-mobile-mask replay-allow"
+					@click="mobileDrawer = null" />
 			</template>
 		</div>
 
 		<DiceTable v-if="started" />
-		<StrongLogModal v-model:show="logShow" title="战报" :lines="game.log.slice(-80)" />
+		<StrongLogModal
+			v-model:show="logShow"
+			title="战报"
+			:lines="game.log.slice(-80)" />
 
 		<GameExitDialog
 			:show="exitShow && !replayMode"
@@ -1839,9 +1878,9 @@ function useItem(uid: string) {
 							:disabled="!vigaroPick || replayMode"
 							@click="
 								vigaroPick &&
-									game.chooseVigaroAttr(
-										vigaroPick as 'hp' | 'strategy' | 'recover',
-									)
+								game.chooseVigaroAttr(
+									vigaroPick as 'hp' | 'strategy' | 'recover',
+								)
 							">
 							提升此属性
 						</button>
@@ -1864,7 +1903,8 @@ function useItem(uid: string) {
 							class="bo-prompt-opt"
 							:class="{ 'is-selected': vigaroPick === 'recruit' }"
 							:disabled="
-								!game.vigaroRecruitOptions().length || replayMode
+								!game.vigaroRecruitOptions().length ||
+								replayMode
 							"
 							@click="vigaroPick = 'recruit'">
 							<span class="bo-prompt-opt-label"
@@ -1879,7 +1919,8 @@ function useItem(uid: string) {
 							class="bo-prompt-opt"
 							:class="{ 'is-selected': vigaroPick === 'upgrade' }"
 							:disabled="
-								!game.vigaroUpgradeOptions().length || replayMode
+								!game.vigaroUpgradeOptions().length ||
+								replayMode
 							"
 							@click="vigaroPick = 'upgrade'">
 							<span class="bo-prompt-opt-label"
@@ -1897,9 +1938,9 @@ function useItem(uid: string) {
 							:disabled="!vigaroPick || replayMode"
 							@click="
 								vigaroPick &&
-									game.chooseVigaroDiceMode(
-										vigaroPick as 'recruit' | 'upgrade',
-									)
+								game.chooseVigaroDiceMode(
+									vigaroPick as 'recruit' | 'upgrade',
+								)
 							">
 							执行操作
 						</button>
@@ -1933,7 +1974,8 @@ function useItem(uid: string) {
 							class="bo-btn-primary"
 							:disabled="!vigaroPick || replayMode"
 							@click="
-								vigaroPick && game.chooseVigaroUpgrade(vigaroPick)
+								vigaroPick &&
+								game.chooseVigaroUpgrade(vigaroPick)
 							">
 							加强所选
 						</button>
@@ -1967,7 +2009,8 @@ function useItem(uid: string) {
 							class="bo-btn-primary"
 							:disabled="!vigaroPick || replayMode"
 							@click="
-								vigaroPick && game.chooseVigaroRecruit(vigaroPick)
+								vigaroPick &&
+								game.chooseVigaroRecruit(vigaroPick)
 							">
 							招募此骰
 						</button>
@@ -1977,3 +2020,85 @@ function useItem(uid: string) {
 		</div>
 	</div>
 </template>
+
+<style scoped>
+.strong-drawer-close {
+	display: none;
+}
+@media (min-width: 1024px) {
+	.strong-mobile-bar,
+	.strong-mobile-mask {
+		display: none;
+	}
+}
+@media (max-width: 1023px) {
+	.strong-layout {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+	.strong-main {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+	}
+	.strong-drawer {
+		position: fixed;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 70;
+		height: min(76dvh, 680px);
+		padding: 0.85rem 0.75rem 1rem;
+		border: 1px solid rgb(232 178 82 / 0.28);
+		border-bottom: 0;
+		border-radius: 18px 18px 0 0;
+		background: #17120d;
+		box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.9);
+		overflow-y: auto;
+		visibility: hidden;
+		pointer-events: none;
+		transform: translateY(105%);
+		transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+	}
+	.strong-drawer.is-open {
+		visibility: visible;
+		pointer-events: auto;
+		transform: translateY(0);
+	}
+	.strong-drawer-close {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: inline-flex;
+		align-self: flex-end;
+		flex: none;
+		border: 1px solid rgb(232 178 82 / 0.35);
+		border-radius: 999px;
+		background: rgb(23 18 13 / 0.95);
+		padding: 0.25rem 0.75rem;
+		color: var(--bo-gold-hi);
+		font-size: calc(13px * var(--ui-small-fs));
+		cursor: pointer;
+	}
+	.strong-mobile-mask {
+		position: fixed;
+		inset: 0;
+		z-index: 60;
+		background: rgb(0 0 0 / 0.62);
+		backdrop-filter: blur(2px);
+	}
+	.strong-mobile-bar {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-top: 0.5rem;
+		border-top: 1px solid rgb(232 178 82 / 0.18);
+	}
+	.strong-mobile-bar .is-active {
+		border-color: var(--bo-gold);
+		background: rgb(232 168 60 / 0.16);
+	}
+}
+</style>

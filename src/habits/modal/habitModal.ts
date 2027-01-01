@@ -115,6 +115,81 @@ export class HabitStates {
         card.protected = false;
         card.protectTurns = 0;
     }
+    /** 从回放帧恢复九宫格与坏习惯标记 */
+    restore(cards: HabitCard[], tag: number) {
+        this.data.clear();
+        for (let i = 1; i <= 9; i++) {
+            const [row, col] = this.idxToPos(i);
+            this.setCard(row, col, cards[i - 1]!);
+        }
+        this.tag = tag;
+    }
+}
+
+/** 回放帧中的单张卡牌 */
+export interface HabitsFrameCard {
+    attu: CardAttuType;
+    variety: number;
+    protected: boolean;
+    protectTurns: number;
+    isTaged: boolean;
+    important: boolean;
+    importantTurns: number;
+}
+
+/** 回放帧的完整局面快照 */
+export interface HabitsFrameState {
+    tag: number;
+    cards: HabitsFrameCard[];
+    step: number;
+    round: number;
+    result: GameResult | null;
+    dices: number[];
+    dicesLeft: number[];
+    selectedIdx: number | null;
+    swapFrom: number | null;
+    swapPaid: [number, number] | null;
+    hasActed: boolean;
+    swapCount: number;
+    allInUsed: boolean;
+    allInResult: string | null;
+    coverFrom: number | null;
+    rerollLeft: number;
+    feintLeft: number;
+    enemySkip: number;
+    feintPending: boolean;
+    feintResult: string | null;
+    anchorLeft: number;
+    anchorTarget: number | null;
+    anchorPaid: [number, number] | null;
+    anchorNotice: string | null;
+    strategyPoints: number;
+    tacticsAUsed: boolean;
+    tacticsBUsed: boolean;
+    surgeRage: number;
+    surgeNotice: string | null;
+    markPicking: boolean;
+    markPicked: number[];
+    markFlipPending: boolean;
+    markFlipNature: CardAttuType | null;
+    markNotice: string | null;
+    morale: number;
+    moraleWaiting: boolean;
+    moraleNotice: string | null;
+    vigilNotice: string | null;
+    swapBadLeft: number;
+    loadout: SkillLoadout | null;
+}
+
+export interface HabitsReplayFrame {
+    label: string;
+    state: HabitsFrameState;
+}
+
+export interface HabitsReplay {
+    version: 1;
+    savedAt: number;
+    frames: HabitsReplayFrame[];
 }
 
 export class HabitsResultRecord {
@@ -123,16 +198,20 @@ export class HabitsResultRecord {
     result: GameResult;
     /** 本局携带的技能（名称 + 等级），旧记录可能没有该字段 */
     skills?: { name: string; level: 1 | 2 | 3 }[];
+    /** 本局逐步回放快照，旧记录没有该字段 */
+    replay?: HabitsReplay;
     constructor(
         time: number,
         round: number,
         result: GameResult,
         skills: { name: string; level: 1 | 2 | 3 }[] = [],
+        replay?: HabitsReplay,
     ) {
         this.time = time;
         this.round = round;
         this.result = result;
         this.skills = skills;
+        this.replay = replay;
     }
 }
 

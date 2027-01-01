@@ -217,13 +217,13 @@ const summary = computed<SummaryRow[]>(() => {
 					</p>
 				</header>
 
-				<div class="max-h-[min(58vh,420px)] overflow-y-auto px-4 py-4">
+				<div class="max-h-[min(76vh,660px)] overflow-y-auto px-4 py-3 sm:max-h-[min(58vh,420px)] sm:py-4">
 					<!-- 主技能候选 -->
 					<ul v-if="stage === 1" class="flex flex-col gap-2">
 						<li v-for="skill in mainList" :key="skill.key">
 							<button
 								type="button"
-								class="skill-option group w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-3 text-left transition-colors duration-200 hover:border-emerald-400/40 hover:bg-emerald-400/[0.07] focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
+								class="skill-option group w-full rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left sm:px-3.5 sm:py-3 transition-colors duration-200 hover:border-emerald-400/40 hover:bg-emerald-400/[0.07] focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
 								@click="pickMain(skill.key)">
 								<div class="flex items-center gap-2">
 									<span
@@ -246,7 +246,7 @@ const summary = computed<SummaryRow[]>(() => {
 						<li>
 							<button
 								type="button"
-								class="w-full rounded-2xl border border-dashed border-white/15 bg-transparent px-3.5 py-3 text-left transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="w-full rounded-2xl border border-dashed border-white/15 bg-transparent px-3 py-2.5 sm:px-3.5 sm:py-3 text-left transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="skipMain">
 								<div class="flex items-center gap-2">
 									<span
@@ -269,7 +269,7 @@ const summary = computed<SummaryRow[]>(() => {
 						<li v-for="skill in subList" :key="skill.key">
 							<button
 								type="button"
-								class="skill-option w-full rounded-2xl border px-3.5 py-3 text-left transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
+								class="skill-option w-full rounded-2xl border px-3 py-2.5 text-left sm:px-3.5 sm:py-3 transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:outline-none"
 								:class="
 									isMergeCandidate(skill.key)
 										? 'border-violet-400/35 bg-violet-400/[0.09] hover:border-violet-300/60 hover:bg-violet-400/[0.14]'
@@ -321,7 +321,7 @@ const summary = computed<SummaryRow[]>(() => {
 						<li>
 							<button
 								type="button"
-								class="w-full rounded-2xl border border-dashed border-white/15 bg-transparent px-3.5 py-3 text-left transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+								class="w-full rounded-2xl border border-dashed border-white/15 bg-transparent px-3 py-2.5 sm:px-3.5 sm:py-3 text-left transition-colors duration-200 hover:border-white/30 hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
 								@click="skipSub">
 								<div class="flex items-center gap-2">
 									<span
@@ -346,7 +346,7 @@ const summary = computed<SummaryRow[]>(() => {
 						<div
 							v-for="item in summary"
 							:key="item.kind === 'skill' ? item.key : item.role"
-							class="rounded-2xl border px-3.5 py-3"
+							class="rounded-2xl border px-3 py-2.5 sm:px-3.5 sm:py-3"
 							:class="
 								item.kind === 'none'
 									? 'border-dashed border-white/12 bg-white/[0.015]'
