@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import { useRouter } from "vue-router";
-import BugPanel from "@/cloud/bug-panel.vue";
 import CloudPanel from "@/cloud/cloud-panel.vue";
 import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
@@ -160,7 +159,6 @@ onBeforeUnmount(() => {
 
 const cloud = useCloudSave();
 const cloudShow = ref(false);
-const bugShow = ref(false);
 
 onMounted(() => void cloud.ready());
 
@@ -207,13 +205,6 @@ const cloudDotClass = computed(() => {
 					<RouterLink to="/" class="brand">游戏广场</RouterLink>
 					<nav class="top-nav" aria-label="账户">
 						<RouterLink to="/me" class="nav-link">我的</RouterLink>
-						<button
-							type="button"
-							class="nav-link nav-button"
-							title="提交 Bug 反馈；管理员可查看与清除"
-							@click="bugShow = true">
-							Bug反馈
-						</button>
 						<button
 							type="button"
 							class="nav-link nav-button"
@@ -299,7 +290,6 @@ const cloudDotClass = computed(() => {
 		</div>
 
 		<CloudPanel v-model:show="cloudShow" />
-		<BugPanel v-model:show="bugShow" @request-login="cloudShow = true" />
 	</div>
 </template>
 

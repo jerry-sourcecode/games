@@ -774,14 +774,28 @@ async function toggleFullscreen() {
 						</p>
 						<p
 							class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
-							登录后可提交问题；管理员账号 admin 可查看与清除反馈。
+							登录后可提交问题；管理员账号 admin 可查看并清除全部反馈。
+						</p>
+						<p
+							class="mt-0.5 text-[calc(11.5px*var(--ui-small-fs))] leading-5 text-bone/30">
+							当前账号：{{
+								cloud.loggedIn
+									? `${cloud.username}${cloud.username === "admin" ? "（管理员）" : ""}`
+									: "未登录"
+							}}
 						</p>
 					</div>
 					<button
 						type="button"
 						class="press shrink-0 cursor-pointer rounded-full border border-brass-300/40 bg-brass-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
 						@click="bugShow = true">
-						打开
+						{{
+							cloud.loggedIn
+								? cloud.username === "admin"
+									? "管理 / 提交"
+									: "提交反馈"
+								: "登录 / 反馈"
+						}}
 					</button>
 				</section>
 

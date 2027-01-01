@@ -40,6 +40,8 @@ const pageOptions = computed(() =>
 const title = ref("");
 const content = ref("");
 const page = ref("");
+const titleError = ref("");
+const contentError = ref("");
 const pending = ref(false);
 const message = ref<string | null>(null);
 const messageTone = ref<"error" | "ok">("error");
@@ -72,11 +74,16 @@ function prime() {
 	tab.value = isAdmin.value ? "manage" : "submit";
 	title.value = "";
 	content.value = "";
+	titleError.value = "";
+	contentError.value = "";
 	page.value = currentPage();
 	confirmClear.value = false;
 	message.value = null;
 	if (isAdmin.value) void loadBugs();
 }
+
+watch(title, () => (titleError.value = ""));
+watch(content, () => (contentError.value = ""));
 
 watch(show, (value) => {
 	if (value) prime();
@@ -92,8 +99,10 @@ async function submitBug() {
 	if (pending.value || !cloud.loggedIn) return;
 	const t = title.value.trim();
 	const c = content.value.trim();
+	titleError.value = t ? "" : "请填写问题标题";
+	contentError.value = c ? "" : "请填写详细描述";
 	if (!t || !c) {
-		sayError("请填写问题标题和详细描述");
+		sayError("请补全未填写的必填项");
 		return;
 	}
 	pending.value = true;
@@ -108,6 +117,8 @@ async function submitBug() {
 		);
 		title.value = "";
 		content.value = "";
+		titleError.value = "";
+		contentError.value = "";
 		sayOk("Bug 反馈已提交，感谢反馈");
 	} catch (err) {
 		sayError(err);
@@ -172,7 +183,7 @@ const fieldClass =
 	<PalmModal
 		v-model:show="show"
 		title="Bug 反馈"
-		subtitle="登录后即可提交问题。"
+		subtitle="登录后即可提交问题；管理员账号 admin 可查看并清除全部反馈。"
 		max-width="620px">
 		<div class="space-y-3">
 			<!-- 未登录 -->
@@ -181,7 +192,7 @@ const fieldClass =
 				class="rounded-2xl border border-line bg-white/[0.03] px-3 py-4 text-center">
 				<p
 					class="text-[calc(13px*var(--ui-small-fs))] leading-6 text-bone/65">
-					只有登录用户才能提交 Bug 反馈。
+					只有登录用户才能提交 Bug 反馈，请先登录账号。
 				</p>
 				<button
 					type="button"
@@ -236,7 +247,7 @@ const fieldClass =
 							class="mt-1"
 							size="small"
 							:options="pageOptions"
-							placeholder="选择发生页面"
+							placeholder="请选择发生页面"
 							style="font-size: calc(13px * var(--ui-small-fs))" />
 					</label>
 
@@ -249,9 +260,14 @@ const fieldClass =
 							v-model="title"
 							type="text"
 							maxlength="120"
-							placeholder="一句话概括遇到的问题"
+							placeholder="请填写问题标题，一句话概括遇到的问题"
 							:class="fieldClass"
 							@keyup.enter="submitBug" />
+						<p
+							v-if="titleError"
+							class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-rose-200/85">
+							{{ titleError }}
+						</p>
 					</label>
 
 					<label class="block">
@@ -263,8 +279,13 @@ const fieldClass =
 							v-model="content"
 							rows="5"
 							maxlength="4000"
-							placeholder="复现步骤、期望结果、实际结果…"
+							placeholder="请填写详细描述：复现步骤、期望结果、实际结果…"
 							:class="`${fieldClass} resize-y leading-6`" />
+						<p
+							v-if="contentError"
+							class="mt-1 text-[calc(11.5px*var(--ui-small-fs))] text-rose-200/85">
+							{{ contentError }}
+						</p>
 					</label>
 
 					<div class="flex items-center justify-end gap-2">
@@ -332,13 +353,14 @@ const fieldClass =
 					<p
 						v-if="loading"
 						class="py-6 text-center text-[calc(12px*var(--ui-small-fs))] text-bone/40">
-						加载中…
+						正在加载 Bug 反馈…
 					</p>
-					<p
+					<div
 						v-else-if="!bugs.length"
-						class="py-6 text-center text-[calc(12px*var(--ui-small-fs))] text-bone/40">
-						暂无 Bug 反馈
-					</p>
+						class="py-6 text-center text-[calc(12px*var(--ui-small-fs))] leading-6 text-bone/40">
+						<p>暂无 Bug 反馈</p>
+						<p class="mt-1">登录用户提交的问题会显示在这里。</p>
+					</div>
 
 					<div
 						v-else
@@ -351,15 +373,13 @@ const fieldClass =
 								<div class="min-w-0">
 									<p
 										class="truncate text-[calc(13px*var(--ui-small-fs))] font-medium text-bone/90">
-										#{{ item.id }} {{ item.title }}
+										#{{ item.id }} {{ item.title || "无标题" }}
 									</p>
 									<p
 										class="mt-0.5 text-[calc(11px*var(--ui-small-fs))] leading-5 text-bone/40">
-										{{ item.username }} ·
-										{{ formatDateTime(item.createdAt) }}
-										<span v-if="item.page">
-											· {{ item.page }}</span
-										>
+										{{ item.username || "未知用户" }} ·
+										{{ formatDateTime(item.createdAt) }} ·
+										{{ item.page || "未记录页面" }}
 									</p>
 								</div>
 								<button
@@ -372,7 +392,7 @@ const fieldClass =
 							</div>
 							<p
 								class="mt-2 whitespace-pre-wrap break-words text-[calc(12px*var(--ui-small-fs))] leading-6 text-bone/70">
-								{{ item.content }}
+								{{ item.content || "无详细描述" }}
 							</p>
 						</div>
 					</div>
