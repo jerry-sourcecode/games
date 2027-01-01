@@ -126,6 +126,38 @@ export interface SuccessResult {
 	success: boolean;
 }
 
+export interface BugReportItem {
+	id: number;
+	uid: string;
+	username: string;
+	title: string;
+	content: string;
+	page: string | null;
+	createdAt: number;
+}
+
+export interface SubmitBugResult {
+	success: boolean;
+	id: number;
+	createdAt: number;
+}
+
+export interface BugListResult {
+	success: boolean;
+	count: number;
+	items: BugReportItem[];
+}
+
+export interface ClearBugsResult {
+	success: boolean;
+	cleared: number;
+}
+
+export interface DeleteBugResult {
+	success: boolean;
+	deleted: boolean;
+}
+
 export const cloudApi = {
 	register(
 		username: string,
@@ -174,6 +206,38 @@ export const cloudApi = {
 			username,
 			password,
 			source,
+		});
+	},
+
+	submitBug(
+		username: string,
+		password: string,
+		title: string,
+		content: string,
+		page?: string,
+	) {
+		return request<SubmitBugResult>("/api/bug/submit", {
+			username,
+			password,
+			title,
+			content,
+			page,
+		});
+	},
+
+	listBugs(username: string, password: string) {
+		return request<BugListResult>("/api/bug/list", { username, password });
+	},
+
+	clearBugs(username: string, password: string) {
+		return request<ClearBugsResult>("/api/bug/clear", { username, password });
+	},
+
+	deleteBug(username: string, password: string, id: number) {
+		return request<DeleteBugResult>("/api/bug/delete", {
+			username,
+			password,
+			id,
 		});
 	},
 };

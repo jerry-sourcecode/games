@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import BackHome from "@/components/BackHome.vue";
+import BugPanel from "@/cloud/bug-panel.vue";
+import CloudPanel from "@/cloud/cloud-panel.vue";
+import { useCloudSave } from "@/cloud/store";
 import RecordArchive, {
 	type ArchiveDeck,
 	type ArchiveRow,
@@ -36,6 +39,9 @@ import {
 import { SCENARIO_BY_ID } from "@/resist/data/scenarios";
 
 const router = useRouter();
+const cloud = useCloudSave();
+const bugShow = ref(false);
+const cloudShow = ref(false);
 
 const habitStore = useHabitsRecord();
 const palmStore = usePalmRecord();
@@ -683,6 +689,7 @@ function syncFullscreen() {
 onMounted(() => {
 	syncFullscreen();
 	document.addEventListener("fullscreenchange", syncFullscreen);
+	void cloud.ready();
 });
 onBeforeUnmount(() => {
 	document.removeEventListener("fullscreenchange", syncFullscreen);
@@ -754,6 +761,28 @@ async function toggleFullscreen() {
 							按有胜负判定的 {{ totalJudged }} 局计算
 						</p>
 					</div>
+				</section>
+
+				<!-- Bug 反馈 -->
+				<section
+					class="surface rise-in mt-5 flex items-center justify-between gap-4 rounded-[22px] px-5 py-4"
+					style="animation-delay: 90ms">
+					<div class="min-w-0">
+						<p
+							class="text-[calc(13.5px*var(--ui-small-fs))] font-medium text-bone/85">
+							Bug 反馈
+						</p>
+						<p
+							class="mt-1 text-[calc(12px*var(--ui-small-fs))] leading-5 text-bone/40">
+							登录后可提交问题；管理员账号 admin 可查看与清除反馈。
+						</p>
+					</div>
+					<button
+						type="button"
+						class="press shrink-0 cursor-pointer rounded-full border border-brass-300/40 bg-brass-300/10 px-3.5 py-1.5 text-[calc(12.5px*var(--ui-small-fs))] font-medium text-brass-100 hover:bg-brass-300/20 focus-visible:ring-2 focus-visible:ring-brass-300/60 focus-visible:outline-none"
+						@click="bugShow = true">
+						打开
+					</button>
 				</section>
 
 				<!-- 显示偏好：默认字号 / 全屏 / 全局按钮开关 -->
@@ -941,5 +970,7 @@ async function toggleFullscreen() {
 				</section>
 			</main>
 		</div>
+		<BugPanel v-model:show="bugShow" @request-login="cloudShow = true" />
+		<CloudPanel v-model:show="cloudShow" />
 	</div>
 </template>
