@@ -1,0 +1,238 @@
+/* 《MK》BoardOL 风格主题：墨蓝底 + 鎏金描边 + 衬线标题（全局 mk- 前缀） */
+
+.mk-theme {
+	--mk-bg-0: #07090d;
+	--mk-bg-1: #0d1017;
+	--mk-bg-2: #141823;
+	--mk-panel: #161a24;
+	--mk-panel-2: #10131b;
+	--mk-line: rgb(216 178 90 / 0.36);
+	--mk-line-soft: rgb(216 178 90 / 0.18);
+	--mk-gold: #d8b25a;
+	--mk-gold-lit: #f4e2a8;
+	--mk-gold-deep: #8a6a2e;
+	--mk-text: #ece5d4;
+	--mk-muted: #9b9480;
+	--mk-dim: #6e6a5d;
+	--mk-red: #cf5a4e;
+	--mk-blue: #5b93dc;
+	--mk-green: #57a866;
+	--mk-white: #ddd6c0;
+	--mk-serif: "STZhongsong", "Songti SC", "Noto Serif SC", "SimSun", Georgia, serif;
+	color: var(--mk-text);
+	background: var(--mk-bg-0);
+}
+
+.mk-theme button {
+	font-family: inherit;
+}
+
+/* 面板：墨蓝渐变 + 金线 + 内描金细线 */
+.mkx-panel {
+	position: relative;
+	background:
+		linear-gradient(180deg, rgb(30 35 49 / 0.94), rgb(14 17 25 / 0.96));
+	border: 1px solid var(--mk-line);
+	border-radius: 8px;
+	box-shadow:
+		inset 0 1px 0 rgb(244 226 168 / 0.08),
+		inset 0 0 0 1px rgb(0 0 0 / 0.5),
+		0 14px 32px -20px rgb(0 0 0 / 0.95);
+}
+.mkx-panel.is-ornate {
+	outline: 1px solid rgb(216 178 90 / 0.16);
+	outline-offset: -4px;
+}
+/* 覆盖面板的 relative，仍保持 fixed 定位（抽屉 / 战斗面板） */
+.mkx-panel.mkx-float {
+	position: fixed;
+}
+/* 覆盖面板的 relative，保持 absolute 定位（舞台浮层） */
+.mkx-panel.mkx-abs {
+	position: absolute;
+}
+.mkx-panel-soft {
+	background: linear-gradient(180deg, rgb(22 26 36 / 0.92), rgb(12 15 22 / 0.94));
+	border: 1px solid rgb(216 178 90 / 0.2);
+	border-radius: 6px;
+}
+
+/* 金色渐变缎带标题 */
+.mkx-ribbon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	font-family: var(--mk-serif);
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	color: var(--mk-gold-lit);
+	text-shadow: 0 1px 0 rgb(0 0 0 / 0.8), 0 0 18px rgb(216 178 90 / 0.25);
+}
+.mkx-ribbon::before,
+.mkx-ribbon::after {
+	content: "";
+	height: 1px;
+	flex: 1;
+	min-width: 18px;
+	background: linear-gradient(90deg, transparent, rgb(216 178 90 / 0.55));
+}
+.mkx-ribbon::after {
+	background: linear-gradient(90deg, rgb(216 178 90 / 0.55), transparent);
+}
+
+/* 小节标题 */
+.mkx-sec {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: calc(11.5px * var(--ui-small-fs));
+	letter-spacing: 0.14em;
+	color: var(--mk-gold);
+	text-transform: uppercase;
+}
+.mkx-sec::before {
+	content: "";
+	width: 5px;
+	height: 5px;
+	transform: rotate(45deg);
+	background: var(--mk-gold);
+	box-shadow: 0 0 8px rgb(216 178 90 / 0.7);
+}
+.mkx-sec::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: linear-gradient(90deg, rgb(216 178 90 / 0.35), transparent);
+}
+
+/* 胶囊标签 */
+.mkx-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+	padding: 2px 8px;
+	border: 1px solid var(--mk-line);
+	border-radius: 999px;
+	background: rgb(216 178 90 / 0.08);
+	color: var(--mk-gold-lit);
+	font-size: calc(11px * var(--ui-small-fs));
+	line-height: 1.5;
+}
+.mkx-pill.is-night {
+	border-color: rgb(120 140 220 / 0.5);
+	background: rgb(80 100 190 / 0.18);
+	color: #c3d0ff;
+}
+.mkx-pill.is-danger {
+	border-color: rgb(207 90 78 / 0.5);
+	background: rgb(207 90 78 / 0.14);
+	color: #ffc9c0;
+}
+
+/* 按钮 */
+.mkx-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	cursor: pointer;
+	border: 1px solid var(--mk-line);
+	border-radius: 6px;
+	padding: 6px 12px;
+	color: var(--mk-text);
+	font-size: calc(12.5px * var(--ui-fs));
+	line-height: 1.35;
+	background: linear-gradient(180deg, #262c3d, #151a25);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+	transition: border-color 140ms ease, box-shadow 140ms ease, filter 140ms ease, transform 80ms ease;
+}
+.mkx-btn:hover:not(:disabled) {
+	border-color: rgb(244 226 168 / 0.7);
+	box-shadow: 0 0 0 1px rgb(216 178 90 / 0.18), 0 0 16px -4px rgb(216 178 90 / 0.55);
+}
+.mkx-btn:active:not(:disabled) {
+	transform: translateY(1px);
+}
+.mkx-btn:disabled {
+	opacity: 0.38;
+	cursor: not-allowed;
+}
+.mkx-btn.is-gold {
+	border-color: #f2dc9a;
+	background: linear-gradient(180deg, #f7e8b8 0%, #dfb964 46%, #b98c3c 100%);
+	color: #22180a;
+	font-weight: 700;
+	text-shadow: 0 1px 0 rgb(255 246 214 / 0.6);
+}
+.mkx-btn.is-gold:hover:not(:disabled) {
+	filter: brightness(1.08);
+	box-shadow: 0 0 22px -6px rgb(240 214 140 / 0.8);
+}
+.mkx-btn.is-danger {
+	border-color: rgb(207 90 78 / 0.6);
+	background: linear-gradient(180deg, #5a2622, #331614);
+	color: #ffd2c8;
+}
+.mkx-btn.is-ghost {
+	background: rgb(255 255 255 / 0.03);
+}
+.mkx-btn.is-sm {
+	padding: 3px 9px;
+	font-size: calc(11.5px * var(--ui-small-fs));
+}
+
+/* 数值条 */
+.mkx-bar {
+	height: 6px;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 0.55);
+	border: 1px solid rgb(216 178 90 / 0.22);
+	overflow: hidden;
+}
+.mkx-bar > i {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, #c79a3e, #f4e2a8);
+	transition: width 220ms ease;
+}
+
+/* 数值方块 */
+.mkx-stat {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	border: 1px solid rgb(216 178 90 / 0.2);
+	border-radius: 6px;
+	padding: 4px 7px;
+	background: rgb(10 12 18 / 0.6);
+}
+.mkx-stat .v {
+	font-size: calc(15px * var(--ui-fs));
+	font-weight: 700;
+	color: var(--mk-gold-lit);
+	font-variant-numeric: tabular-nums;
+	line-height: 1.1;
+}
+.mkx-stat .k {
+	font-size: calc(10.5px * var(--ui-small-fs));
+	color: var(--mk-muted);
+	line-height: 1.2;
+}
+
+/* 细滚动条 */
+.mk-theme .mkx-scroll {
+	scrollbar-width: thin;
+	scrollbar-color: rgb(216 178 90 / 0.35) transparent;
+}
+.mk-theme .mkx-scroll::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+.mk-theme .mkx-scroll::-webkit-scrollbar-thumb {
+	background: rgb(216 178 90 / 0.3);
+	border-radius: 999px;
+}

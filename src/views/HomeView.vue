@@ -6,6 +6,7 @@ import { useCloudSave } from "@/cloud/store";
 import { habitGame } from "@/habits/data/habitData";
 import { ironHelmGame } from "@/ironhelm/data/ironhelmGame";
 import { marvelGame } from "@/marvel/data/marvelGame";
+import { mkGame } from "@/mk/data/mkGame";
 import { mintworksGame } from "@/mintworks/data/mintworksGame";
 import { palmGame } from "@/palm/data/palmGame";
 import { regicideGame } from "@/regicide/data/regicideGame";
@@ -96,6 +97,14 @@ const games: GameItem[] = [
 		tags: resistGame.tags,
 		status: resistGame.status,
 		url: "/resist",
+	},
+	{
+		image: mkGame.cover,
+		title: mkGame.name,
+		subtitle: mkGame.tagline,
+		tags: mkGame.tags,
+		status: mkGame.status,
+		url: "/mk",
 	},
 ];
 

@@ -27,6 +27,7 @@ const PAGE_OPTIONS = [
 	{ label: "铁盔", path: "/ironhelm" },
 	{ label: "漫威群英传", path: "/marvel" },
 	{ label: "抵抗！", path: "/resist" },
+	{ label: "MK", path: "/mk" },
 ];
 
 const extraPages = ref<{ label: string; path: string }[]>([]);

@@ -37,6 +37,7 @@ import {
 	type ResistRecord,
 } from "@/resist/data/record";
 import { SCENARIO_BY_ID } from "@/resist/data/scenarios";
+import { useMkRecord } from "@/mk/data/record";
 
 const router = useRouter();
 const cloud = useCloudSave();
@@ -607,6 +608,46 @@ const resistGame = computed<MeGame>(() => {
 	};
 });
 
+const mkStore = useMkRecord();
+const mkGameData = computed<MeGame>(() => {
+	const rows = [...mkStore.records].reverse().map((item, index): MeRecord => ({
+		key: `mk-${item.id}-${index}`,
+		time: item.time,
+		win: item.outcome === "win",
+		title: `${item.heroName} · ${item.outcome === "win" ? "传奇胜利" : "远征失败"}`,
+		detail: `名望 ${item.fame} · Lv.${item.level} · ${item.rounds} 轮`,
+		group: item.heroName,
+		opponent: item.outcome === "win" ? "传奇胜利" : "远征失败",
+		metric: item.fame,
+		extraMetric: item.level,
+		hasReplay: Boolean(item.replay?.length),
+		replayKey: item.id,
+		onDelete: () =>
+			deleteRecordFlow(
+				mkStore.records,
+				item,
+				"MK",
+				`${item.heroName} · ${item.outcome === "win" ? "传奇胜利" : "远征失败"} · 名望 ${item.fame} · ${formatDateTime(item.time)}`,
+			),
+	}));
+	const judged = rows.filter((item) => item.win !== null);
+	const wins = judged.filter((item) => item.win).length;
+	return {
+		id: "mk",
+		name: "MK",
+		route: "/mk",
+		accent: "#D4A84B",
+		played: rows.length,
+		wins,
+		judged: judged.length,
+		winRate: rate(wins, judged.length),
+		extra: rows.length
+			? `最高 ${Math.max(...mkStore.records.map((item) => item.fame))} 名望`
+			: "",
+		records: rows,
+	};
+});
+
 /* 顺序与游戏广场保持一致 */
 const games = computed<MeGame[]>(() => [
 	habitGame.value,
@@ -618,6 +659,7 @@ const games = computed<MeGame[]>(() => [
 	ironGame.value,
 	marvelGame.value,
 	resistGame.value,
+	mkGameData.value,
 ]);
 
 const totalPlayed = computed(() =>

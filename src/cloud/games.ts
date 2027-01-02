@@ -1,5 +1,7 @@
 import { useHabitsRecord } from "@/habits/data/gameRecord";
 import { useMintRecord } from "@/mintworks/data/record";
+import { MK_SAVE_KEY, useMkGame } from "@/mk/game/store";
+import { useMkRecord } from "@/mk/data/record";
 import { MINT_SAVE_KEY, useMintGame } from "@/mintworks/game/store";
 import {
     DEFAULT_SETTINGS,
@@ -326,6 +328,44 @@ const strongCloudGame: CloudGame = {
     },
 };
 
+interface MkCloud {
+    save: unknown;
+    records: ReturnType<typeof useMkRecord>["records"];
+}
+
+const mkCloudGame: CloudGame = {
+    key: "mk",
+    label: "MK",
+    collect(): MkCloud {
+        return {
+            save: readLocalJson(MK_SAVE_KEY),
+            records: useMkRecord().records,
+        };
+    },
+    apply(data) {
+        if (!data || typeof data !== "object") return;
+        const payload = data as Partial<MkCloud>;
+        try {
+            if (payload.save) localStorage.setItem(MK_SAVE_KEY, JSON.stringify(payload.save));
+            else localStorage.removeItem(MK_SAVE_KEY);
+        } catch {
+            // 忽略写入失败
+        }
+        useMkRecord().$patch({
+            records: Array.isArray(payload.records) ? payload.records : [],
+        });
+        useMkGame().loadSave();
+    },
+    stamp() {
+        const save = readLocalJson(MK_SAVE_KEY) as { at?: number } | null;
+        const times = [
+            save?.at ?? 0,
+            ...useMkRecord().records.map((item) => item.time ?? 0),
+        ];
+        return times.reduce((max, time) => (time > max ? time : max), 0);
+    },
+};
+
 /** 参与云存档的全部游戏；新游戏加在这里即可 */
 export const CLOUD_GAMES: CloudGame[] = [
     palmGame,
@@ -333,4 +373,5 @@ export const CLOUD_GAMES: CloudGame[] = [
     sprawlCloudGame,
     mintworksCloudGame,
     strongCloudGame,
+    mkCloudGame,
 ];

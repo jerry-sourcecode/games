@@ -60,6 +60,11 @@ const router = createRouter({
             component: () => import('@/views/MarvelView.vue'),
         },
         {
+            path: '/mk',
+            name: 'mk',
+            component: () => import('@/views/MkView.vue'),
+        },
+        {
             path: '/:pathMatch(.*)*',
             redirect: '/',
         },
